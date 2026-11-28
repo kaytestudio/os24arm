@@ -3,13 +3,10 @@
  * @brief Minimal virtio-input driver: keyboard (Cmd+Escape workplace
  * hotkey) and tablet (visible mouse cursor)
  *
- * All shell/DOS input still goes through the UART console as before -
- * this is a SEPARATE input source specifically for real events from the
- * QEMU display window's own keyboard/pointer focus (not the serial
- * console). Requires the VM to be started with
- * "-device virtio-keyboard-device -device virtio-tablet-device" (see the
- * run-gui CMake target); each safely does nothing if its device isn't
- * attached.
+ * The shell reads the UART; these are the QEMU display window's keyboard
+ * and pointer, for the in-kernel GUI. QEMU needs "-device
+ * virtio-keyboard-device -device virtio-tablet-device" (the run-gui
+ * target); without them nothing happens.
  *
  * virtio-tablet reports absolute pointer position (unlike virtio-mouse's
  * relative deltas), which maps directly onto screen coordinates with no

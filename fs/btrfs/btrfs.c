@@ -5,11 +5,10 @@
  *        write engine in btrfs_write.c.
  *
  * Supports a single device, uncompressed inline/regular extents, and a
- * flat default subvolume (no snapshots/nested subvolumes). Write support
- * (btrfs_write.c) maintains the chunk/root/fs trees with real
- * copy-on-write semantics, but deliberately skips the extent tree and
- * checksum tree - see btrfs_write.c's header comment for why, and for the
- * resulting real-world-interop caveat.
+ * flat default subvolume (no snapshots/nested subvolumes). Writes
+ * (btrfs_write.c) keep the chunk, root and fs trees copy-on-write but not
+ * the extent or checksum trees, so Linux can't use a volume written here
+ * (btrfs_write.c says why).
  *
  * Unlike ext4's flat block/inode tables, btrfs stores everything as items
  * in copy-on-write B-trees keyed by (objectid, type, offset). Addresses
