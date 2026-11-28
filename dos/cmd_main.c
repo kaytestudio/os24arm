@@ -1,31 +1,16 @@
-/**
- * @file cmd_main.c
- * @brief Standalone entry point for CMD.EXE
+/*
+ * CMD.EXE: the console shell's command set (dos_commands.c,
+ * dos_shell_dispatch) as an OS/2 LX program, built by the CMD_EXE target
+ * in the top-level CMakeLists.txt. RUN CMD.EXE runs it in the kernel;
+ * from a Command Prompt or the desktop it runs as a process.
  *
- * This is the top-level command interpreter loop for the DOS command set
- * (dos_commands.c / dos_shell_dispatch), built as its own freestanding
- * program and wrapped as a genuine OS/2 LX CMD.EXE (see the CMD_EXE build
- * target in the top-level CMakeLists.txt).
- *
- * It calls the exact same os2api DOS-call bridge as the in-kernel shell -
- * everything here runs in the same flat, unprotected address space as the
- * kernel (there is no process isolation or syscall boundary in this
- * project), so this is the real command-interpreter logic, not a demo.
- *
- * The kernel's built-in LX loader (kernel/src/lx_loader.c, RUN CMD.EXE)
- * can now load and jump into this binary directly. Unlike a plain in-
- * process function call, DosOpen/DosRead/... here are resolved through
- * DOSCALLS.DLL - a real OS/2 LX DLL (see add_lx_dll(DOSCALLS ...) in the
- * top-level CMakeLists.txt) that CMD.EXE embeds a build-time copy of
- * (os2api/doscalls_embed.S.in) and loads via the kernel's built-in DLL
- * loader (kernel/src/lx_dll_loader.c) - see os2api/os2_api_import.h/.c.
- * Started by the kernel, CMD.EXE hands the DLL the kernel's VFS from
- * the lx_services table it gets at entry (DosSetKernelServices), so it
- * works on the kernel's own drives - volumes MOUNTed in the kernel shell
- * included - and starts in the shell's current directory; the kernel's
- * keyboard (USB) comes through the same table. Only without that table
- * does the DLL fall back to its own private vfs.c/blkdev.c/ext4.c/
- * btrfs.c copy of the boot disk, mounted lazily on first use.
+ * Its DosOpen, DosRead, ... come from DOSCALLS.DLL, embedded in it
+ * (os2api/doscalls_embed.S.in) and loaded at startup
+ * (kernel/src/lx_dll_loader.c, os2api/os2_api_import.c). The kernel
+ * passes an lx_services table at entry; CMD.EXE hands it to the DLL
+ * (DosSetKernelServices), so it uses the kernel's drives, MOUNTed volumes
+ * included, its current directory and its USB keyboard. Without the
+ * table, the DLL mounts its own copy of the boot disk on first use.
  */
 
 #include "dos.h"
@@ -93,9 +78,7 @@ int main(const struct lx_services *svc)
     /* Resolves DosOpen/DosRead/... against the embedded DOSCALLS.DLL
      * (see os2api/os2_api_import.h) - it mounts its own storage lazily,
      * on whichever Dos* call touches it first, so there's nothing else
-     * to initialize here (this used to mount CMD.EXE's own private
-     * vfs_init/blk_init/ext4_init/btrfs_init state directly; that now
-     * happens inside the DLL instead). */
+     * to initialize here. */
     if (os2_api_import_init() != 0) {
         uart_puts("\r\nOS/2 Warp ARM64 - CMD.EXE: failed to load DOSCALLS.DLL\r\n");
         return 1;

@@ -6,7 +6,7 @@
  * See fs/f2fs/f2fs_disk.h for the on-disk subset this driver understands
  * and fs/f2fs/f2fs_write.c for what write support (mkdir/create/write/
  * truncate/unlink/rename, in that file) does and does not maintain.
- * Whether a mounted image is actually writable (f2fs_mnt->writable) is
+ * Whether a mounted image is writable (f2fs_mnt->writable) is
  * decided once, at mount time, by f2fs_write_init_allocators(); every
  * write entry point below falls back to VFS_ERR_ROFS when it isn't.
  *
@@ -54,7 +54,7 @@ static vfs_fs_t f2fs_fs_ops = {
     .rename   = f2fs_rename,
 };
 
-/* ── CRC32 ───────────────────────────────────────────────────────────────── */
+/* CRC32 */
 /* Standard reflected CRC-32/ISO-HDLC table (the ubiquitous zlib/PNG/gzip
  * polynomial 0xEDB88320) - matches real f2fs's f2fs_crc32(), which wraps
  * the Linux kernel's generic crc32_le(): caller-supplied seed, no implicit
@@ -84,7 +84,7 @@ uint32_t f2fs_crc32(uint32_t seed, const void *data, uint32_t len)
     return crc;
 }
 
-/* ── Block I/O ───────────────────────────────────────────────────────────── */
+/* Block I/O */
 
 int f2fs_read_block(f2fs_mount_t *mnt, uint32_t blkaddr, void *buf)
 {
@@ -95,7 +95,7 @@ int f2fs_read_block(f2fs_mount_t *mnt, uint32_t blkaddr, void *buf)
     return (blk_read(dev, sector, sectors_per_block, buf) == 0) ? VFS_OK : VFS_ERR_IO;
 }
 
-/* ── NAT / node ──────────────────────────────────────────────────────────── */
+/* NAT / node */
 
 int f2fs_get_node_blkaddr(f2fs_mount_t *mnt, uint32_t nid, uint32_t *out_blkaddr)
 {
@@ -172,7 +172,7 @@ int f2fs_get_file_block(f2fs_mount_t *mnt, struct f2fs_inode *inode, uint32_t lo
     return f2fs_read_block(mnt, phys, buf);
 }
 
-/* ── File data read ──────────────────────────────────────────────────────── */
+/* File data read */
 
 static int f2fs_inode_pread(f2fs_mount_t *mnt, struct f2fs_inode *inode, uint64_t offset,
                              void *buf, uint32_t len, uint32_t *out_actual)
@@ -201,7 +201,7 @@ static int f2fs_inode_pread(f2fs_mount_t *mnt, struct f2fs_inode *inode, uint64_
     return VFS_OK;
 }
 
-/* ── Directory lookup / iteration (flat, level-0/bucket-0 only) ──────────── */
+/* Directory lookup / iteration (flat, level-0/bucket-0 only) */
 
 #define GET_DENTRY_SLOTS(name_len) (((name_len) + F2FS_SLOT_LEN - 1) / F2FS_SLOT_LEN)
 
@@ -273,7 +273,7 @@ static int f2fs_readdir_step(f2fs_mount_t *mnt, struct f2fs_inode *dir_inode, ui
     }
 }
 
-/* ── Path resolution ─────────────────────────────────────────────────────── */
+/* Path resolution */
 
 int f2fs_resolve_path(f2fs_mount_t *mnt, const char *path, uint32_t *out_ino, struct f2fs_inode *out_inode)
 {
@@ -306,7 +306,7 @@ int f2fs_resolve_path(f2fs_mount_t *mnt, const char *path, uint32_t *out_ino, st
     return VFS_OK;
 }
 
-/* ── Checkpoint pack selection ───────────────────────────────────────────── */
+/* Checkpoint pack selection */
 
 static int f2fs_ckpt_probe(f2fs_mount_t *mnt, uint32_t blkaddr, uint64_t *out_version, uint8_t *scratch)
 {
@@ -380,7 +380,7 @@ static int f2fs_get_valid_checkpoint(f2fs_mount_t *mnt)
     return VFS_OK;
 }
 
-/* ── Mount / unmount ─────────────────────────────────────────────────────── */
+/* Mount / unmount */
 
 static int f2fs_read_superblock(f2fs_mount_t *mnt, blkdev_t *dev)
 {
@@ -412,7 +412,6 @@ static int f2fs_mount_impl(vfs_mount_t *vmnt)
     if (!vmnt || !vmnt->priv) return VFS_ERR_INVAL;
     blkdev_t *dev = (blkdev_t *)vmnt->priv;
 
-    terminal_writestring("[F2FS] Mounting filesystem...\n");
 
     f2fs_mount_t *mnt = (f2fs_mount_t *)mem_alloc(sizeof(f2fs_mount_t));
     if (!mnt) return VFS_ERR_NOSPACE;
@@ -473,7 +472,7 @@ static int f2fs_unmount_impl(vfs_mount_t *vmnt)
     return VFS_OK;
 }
 
-/* ── File operations ─────────────────────────────────────────────────────── */
+/* File operations */
 
 static int f2fs_open(vfs_mount_t *vmnt, const char *path, int flags, void **fpriv)
 {
@@ -536,7 +535,7 @@ static int f2fs_write(vfs_mount_t *vmnt, void *fpriv, const void *buf, uint32_t 
     return f2fs_write_data(f, buf, len, actual);
 }
 
-/* ── Directory operations ────────────────────────────────────────────────── */
+/* Directory operations */
 
 static int f2fs_opendir(vfs_mount_t *vmnt, const char *path, void **dpriv)
 {
@@ -590,7 +589,7 @@ static int f2fs_closedir(vfs_mount_t *vmnt, void *dpriv)
     return VFS_OK;
 }
 
-/* ── Metadata ─────────────────────────────────────────────────────────────── */
+/* Metadata */
 
 static int f2fs_stat(vfs_mount_t *vmnt, const char *path, vfs_stat_t *st)
 {
@@ -636,7 +635,7 @@ static int f2fs_rename(vfs_mount_t *vmnt, const char *old, const char *nw)
     return f2fs_do_rename(mnt, old, nw);
 }
 
-/* ── Driver init / VFS wiring ────────────────────────────────────────────── */
+/* Driver init / VFS wiring */
 
 /* An f2fs superblock (its magic, 1 KB in)? */
 int f2fs_probe(blkdev_t *dev)

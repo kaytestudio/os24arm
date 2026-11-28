@@ -1,4 +1,4 @@
-# REXX Interpreter for OS/2 Warp ARM64
+# The early REXX interpreter (userland/apps/rexx.c is the one in use)
 
 add_library(rexx STATIC
         lexer.c
@@ -6,7 +6,7 @@ add_library(rexx STATIC
         eval.c
         runtime.c
         rexx_api.c
-        orexx.c          # Object REXX support
+        orexx.c
 )
 
 target_include_directories(rexx PRIVATE
@@ -14,7 +14,6 @@ target_include_directories(rexx PRIVATE
         ${PROJECT_SOURCE_DIR}/kernel/include
 )
 
-# Compile as freestanding C11
 target_compile_features(rexx PRIVATE c_std_11)
 
 target_compile_options(rexx PRIVATE

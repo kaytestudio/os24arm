@@ -1,19 +1,14 @@
-/* ============================================================================
- * os2api/os2_api.h  —  OS/2 DOS-call API
- *
- * A DOS-call-shaped bridge onto the kernel's real VFS layer (vfs_open,
- * vfs_read, vfs_opendir, ...). This is the layer dos/ command
- * implementations go through to touch the filesystem, rather than calling
- * vfs_* directly - matching how real OS/2 programs call DOSCALLS.DLL
- * instead of talking to the filesystem driver themselves.
- * ========================================================================== */
+/*
+ * os2api/os2_api.h - the OS/2 API (DosOpen, DosFindFirst, ...) over the
+ * VFS: what dos/ uses, in the kernel and as DOSCALLS.DLL.
+ */
 
 #ifndef OS2_API_H
 #define OS2_API_H
 
 #include "os2_api_types.h"
 
-/* ── File APIs ───────────────────────────────────────────────────────── */
+/* File APIs */
 
 APIRET DosOpen(const char *filename, HFILE *handle, uint32_t *action,
                uint32_t size, uint32_t attributes, uint32_t open_flags,
@@ -34,8 +29,8 @@ APIRET DosMove(const char *old_name, const char *new_name);
 APIRET DosCreateDir(const char *dirname);
 APIRET DosDeleteDir(const char *dirname);
 
-/* ── Current directory (DOS-style session state; the VFS itself only
- * understands absolute paths) ──────────────────────────────────────── */
+/* Current directory (DOS-style session state; the VFS itself only
+ * understands absolute paths) */
 
 APIRET DosSetCurrentDir(const char *dirname);
 APIRET DosQueryCurrentDir(char *buffer, uint32_t buffer_len);
@@ -62,8 +57,6 @@ const char *DosDriveRoot(char letter);
 struct lx_services;
 APIRET DosSetKernelServices(const struct lx_services *svc);
 
-/* ── Helper Functions ────────────────────────────────────────────────── */
-
 /** Convert a VFS_ERR_* code to an OS/2 ERROR_* code */
 APIRET vfs_to_os2_error(int vfs_error);
 
@@ -73,29 +66,19 @@ uint32_t os2_to_vfs_attrs(uint16_t os2_attrs);
 /** Convert VFS_ATTR_* to OS/2 (FILESTATUS-style) attributes */
 uint16_t vfs_to_os2_attrs(uint32_t vfs_attrs);
 
-/** Convert a 16:32 SS:ESP value to 16:16 SS:SP. */
+/* No-ops here: they're for 16-bit code, which this port doesn't have
+ * (os2_api.c). KernThunkStackTo64 is this port's own addition. */
 VOID APIENTRY KernThunkStackTo16(VOID);
-
-/** Convert 16:16 SS:SP back to 16:32 SS:ESP. */
 VOID APIENTRY KernThunkStackTo32(VOID);
-
-/** Convert 16:32 SS:ESP to the native AArch64 stack. OS/2 itself has no
- *  equivalent; this entry point lets 32-bit-shaped callers return to the
- *  flat 64-bit stack on this port. */
 VOID APIENTRY KernThunkStackTo64(VOID);
-
-/** Acquire the global serialization lock real OS/2 required before entering
- *  non-reentrant 16-bit device driver code. **/
 VOID APIENTRY KernSerialize16BitDD(VOID);
-
-/** Release the lock acquired by KernSerialize16BitDD(). **/
 VOID APIENTRY KernUnSerialize16BitDD(VOID);
 
 /** Copy bytes between user and kernel address spaces. */
 APIRET APIENTRY KernCopyIn(PVOID trgt, PVOID src, ULONG size);
 APIRET APIENTRY KernCopyOut(PVOID trgt, PVOID src, ULONG size);
 
-/* ── KernVMAlloc() flags ─────────────────────────────────────────────── */
+/* KernVMAlloc() flags */
 
 #define KEE_VMA_16MB        0x0001  /* allocate memory from below 16MB */
 #define KEE_VMA_FIXED       0x0002  /* allocate memory that won't be swapped out */
@@ -118,7 +101,7 @@ APIRET APIENTRY KernVMAlloc(ULONG size, ULONG flags, PVOID *linaddr, PULONG phys
 /** Frees dynamic memory allocated with KernVMAlloc. **/
 APIRET APIENTRY KernVMFree(PVOID linaddr);
 
-/* ── KernVMLock() flags ──────────────────────────────────────────────── */
+/* KernVMLock() flags */
 
 #define KEE_VML_NOTBLOCK    0x0001  /* Don't block the call, if the pages can't be locked. */
 #define KEE_VML_CONTIG      0x0002  /* Pages locked must be contiguous. */
@@ -127,10 +110,8 @@ APIRET APIENTRY KernVMFree(PVOID linaddr);
 #define KEE_VML_LONGLOCK    0x0010  /* The lock is for long time. */
 #define KEE_VML_VERIFYONLY  0x0020  /* Verify the accessibility of the region. If KEE_VML_WRITEABLE is set, check for R/W access, else R/O. */
 
-/* This port has no MMU-backed paging (see the comment above KernVMAlloc
- * in os2_api.c) - there's no real page table to describe a lock/pagelist
- * with, so these exist only to give KernVMLock() a well-formed shape to
- * accept/reject against. */
+/* KernVMLock() takes no lock and returns no pages (os2_api.c), so these
+ * are placeholders with OS/2's names. */
 typedef struct {
     ULONG reserved;
 } KEEVMLOCK;
@@ -154,7 +135,7 @@ APIRET APIENTRY KernVMUnlock(KEEVMLOCK *lock);
  *  non-NULL) its size, same shape as KernVMLock's pglist/pgsize. **/
 APIRET APIENTRY KernLinToPageList(PVOID linaddr, ULONG size, KEEVMPageList *list, PULONG pgsize);
 
-/* ── KernVMSetMem() flags ────────────────────────────────────────────── */
+/* KernVMSetMem() flags */
 
 #define KEE_VMS_UNCOMMIT    0x0001  /* Uncommit the region */
 #define KEE_VMS_RESIDENT    0x0002  /* make the region resident */

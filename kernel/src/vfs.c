@@ -1,20 +1,20 @@
-/* ============================================================================
+/*
  * kernel/src/vfs.c  —  Virtual File System layer
  *
  * Sits between userspace (CLI, BASIC) and filesystem drivers (FAT32).
  * Manages mount points, file descriptors, and dispatches to fs ops.
- * ========================================================================== */
+ */
 
 #include "vfs.h"
 #include "kio.h"
 #include "uart.h"  /*** @brief uart.h **/
 
-/* ── Mount table ─────────────────────────────────────────────────────────── */
+/* Mount table */
 
 static vfs_mount_t mounts[VFS_MAX_MOUNTS];
 static int         mount_count = 0;
 
-/* ── File / dir descriptor tables ───────────────────────────────────────── */
+/* File / dir descriptor tables */
 
 static vfs_file_t files[VFS_MAX_FILES];
 static vfs_dir_t  dirs [VFS_MAX_DIRS];
@@ -104,7 +104,7 @@ void vfs_init(void)
     mount_count = 0;
 
 }
-/* ── Mount management ────────────────────────────────────────────────────── */
+/* Mount management */
 
 /* Slots never move once used: open files and directories keep pointers to
  * their mount (files[].mnt, dirs[].mnt), so unmounting frees a slot in
@@ -182,7 +182,7 @@ int vfs_mount_info(int index, const char **mountpoint, const char **fsname)
     return VFS_ERR_NOMOUNT;
 }
 
-/* ── File operations ─────────────────────────────────────────────────────── */
+/* File operations */
 
 int vfs_open(const char *path, int flags)
 {
@@ -296,7 +296,7 @@ int vfs_mkdir(const char *path)
     return mnt->fs->mkdir(mnt, relative_path(mnt, path));
 }
 
-/* ── Directory operations ─────────────────────────────────────────────────── */
+/* Directory operations */
 
 int vfs_opendir(const char *path)
 {

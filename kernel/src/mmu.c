@@ -1,21 +1,11 @@
-/**
- * @file mmu.c
- * @brief W^X-hardened ARM64 MMU bring-up for the QEMU virt target
+/*
+ * The MMU for QEMU virt: the kernel's identity map (VA == PA) and the
+ * user address spaces (further down). With the MMU off, ARMv8-A treats
+ * all of RAM as Device-nGnRnE, uncached.
  *
- * With the MMU disabled (SCTLR_EL1.M = 0, this kernel's state before this
- * file existed - see boot.S), ARMv8-A treats every access as Device-nGnRnE:
- * strictly ordered, uncached, and with no gathering, including RAM.
- * So this kernel used to run with its data cache permanently off, even
- * for its own code/heap/stack.
- *
- * This sets up identity-mapped translation tables (VA == PA everywhere -
- * there is still no virtual memory, no address-space separation, no
- * per-process isolation; every address means exactly what it did with
- * the MMU off) with two levels: a level-1 table of 1GB blocks for the
- * coarse map, and one level-2 table of 2MB blocks for the [1GB, 2GB)
- * region that actually holds code, so each known code region can be
- * marked read-execute (RX) and everything else read-write,
- * never-execute (RW+NX) - real W^X, not one flat RWX region.
+ * The kernel map has two levels: a level-1 table of 1GB blocks, and one
+ * level-2 table of 2MB blocks for [1GB, 2GB), where the code is, so only
+ * the code regions are executable and everything else is RW+NX.
  *
  *   L1[0]  [0x00000000, 0x40000000)  Device-nGnRnE, XN   - low peripherals
  *                                                           (GICv3, PL011
@@ -35,7 +25,7 @@
  *
  * L2 (2MB blocks, [0x40000000, 0x80000000)) defaults every entry to
  * RW+NX, then carves out the three regions this project's own toolchain
- * actually places code in as RX:
+ * places code in as RX:
  *   - kernel .text+.rodata      [0x40000000, +2MB)     (kernel/linker.ld
  *                                                        ASSERTs it fits)
  *   - LX app code (CMD.EXE etc) [LX_LOAD_BASE, +LX_CODE_REGION_SIZE)
@@ -43,10 +33,9 @@
  * Everything else in that 1GB - kernel .data/.bss/heap/stack, LX app
  * data, the LX app's own private heap (KAYTEVM.EXE), DOSCALLS.DLL's data
  * and its own private heap, and any unused gaps between them - is RW+NX.
- * 2MB is coarser than a real OS would use (can't separate, say, the LX
- * app's data from its private heap), but every *code* region is now
- * genuinely never writable, and everything writable is genuinely never
- * executable.
+ * 2MB blocks can't separate, say, an LX app's data from its heap. Data is
+ * never executable; the code blocks stay writable at EL1 (see
+ * MMU_ATTRS_NORMAL_RX).
  */
 
 #include "smp.h"
@@ -96,10 +85,8 @@ static uint64_t mmu_l2_ram[MMU_L2_ENTRIES];
 #define MMU_DESC_UXN      (1UL << 54)         /* unprivileged execute-never */
 #define MMU_ATTRINDX(i)   ((uint64_t)(i) << 2) /* [4:2] = MAIR index */
 
-/* Device memory: never executable, no shareability domain (SH bits left
- * 0 - the conventional "outer shareable" default for Device memory isn't
- * meaningful here with a single core, but SH=00 is the safe/simple
- * choice). */
+/* Device memory: never executable. SH is left 0; the architecture
+ * treats Device memory as outer shareable whatever it says. */
 #define MMU_ATTRS_DEVICE (MMU_DESC_BLOCK | MMU_ATTRINDX(MAIR_IDX_DEVICE) | \
                           MMU_DESC_AF | MMU_DESC_PXN | MMU_DESC_UXN)
 
@@ -109,12 +96,9 @@ static uint64_t mmu_l2_ram[MMU_L2_ENTRIES];
                                 MMU_DESC_AF | MMU_DESC_SH_INNER | \
                                 MMU_DESC_PXN | MMU_DESC_UXN)
 
-/* Normal RAM, executable, never separately writable at this same
- * mapping - W^X's "not W" half (there is no explicit read-only bit set
- * here; AP stays at its default RW-at-EL1 encoding (0b00), since this
- * kernel never runs anything at EL0 - but it is never *also* granted
- * execute permission alongside a data region, which is the property that
- * actually matters for W^X). */
+/* Normal RAM, executable. AP stays 0b00 (RW at EL1, no EL0 access), so
+ * the kernel's code isn't read-only to the kernel itself; what this map
+ * enforces is that data is never executable. */
 #define MMU_ATTRS_NORMAL_RX (MMU_DESC_BLOCK | MMU_ATTRINDX(MAIR_IDX_NORMAL) | \
                              MMU_DESC_AF | MMU_DESC_SH_INNER)
 
@@ -554,7 +538,7 @@ void mmu_init(void)
     uint64_t mair = MAIR_VALUE;
     __asm__ volatile("msr mair_el1, %0" :: "r"(mair));
 
-    /* PA range must match what this CPU actually supports (ID_AA64MMFR0_EL1
+    /* PA range must match what this CPU supports (ID_AA64MMFR0_EL1
      * bits [3:0]) rather than a hardcoded guess, or TCR_EL1.IPS encodes an
      * invalid/mismatched size. */
     uint64_t mmfr0;

@@ -1,4 +1,4 @@
-/* ─────────────────────────────────────────────────────────────
+/*
  * vfs.h  –  Virtual Filesystem Switch
  *
  * All filesystem drivers register a vfs_driver_t.
@@ -9,19 +9,19 @@
  *   /       → ext4  on nvme0p2   (root)
  *   /boot   → fat32 on nvme0p1   (ESP)
  *   /media  → exfat on sda1      (USB)
- * ───────────────────────────────────────────────────────────── */
+ */
 #pragma once
 #include "types.h"
 #include "blkdev.h"
 
-/* ── Limits ──────────────────────────────────────────────────── */
+/* Limits */
 #define VFS_MOUNT_MAX       16
 #define VFS_PATH_MAX        512
 #define VFS_NAME_MAX        255
 #define VFS_FD_MAX          64
 #define VFS_FSTYPE_LEN      16
 
-/* ── Flags ───────────────────────────────────────────────────── */
+/* Flags */
 #define VFS_O_RDONLY        0x0000
 #define VFS_O_WRONLY        0x0001
 #define VFS_O_RDWR          0x0002
@@ -42,7 +42,7 @@
 #define VFS_ISREG(m)        (((m) & 0xF000) == VFS_S_IFREG)
 #define VFS_ISDIR(m)        (((m) & 0xF000) == VFS_S_IFDIR)
 
-/* ── Data structures ─────────────────────────────────────────── */
+/* Data structures */
 typedef struct {
     uint64_t  size;
     uint32_t  mode;        /* VFS_S_IF* | permissions */
@@ -74,7 +74,7 @@ typedef struct vfs_mount  vfs_mount_t;
 typedef struct vfs_driver vfs_driver_t;
 typedef struct vfs_file   vfs_file_t;
 
-/* ── VFS node (inode abstraction) ───────────────────────────── */
+/* VFS node (inode abstraction) */
 struct vfs_node {
     uint64_t       inode;
     uint32_t       mode;
@@ -85,7 +85,7 @@ struct vfs_node {
     uint32_t       refcount;
 };
 
-/* ── Open file handle ─────────────────────────────────────────── */
+/* Open file handle */
 struct vfs_file {
     vfs_node_t    *node;
     uint64_t       offset;
@@ -93,58 +93,58 @@ struct vfs_file {
     bool           used;
 };
 
-/* ── Filesystem driver interface ─────────────────────────────── */
+/* Filesystem driver interface */
 struct vfs_driver {
     char name[VFS_FSTYPE_LEN];      /* "ext4", "fat32", etc.        */
 
     /* Return true if dev contains this filesystem. */
     bool     (*probe)(blkdev_t *dev, uint64_t part_lba_start);
 
-    /* Mount the filesystem; fill *mount->priv                     */
+    /* Mount the filesystem; fill *mount->priv */
     int      (*mount)(vfs_mount_t *mount);
 
-    /* Unmount, flush, free resources                              */
+    /* Unmount, flush, free resources */
     int      (*umount)(vfs_mount_t *mount);
 
-    /* Lookup name in directory node → fill *out_node              */
+    /* Lookup name in directory node → fill *out_node */
     int      (*lookup)(vfs_mount_t *mount, vfs_node_t *dir,
                        const char *name, vfs_node_t *out_node);
 
-    /* Read bytes from a regular file                              */
+    /* Read bytes from a regular file */
     int64_t  (*read)(vfs_mount_t *mount, vfs_node_t *node,
                      uint64_t offset, uint64_t size, void *buf);
 
-    /* Write bytes to a regular file (may be NULL for read-only)  */
+    /* Write bytes to a regular file (may be NULL for read-only) */
     int64_t  (*write)(vfs_mount_t *mount, vfs_node_t *node,
                       uint64_t offset, uint64_t size, const void *buf);
 
-    /* Create a file/directory entry                               */
+    /* Create a file/directory entry */
     int      (*create)(vfs_mount_t *mount, vfs_node_t *dir,
                        const char *name, uint32_t mode,
                        vfs_node_t *out_node);
 
-    /* Remove a name from a directory                              */
+    /* Remove a name from a directory */
     int      (*unlink)(vfs_mount_t *mount, vfs_node_t *dir,
                        const char *name);
 
-    /* Read directory entries; *cookie=0 starts iteration         */
+    /* Read directory entries; *cookie=0 starts iteration */
     int      (*readdir)(vfs_mount_t *mount, vfs_node_t *dir,
                         uint64_t *cookie, vfs_dirent_t *out);
 
-    /* Get file metadata                                           */
+    /* Get file metadata */
     int      (*stat)(vfs_mount_t *mount, vfs_node_t *node,
                      vfs_stat_t *out);
 
-    /* Sync / flush to disk                                        */
+    /* Sync / flush to disk */
     int      (*sync)(vfs_mount_t *mount);
 
-    /* Filesystem info                                             */
+    /* Filesystem info */
     int      (*statfs)(vfs_mount_t *mount,
                        uint64_t *total_blocks, uint64_t *free_blocks,
                        uint32_t *block_size);
 };
 
-/* ── Mount entry ─────────────────────────────────────────────── */
+/* Mount entry */
 struct vfs_mount {
     char          path[VFS_PATH_MAX];   /* mount point, e.g. "/"   */
     vfs_driver_t *driver;
@@ -156,7 +156,7 @@ struct vfs_mount {
     void         *fs_priv;            /* driver private state     */
 };
 
-/* ── VFS API ─────────────────────────────────────────────────── */
+/* VFS API */
 void  vfs_init(void);
 
 /* Register a filesystem driver */
@@ -166,7 +166,7 @@ int   vfs_register_driver(vfs_driver_t *drv);
 int   vfs_mount(blkdev_t *dev, uint64_t part_lba,
                 const char *fstype, const char *path, bool ro);
 
-/* Auto-detect filesystem on dev+part_lba and mount at path       */
+/* Auto-detect filesystem on dev+part_lba and mount at path */
 int   vfs_automount(blkdev_t *dev, uint64_t part_lba,
                     const char *path, bool ro);
 

@@ -1,30 +1,21 @@
 #!/usr/bin/env python3
-"""scripts/check_btrfs_image.py — independent structural checker for
-images written by fs/btrfs/btrfs_write.c.
+"""Checks the structure of an image written by fs/btrfs/btrfs_write.c.
 
-There's no btrfs-progs/btrfsck available in this project's dev environment
-(confirmed: no mkfs.btrfs on macOS - see mkbtrfs_image.py's own docstring),
-so this is the closest available substitute: a from-scratch, independent
-parser (sharing no code with the C driver) that walks the chunk/root/fs
-trees byte-by-byte and checks structural invariants a correct copy-on-write
-B-tree must satisfy:
+btrfs-progs doesn't run on macOS, so this walks the chunk, root and fs
+trees with its own parser (no code shared with the driver) and checks:
 
-  - every node/leaf's CRC32C checksum matches its content
-  - keys within a leaf/internal node are strictly increasing
-  - every internal node's key-pointer key matches its child's lowest key
-  - node levels match their depth in the tree
-  - generations are monotonic (child <= parent <= superblock generation)
+  - each node's CRC32C
+  - keys strictly increasing within a node
+  - each key pointer's key equals its child's lowest key
+  - node levels match their depth
+  - generations: child <= parent <= superblock
 
-This does NOT validate upstream btrfs on-disk compatibility - this driver
-uses a simplified, project-local leaf layout (see btrfs_write.c's header
-comment), so this script's only job is confirming internal consistency of
-what this driver actually wrote, independent of the driver's own read path
-(which reading the image back with the driver itself would not prove -
-that would only show self-consistency).
+The driver's leaf layout is its own simplified one (see btrfs_write.c),
+so this checks that the tree is consistent, not that Linux can read it.
 
 Usage: check_btrfs_image.py <image> [--offset BYTES]
-  --offset: byte offset of the btrfs filesystem within <image> (e.g. a
-            GPT partition's start LBA * 512). Default 0 (whole-file image).
+  --offset: where the file system starts in <image> (a GPT partition's
+            start LBA * 512); default 0.
 """
 import struct
 import sys
@@ -233,7 +224,7 @@ def main():
     print(f"Superblock: generation={generation} root=0x{root:x} (level {root_level}) "
           f"chunk_root=0x{chunk_root:x} (level {chunk_root_level}) nodesize={nodesize}")
 
-    # ── Bootstrap chunk map from the system chunk array ────────────────────
+    # Bootstrap chunk map from the system chunk array
     chunks = []
     off = 0
     while off + 17 <= len(sys_chunk_array):
@@ -252,7 +243,7 @@ def main():
         print("FAIL: no usable system chunks")
         return 1
 
-    # ── Walk the chunk tree fully to pick up every chunk ────────────────────
+    # Walk the chunk tree fully to pick up every chunk
     def collect_chunks(logical, level):
         node = read_node(img, chunks, nodesize, logical)
         hdr = struct.unpack_from(HEADER_FMT, node, 0)
@@ -277,7 +268,7 @@ def main():
     collect_chunks(chunk_root, chunk_root_level)
     print(f"Chunks: {len(chunks)}")
 
-    # ── Root tree -> this subvolume's ROOT_ITEM -> fs tree root ────────────
+    # Root tree -> this subvolume's ROOT_ITEM -> fs tree root
     def find_root_item(logical, level):
         node = read_node(img, chunks, nodesize, logical)
         hdr = struct.unpack_from(HEADER_FMT, node, 0)
@@ -314,7 +305,7 @@ def main():
     fs_root, fs_level = result
     print(f"FS tree root: 0x{fs_root:x} (level {fs_level})")
 
-    # ── Full structural walk of chunk / root / fs trees ─────────────────────
+    # Full structural walk of chunk / root / fs trees
     walk(img, chunks, nodesize, chunk_root, chunk_root_level, 3, generation)
     walk(img, chunks, nodesize, root, root_level, ROOT_TREE_OBJECTID, generation)
     walk(img, chunks, nodesize, fs_root, fs_level, FS_TREE_OBJECTID, generation)

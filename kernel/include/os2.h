@@ -1,10 +1,10 @@
 #ifndef OS2_H
 #define OS2_H
 
-/* ─────────────────────────────────────────────────────────────────────────────
+/*
    Bare-metal AArch64 build: -nostdinc means stdint.h is unavailable.
    Define all fixed-width types manually.
-   ───────────────────────────────────────────────────────────────────────────── */
+   */
 typedef unsigned char          uint8_t;
 typedef signed   char          int8_t;
 typedef unsigned short         uint16_t;
@@ -21,9 +21,7 @@ typedef signed   long          ssize_t;
 #define EXPENTRY
 #endif
 
-/* ========================================================= */
-/* Basic OS/2 Type System (32-bit semantics preserved)       */
-/* ========================================================= */
+/* Basic OS/2 Type System (32-bit semantics preserved) */
 
 typedef uint32_t  ULONG;
 typedef int32_t   LONG;
@@ -52,9 +50,7 @@ typedef ULONG     HSEM;
 #define NULL     ((void *)0)
 #define NO_ERROR 0
 
-/* ========================================================= */
-/* FILE APIs                                                 */
-/* ========================================================= */
+/* FILE APIs */
 
 APIRET APIENTRY DosOpen(
     PSZ     pszFileName,
@@ -94,9 +90,7 @@ APIRET APIENTRY DosQueryFileInfo(
     ULONG cbInfo
 );
 
-/* ========================================================= */
-/* MEMORY APIs                                               */
-/* ========================================================= */
+/* MEMORY APIs */
 
 APIRET APIENTRY DosAllocMem(
     PVOID *ppb,
@@ -118,9 +112,7 @@ APIRET APIENTRY DosQueryMem(
     PULONG pFlags
 );
 
-/* ========================================================= */
-/* PROCESS APIs                                              */
-/* ========================================================= */
+/* PROCESS APIs */
 
 APIRET APIENTRY DosExecPgm(
     PCHAR  pObjName,
@@ -145,9 +137,7 @@ APIRET APIENTRY DosWaitChild(
     PID    pid
 );
 
-/* ========================================================= */
-/* THREAD APIs                                               */
-/* ========================================================= */
+/* THREAD APIs */
 
 APIRET APIENTRY DosCreateThread(
     TID   *ptid,
@@ -166,9 +156,7 @@ APIRET APIENTRY DosWaitThread(
 
 APIRET APIENTRY DosSleep(ULONG msec);
 
-/* ========================================================= */
-/* SEMAPHORES – Event                                        */
-/* ========================================================= */
+/* SEMAPHORES – Event */
 
 APIRET APIENTRY DosCreateEventSem(
     PSZ   pszName,
@@ -186,9 +174,7 @@ APIRET APIENTRY DosWaitEventSem(
 
 APIRET APIENTRY DosCloseEventSem(HEV hev);
 
-/* ========================================================= */
-/* SEMAPHORES – Mutex                                        */
-/* ========================================================= */
+/* SEMAPHORES – Mutex */
 
 APIRET APIENTRY DosCreateMutexSem(
     PSZ   pszName,
@@ -206,9 +192,7 @@ APIRET APIENTRY DosReleaseMutexSem(HMTX hmtx);
 
 APIRET APIENTRY DosCloseMutexSem(HMTX hmtx);
 
-/* ========================================================= */
-/* MODULE / DLL APIs                                         */
-/* ========================================================= */
+/* MODULE / DLL APIs */
 
 APIRET APIENTRY DosLoadModule(
     PSZ      pszFailName,
@@ -226,9 +210,7 @@ APIRET APIENTRY DosQueryProcAddr(
     PVOID   *ppfn
 );
 
-/* ========================================================= */
-/* TIME / SYSTEM INFO                                        */
-/* ========================================================= */
+/* TIME / SYSTEM INFO */
 
 APIRET APIENTRY DosQuerySysInfo(
     ULONG iStart,

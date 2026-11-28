@@ -351,7 +351,7 @@ static void cnr_expand(pmwin_t *w, cnr_t *c, int i, int on)
     repaint(w);
     notify(w, on ? CN_EXPANDTREE : CN_COLLAPSETREE, r);
 }
-/* ── direct editing ──
+/* direct editing
  * An entry field over a record's text (Alt+click or CM_OPENEDIT). Enter or a
  * click elsewhere keeps the edit: CN_REALLOCPSZ lets the program make room,
  * the text is copied into its string, then CN_ENDEDIT. Esc drops it. */

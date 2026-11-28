@@ -1,6 +1,5 @@
-/* ============================================================================
+/*
  * bbb_linker.ld - BeagleBone Black (TI AM335x) kernel linker script
- * ============================================================================
  * Linked to run at 0x82000000 - the stock BeagleBone ${loadaddr}, inside
  * the 512 MB of DDR at 0x80000000 and clear of U-Boot (which relocates to
  * the top of RAM). Must match KERNEL_LOAD_ADDR in CMakeLists.txt and the

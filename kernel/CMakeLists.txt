@@ -2,7 +2,7 @@
 
 cmake_minimum_required(VERSION 3.21)
 
-# ── Kernel source files ───────────────────────────────────────────────────────
+# Kernel source files
 if(TARGET_ARCH STREQUAL "aarch64")
 set(KERNEL_SOURCES
         src/mem.c
@@ -24,7 +24,6 @@ set(KERNEL_SOURCES
         src/stack_protector.c   # -fstack-protector-strong runtime support
         src/unixroot.c          # EMX-style UNIXROOT directory tree (SET UNIXROOT=)
 
-        # Add GUI sources:
         src/gui/framebuffer.c
         src/gui/wayland.c
         src/gui/gui_demo.c
@@ -34,12 +33,9 @@ set(KERNEL_SOURCES
         ../drivers/video/virtiofb.c
 )
 
-# ── Add string.c if it exists ─────────────────────────────────────────────────
-if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/src/string.c)
-    list(APPEND KERNEL_SOURCES src/string.c)
-endif()
+list(APPEND KERNEL_SOURCES src/string.c)
 
-# ── Platform-specific sources ─────────────────────────────────────────────────
+# Platform-specific sources
 if(TARGET_PLATFORM STREQUAL "RPI3")
     list(APPEND KERNEL_SOURCES
             src/rpi_boot.S
@@ -111,7 +107,7 @@ else()
     endif()
 endif()
 
-# ── Kernel executable ─────────────────────────────────────────────────────────
+# Kernel executable
 add_executable(os2warp_kernel ${KERNEL_SOURCES})
 if(OS2WARP_UNIXROOT_DEBUG)
     target_compile_definitions(os2warp_kernel PRIVATE UNIXROOT_DEBUG_LOGS)
@@ -120,7 +116,6 @@ if(TARGET os2warp_version)
     add_dependencies(os2warp_kernel os2warp_version)
 endif()
 
-# ── Include directories ───────────────────────────────────────────────────────
 target_include_directories(os2warp_kernel PRIVATE
         ${CMAKE_BINARY_DIR}/generated           # os2warp_version.h
         ${CMAKE_CURRENT_SOURCE_DIR}/include
@@ -130,7 +125,7 @@ target_include_directories(os2warp_kernel PRIVATE
         ${CMAKE_SOURCE_DIR}/fs/hpfs
 )
 
-# ── lwIP: the TCP/IP stack (external/lwip, configured by src/net/lwipopts.h) ─
+# lwIP: the TCP/IP stack (external/lwip, configured by src/net/lwipopts.h)
 if(TARGET_ARCH STREQUAL "aarch64" AND NOT TARGET_PLATFORM STREQUAL "RPI3")
     set(LWIP_DIR ${CMAKE_SOURCE_DIR}/external/lwip/src)
     file(GLOB LWIP_SOURCES ${LWIP_DIR}/core/*.c ${LWIP_DIR}/core/ipv4/*.c ${LWIP_DIR}/core/ipv6/*.c)
@@ -144,16 +139,15 @@ if(TARGET_ARCH STREQUAL "aarch64" AND NOT TARGET_PLATFORM STREQUAL "RPI3")
     target_link_libraries(os2warp_kernel lwip)
 endif()
 
-# ── Link libraries ────────────────────────────────────────────────────────────
 if(TARGET_ARCH STREQUAL "aarch64")
     target_link_libraries(os2warp_kernel
             os2api
             dos             # DOS command set (calls os2api, not vfs_* directly)
             rexx
-            ext4            # ext4 filesystem driver
-            btrfs           # btrfs filesystem driver
-            f2fs            # f2fs filesystem driver
-            hpfs            # HPFS filesystem driver
+            ext4
+            btrfs
+            f2fs
+            hpfs
             usb             # USB stack: USBD + USBXHCD + USBKBD
     )
     target_compile_definitions(os2warp_kernel PRIVATE HAVE_USB)
@@ -164,7 +158,7 @@ else()
     target_compile_definitions(os2warp_kernel PRIVATE HAVE_OS2API HAVE_SD)
 endif()
 
-# ── Linker options ────────────────────────────────────────────────────────────
+# Linker options
 target_link_options(os2warp_kernel PRIVATE
         -T ${LINKER_SCRIPT}
         -nostdlib
@@ -174,13 +168,7 @@ if(TARGET_ARCH STREQUAL "riscv64")
     target_link_options(os2warp_kernel PRIVATE -Wl,--defsym=KERNEL_LOAD_ADDR=${KERNEL_LOAD_ADDR})
 endif()
 
-# ── Set linker script dependency ──────────────────────────────────────────────
 set_target_properties(os2warp_kernel PROPERTIES
         LINK_DEPENDS ${LINKER_SCRIPT}
 )
 
-# ── Print configuration ───────────────────────────────────────────────────────
-message(STATUS "Kernel configuration:")
-message(STATUS "  Platform:      ${TARGET_PLATFORM}")
-message(STATUS "  Linker script: ${LINKER_SCRIPT}")
-message(STATUS "  Sources:       ${KERNEL_SOURCES}")

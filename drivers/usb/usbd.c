@@ -12,8 +12,8 @@
  * SETCONF/SETINTF; send DETDEV on unplug and IDLE once initial
  * enumeration is done.
  *
- * There are no threads in this kernel, so "daemon" means usbd_daemon(),
- * called from the console's idle loops: it polls each HCD (PRCIRQ), which
+ * USB has no thread of its own: "daemon" means usbd_daemon(), called
+ * from the console's idle loops: it polls each HCD (PRCIRQ), which
  * delivers queued completions, then services hub port changes. USBD's own
  * enumeration requests are synchronous: they pump the HCDs until their
  * completion arrives.

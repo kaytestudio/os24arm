@@ -1,18 +1,10 @@
-/* lx/lx_dll.ld — linker script for LX DLLs built by this project
+/* lx/lx_dll.ld - link script for LX DLLs (add_lx_dll(), DOSCALLS.DLL)
  *
- * DLLs need their own fixed load address, distinct from lx_app.ld's
- * LX_LOAD_BASE: an EXE (CMD.EXE, KAYTEVM.EXE, ...) that embeds and loads
- * a DLL at runtime (see kernel/src/lx_dll_loader.c) is itself already
- * resident at LX_LOAD_BASE, and this project's flat address space has no
- * way for two images to share the same address. Since link address ==
- * load address by construction (same reasoning as lx_app.ld), the DLL
- * loader can copy each object verbatim to its fixed address with no
- * relocation/fixup processing.
- *
- * Like lx_app.ld, code (.text+.rodata) and data (.data+.bss) are split
- * into two separate objects at a fixed 2MB boundary
- * (LX_DLL_CODE_REGION_SIZE) rather than one flat blob, so
- * kernel/src/mmu.c can map them with real, different W^X permissions.
+ * DLLs link at LX_DLL_LOAD_BASE: the program that loads one
+ * (kernel/src/lx_dll_loader.c) is already at LX_LOAD_BASE. As in
+ * lx_app.ld, the link address is the load address (no fixups), and code
+ * and data are 2MB apart (LX_DLL_CODE_REGION_SIZE) to be mapped RX and
+ * RW+NX.
  *
  * Must match LX_DLL_LOAD_BASE/LX_DLL_CODE_REGION_SIZE in
  * kernel/include/lx_dll_loader.h.

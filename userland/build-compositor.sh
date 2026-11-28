@@ -92,7 +92,7 @@ echo "  tinywl"
     $(PKG_CONFIG_LIBDIR="$SR/lib/pkgconfig" pkg-config --static --cflags --libs wayland-client)
 echo "  wlclient"
 
-# ── cage (kiosk compositor), patched like tinywl ────────────────────────
+# cage (kiosk compositor), patched like tinywl
 CAGE_VER=0.2.1
 CAGE_SHA256=fc1238e3aa5b82787a95d49cb3e1bac0671e4d3a40090087848f43f3e1f63a98
 CAGE_URL="https://github.com/cage-kiosk/cage/releases/download/v$CAGE_VER/cage-$CAGE_VER.tar.gz"
@@ -156,7 +156,7 @@ PY
     $(PKG_CONFIG_LIBDIR="$SR/lib/pkgconfig:$SR/share/pkgconfig" pkg-config --static --cflags --libs $PKGS)
 echo "  cage"
 
-# ── foot (Wayland terminal) ──────────────────────────────────────────────
+# foot (Wayland terminal)
 FOOT_VER=1.28.0
 FOOT_SHA256=4296be402b5684d049534598e69db92b918f92beac9dab76b585207045f0b037
 FOOT_URL="https://codeberg.org/dnkl/foot/archive/$FOOT_VER.tar.gz"
@@ -182,7 +182,7 @@ ninja -C "$W/b-foot" foot >/dev/null
 cp "$W/b-foot/foot" "$OUT/foot"
 echo "  foot"
 
-# ── dwl (tiling compositor), patched like cage ──────────────────────────
+# dwl (tiling compositor), patched like cage
 DWL_VER=0.8
 DWL_SHA256=3080087e7f613bf6a350934231fd9ed478d04cd2a2f30da8a96cdf2066f59412
 DWL_URL="https://codeberg.org/dwl/dwl/archive/v$DWL_VER.tar.gz"
@@ -273,7 +273,7 @@ PY
     $(PKG_CONFIG_LIBDIR="$SR/lib/pkgconfig:$SR/share/pkgconfig" pkg-config --static --cflags --libs $PKGS)
 echo "  dwl"
 
-# ── fuzzel (application launcher; dwl's Alt+P) ───────────────────────────
+# fuzzel (application launcher; dwl's Alt+P)
 FZ_VER=1.15.0
 FZ_SHA256=95b6c022fc1f1c7ab586d47c1594417cc311bf41ea8f5f8b5641478da7b5cf3b
 FZ_URL="https://codeberg.org/dnkl/fuzzel/archive/$FZ_VER.tar.gz"

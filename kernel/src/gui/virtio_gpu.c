@@ -218,7 +218,7 @@ static inline void mmio_write(uintptr_t base, uint32_t off, uint32_t val)
 /* Send one command as a synchronous request/response pair (descriptors
  * 0 and 1) and busy-wait for the device to answer - see file header for
  * why this is safe without a free-list/rotation scheme. Returns false on
- * timeout (device wedged or never actually attached). */
+ * timeout (device wedged or never attached). */
 static bool gpu_ctrlq_submit(const void *cmd, uint32_t cmd_len, void *resp, uint32_t resp_len)
 {
     g_gpu.desc[0].addr  = (uint64_t)(uintptr_t)cmd;

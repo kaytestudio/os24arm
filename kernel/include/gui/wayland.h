@@ -1,20 +1,16 @@
 /**
  * @file wayland.h
- * @brief Wayland-style compositor for OS/2 Warp ARM64
+ * @brief Wayland-style compositor
  *
- * Structured after Wayland's core concepts - a compositor that composites
- * client surfaces (each with their own pixel buffer) onto an output, an
+ * The in-kernel GUI (the GUI command), modelled on Wayland: client
+ * surfaces with their own buffers composited onto an output, an
  * xdg_toplevel-style role for decorated windows, damage tracking, and a
- * seat that routes pointer input to the focused surface.
+ * seat that routes the pointer to the focused surface.
  *
- * This is NOT the real Wayland wire protocol: there is no second process
- * to speak it to here (freestanding, single address space, no sockets).
- * Client and compositor run in the same kernel, but the architecture
- * mirrors the real split deliberately: client code
- * renders into a surface's own buffer via a draw callback, and only the
- * compositor ever touches the shared output framebuffer directly. See
- * fs/README or the project conversation history for why real Wayland/Qt6
- * can't run here at all.
+ * It isn't the Wayland protocol: clients are kernel code that draw into
+ * their surface's buffer from a callback, and only the compositor writes
+ * the output framebuffer. The desktop proper is a real Wayland
+ * compositor in user mode (userland/README.md, stage 6).
  */
 
 #ifndef WAYLAND_H

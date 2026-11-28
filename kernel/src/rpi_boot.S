@@ -1,6 +1,5 @@
-/* ============================================================================
+/*
  * boot.S - Raspberry Pi 3+ ARM64 Boot Code
- * ============================================================================
  * Boots OS/2 Warp kernel on Raspberry Pi 3/3+ in 64-bit mode
  */
 
@@ -72,6 +71,9 @@ el2_entry:
     eret
     
 el1_entry:
+    // The sp set above was the entry EL's (SP_EL2 or SP_EL3); EL1h uses SP_EL1
+    ldr     x0, =_start
+    mov     sp, x0
     bl      kernel_main
     
     // If kernel returns, hang
@@ -79,9 +81,3 @@ hang:
     wfe
     b       hang
 
-// Expose BSS symbols
-.section ".bss"
-.global _bss_start
-.global _bss_end
-_bss_start:
-_bss_end:

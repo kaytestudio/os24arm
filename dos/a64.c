@@ -24,7 +24,7 @@
 
 #include "a64_sysregs.inc"
 
-/* ── text ── */
+/* text */
 typedef struct { char *p; unsigned n, cap; } buf_t;
 static void put(buf_t *b, const char *s) { while (*s) { if (b->n + 1 < b->cap) b->p[b->n++] = *s; s++; } b->p[b->n < b->cap ? b->n : b->cap - 1] = 0; }
 static void putc1(buf_t *b, char c) { char s[2] = { c, 0 }; put(b, s); }
@@ -109,7 +109,7 @@ static void sysreg(buf_t *b, a64_u32 insn)
     put(b, "_C"); putdec(b, bits(insn, 15, 12)); put(b, "_C"); putdec(b, bits(insn, 11, 8)); put(b, "_"); putdec(b, bits(insn, 7, 5));
 }
 
-/* ── data processing, immediate ── */
+/* data processing, immediate */
 static int dp_imm(a64_u32 i, a64_u64 pc, buf_t *b)
 {
     int sf = bits(i, 31, 31), rd = bits(i, 4, 0), rn = bits(i, 9, 5);
@@ -205,7 +205,7 @@ static int dp_imm(a64_u32 i, a64_u64 pc, buf_t *b)
     return 0;
 }
 
-/* ── branches, exceptions, system ── */
+/* branches, exceptions, system */
 static const struct { a64_u32 sys; const char *name; int has_rt; } sysops[] = {   /* SYS op1:CRn:CRm:op2 (bits 18:5) */
     { (0 << 11) | (7 << 7) | (5 << 3) | 0, "ic\tiallu", 0 },  { (0 << 11) | (7 << 7) | (1 << 3) | 0, "ic\tialluis", 0 },
     { (3 << 11) | (7 << 7) | (5 << 3) | 1, "ic\tivau", 1 },
@@ -339,7 +339,7 @@ static int branch_sys(a64_u32 i, a64_u64 pc, buf_t *b)
     return 0;
 }
 
-/* ── loads and stores ── */
+/* loads and stores */
 static int simd_ldst(a64_u32 i, buf_t *b);
 static void vreg(buf_t *b, int r, int scale)                    /* an FP/SIMD register: b h s d q */
 {
@@ -532,7 +532,7 @@ static int ldst(a64_u32 i, a64_u64 pc, buf_t *b)
     #undef RT
 }
 
-/* ── data processing, register ── */
+/* data processing, register */
 static void shift_suffix(buf_t *b, int sh, int amt) { if (amt || sh) { sep(b); put(b, shifts[sh]); put(b, " #"); putdec(b, (a64_u64)amt); } }
 static int dp_reg(a64_u32 i, buf_t *b)
 {
@@ -670,7 +670,7 @@ int a64_disasm(a64_u32 insn, a64_u64 pc, char *out, unsigned size)
     return 0;
 }
 
-/* ══ The assembler: one line in the syntax above ═════════════════════════ */
+/* The assembler: one line in the syntax above */
 static int strcmp_a(const char *a, const char *b);
 static unsigned strlen_a(const char *s);
 typedef struct {
@@ -986,7 +986,7 @@ static int assemble(const char *m, opnd_t *o, int n, a64_u64 pc, a64_u32 *out, c
     #define IS(x) streq_ci(m, x)
     #define REGN(k) (n > (k) && o[k].kind == O_REG)
     int sf = REGN(0) ? o[0].sf : 1;
-    /* ── no operands ── */
+    /* no operands */
     static const struct { const char *m; a64_u32 w; } plain[] = {
         { "nop", 0xd503201f }, { "yield", 0xd503203f }, { "wfe", 0xd503205f }, { "wfi", 0xd503207f }, { "sev", 0xd503209f },
         { "sevl", 0xd50320bf }, { "eret", 0xd69f03e0 }, { "drps", 0xd6bf03e0 }, { "clrex", 0xd503305f }, { "isb", 0xd5033fdf },
@@ -997,7 +997,7 @@ static int assemble(const char *m, opnd_t *o, int n, a64_u64 pc, a64_u32 *out, c
         for (unsigned k = 0; k < sizeof plain / sizeof plain[0]; k++) if (IS(plain[k].m)) { *out = plain[k].w; return 1; }
         E("needs operands");
     }
-    /* ── branches ── */
+    /* branches */
     if ((IS("b") || IS("bl")) && n == 1 && o[0].kind == O_IMM) {
         a64_s64 d = o[0].imm - (a64_s64)pc;
         if ((d & 3) || d < -(1ll << 27) || d >= (1ll << 27)) E("the target is out of reach (+-128 MB, 4-aligned)");
@@ -1025,7 +1025,7 @@ static int assemble(const char *m, opnd_t *o, int n, a64_u64 pc, a64_u32 *out, c
         a64_u32 base = IS("br") ? 0xd61f0000u : IS("blr") ? 0xd63f0000u : 0xd65f0000u;
         *out = base | (R(o[0].r) << 5); return 1;
     }
-    /* ── exceptions, system ── */
+    /* exceptions, system */
     if ((IS("svc") || IS("hvc") || IS("smc") || IS("brk") || IS("hlt") || IS("udf")) && n == 1 && o[0].kind == O_IMM) {
         if (o[0].imm < 0 || o[0].imm > 0xffff) E("a 16-bit number");
         a64_u32 v = (a64_u32)o[0].imm;
@@ -1092,14 +1092,14 @@ static int assemble(const char *m, opnd_t *o, int n, a64_u64 pc, a64_u32 *out, c
         }
         E("an operation this assembler doesn't know");
     }
-    /* ── PC-relative ── */
+    /* PC-relative */
     if ((IS("adr") || IS("adrp")) && n == 2 && REGN(0) && o[0].sf && o[1].kind == O_IMM) {
         a64_s64 d = IS("adrp") ? (a64_s64)((a64_u64)o[1].imm & ~0xfffull) - (a64_s64)(pc & ~0xfffull) : o[1].imm - (a64_s64)pc;
         if (IS("adrp")) { if (d & 0xfff) E("not a page"); d >>= 12; }
         if (d < -(1ll << 20) || d >= (1ll << 20)) E("out of reach");
         *out = (IS("adrp") ? 0x90000000u : 0x10000000u) | (((a64_u32)d & 3) << 29) | ((((a64_u32)d >> 2) & 0x7ffff) << 5) | R(o[0].r); return 1;
     }
-    /* ── move wide, mov ── */
+    /* move wide, mov */
     if ((IS("movz") || IS("movn") || IS("movk")) && (n == 2 || n == 3) && REGN(0) && o[1].kind == O_IMM) {
         int hw = 0;
         if (n == 3) { if (o[2].kind != O_SHIFT || o[2].sh != 0 || (o[2].amt & 15) || o[2].amt > (sf ? 48 : 16)) E("lsl #0/16/32/48"); hw = o[2].amt / 16; }
@@ -1127,7 +1127,7 @@ static int assemble(const char *m, opnd_t *o, int n, a64_u64 pc, a64_u32 *out, c
         if (o[0].sp || o[1].sp) { *out = ((a64_u32)sf << 31) | 0x11000000u | (R(o[1].r) << 5) | R(o[0].r); return 1; }   /* ADD #0 */
         *out = ((a64_u32)sf << 31) | 0x2a0003e0u | (R(o[1].r) << 16) | R(o[0].r); return 1;                          /* ORR */
     }
-    /* ── add/sub/cmp/cmn/neg ── */
+    /* add/sub/cmp/cmn/neg */
     {
         int op = -1, s = 0, cmp = 0, neg = 0;
         if (IS("add")) op = 0; else if (IS("adds")) { op = 0; s = 1; } else if (IS("sub")) op = 1; else if (IS("subs")) { op = 1; s = 1; }
@@ -1170,7 +1170,7 @@ static int assemble(const char *m, opnd_t *o, int n, a64_u64 pc, a64_u32 *out, c
             return 1;
         }
     }
-    /* ── logical: and orr eor ands bic orn eon bics tst mvn ── */
+    /* logical: and orr eor ands bic orn eon bics tst mvn */
     {
         static const char *const lg[8] = { "and", "bic", "orr", "orn", "eor", "eon", "ands", "bics" };
         int li = find_name(lg, 8, m), tst = IS("tst"), mvn = IS("mvn");
@@ -1199,7 +1199,7 @@ static int assemble(const char *m, opnd_t *o, int n, a64_u64 pc, a64_u32 *out, c
             return 1;
         }
     }
-    /* ── shifts: lsl lsr asr ror (immediate: bitfield / extr; register: the v forms) ── */
+    /* shifts: lsl lsr asr ror (immediate: bitfield / extr; register: the v forms) */
     if ((IS("lsl") || IS("lsr") || IS("asr") || IS("ror")) && n == 3 && REGN(0) && REGN(1)) {
         int size = sf ? 64 : 32;
         if (o[2].kind == O_REG) {
@@ -1213,7 +1213,7 @@ static int assemble(const char *m, opnd_t *o, int n, a64_u64 pc, a64_u32 *out, c
         if (IS("lsl")) { immr = (size - a) % size; imms = size - 1 - a; } else { immr = a; imms = size - 1; }
         *out = ((a64_u32)sf << 31) | ((a64_u32)opc << 29) | 0x13000000u | ((a64_u32)nb << 22) | ((a64_u32)immr << 16) | ((a64_u32)imms << 10) | (R(o[1].r) << 5) | R(o[0].r); return 1;
     }
-    /* ── bitfield ── */
+    /* bitfield */
     {
         static const char *const bf[] = { "ubfx", "sbfx", "ubfiz", "sbfiz", "bfi", "bfxil" };
         int k = find_name(bf, 6, m);
@@ -1233,7 +1233,7 @@ static int assemble(const char *m, opnd_t *o, int n, a64_u64 pc, a64_u32 *out, c
             *out = ((a64_u32)sf << 31) | ((a64_u32)opc << 29) | 0x13000000u | ((a64_u32)sf << 22) | ((a64_u32)imms << 10) | (R(o[1].r) << 5) | R(o[0].r); return 1;
         }
     }
-    /* ── multiply, divide, conditional select ── */
+    /* multiply, divide, conditional select */
     {
         static const char *const m3[] = { "madd", "msub", "mul", "mneg", "udiv", "sdiv", "umulh", "smulh", "umull", "smull", "umaddl", "smaddl" };
         int k = find_name(m3, 12, m);
@@ -1259,7 +1259,7 @@ static int assemble(const char *m, opnd_t *o, int n, a64_u64 pc, a64_u32 *out, c
             *out = ((a64_u32)sf << 31) | base | (R(o[1].r) << 16) | ((a64_u32)(o[2].imm ^ 1) << 12) | (R(o[1].r) << 5) | R(o[0].r); return 1;
         }
     }
-    /* ── conditional compare, 1-source, with carry, extr, bfc ── */
+    /* conditional compare, 1-source, with carry, extr, bfc */
     if ((IS("ccmp") || IS("ccmn")) && n == 4 && REGN(0) && o[2].kind == O_IMM && o[3].kind == O_COND) {
         if (o[2].imm < 0 || o[2].imm > 15) E("nzcv: #0-15");
         a64_u32 base = ((a64_u32)sf << 31) | (IS("ccmp") ? 1u << 30 : 0) | 0x3a400000u | ((a64_u32)o[3].imm << 12) | (R(o[0].r) << 5) | (a64_u32)o[2].imm;
@@ -1299,7 +1299,7 @@ static int assemble(const char *m, opnd_t *o, int n, a64_u64 pc, a64_u32 *out, c
             *out = 0x9b208000u | ((k == 0 || k == 2) ? 1u << 23 : 0) | (R(o[2].r) << 16) | (R(ra) << 10) | (R(o[1].r) << 5) | R(o[0].r); return 1;
         }
     }
-    /* ── acquire/release, exclusive ── */
+    /* acquire/release, exclusive */
     {
         static const char *const ar[] = { "ldar", "ldarb", "ldarh", "stlr", "stlrb", "stlrh", "ldlar", "ldlarb", "ldlarh", "stllr", "stllrb", "stllrh" };
         int k = find_name(ar, 12, m);
@@ -1317,7 +1317,7 @@ static int assemble(const char *m, opnd_t *o, int n, a64_u64 pc, a64_u32 *out, c
             *out = ((a64_u32)sz << 30) | 0x08000000u | ((a64_u32)!store << 22) | ((store ? R(o[0].r) : 31u) << 16) | ((a64_u32)o0 << 15) | (31u << 10) | (R(o[ti + 1].base) << 5) | R(o[ti].r); return 1;
         }
     }
-    /* ── exclusive pairs, unprivileged, RCpc, LSE atomics, CAS, LDRAA, SYS ── */
+    /* exclusive pairs, unprivileged, RCpc, LSE atomics, CAS, LDRAA, SYS */
     {
         static const char *const xp[] = { "ldxp", "ldaxp", "stxp", "stlxp" };
         int k = find_name(xp, 4, m);
@@ -1395,7 +1395,7 @@ static int assemble(const char *m, opnd_t *o, int n, a64_u64 pc, a64_u32 *out, c
             *out = 0xd5080000u | ((a64_u32)l << 21) | ((a64_u32)f[0].imm << 16) | ((a64_u32)cn << 12) | ((a64_u32)cm << 8) | ((a64_u32)f[3].imm << 5) | R(rt); return 1;
         }
     }
-    /* ── scalar floating point ── */
+    /* scalar floating point */
     #define VR(k) (n > (k) && o[k].kind == O_VREG && o[k].vscale >= 1 && o[k].vscale <= 3)
     #define FTYPE(k) (o[k].vscale == 2 ? 0u : o[k].vscale == 3 ? 1u : 3u)
     {
@@ -1452,7 +1452,7 @@ static int assemble(const char *m, opnd_t *o, int n, a64_u64 pc, a64_u32 *out, c
     }
     #undef VR
     #undef FTYPE
-    /* ── loads and stores ── */
+    /* loads and stores */
     {
         static const char *const ls[] = { "strb", "ldrb", "ldrsb", "strh", "ldrh", "ldrsh", "str", "ldr", "ldrsw", "prfm" };
         int k = find_name(ls, 10, m);
@@ -1573,7 +1573,7 @@ static int parse_operands(const char *p, opnd_t *o, int *nout, char *err, unsign
     return 1;
 }
 
-/* ── FP/SIMD by search ──
+/* FP/SIMD by search
  * Since the disassembler is exact, a candidate encoding whose disassembly is
  * the same instruction (mnemonic, operands compared as values) is the
  * encoding. Each group lists the bits always set, the bits to try, and where

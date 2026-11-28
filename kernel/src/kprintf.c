@@ -1,8 +1,3 @@
-/**
- * @file kprintf.c
- * @brief Kernel printf implementation
- */
-
 #include "types.h"
 #include "uart.h"
 

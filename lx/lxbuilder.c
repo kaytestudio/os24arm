@@ -1,8 +1,7 @@
-/* ============================================================================
- * tools/lxbuilder.c  —  LX Executable Builder Implementation
- *
- * Creates OS/2 LX format executables and DLLs from code and data sections.
- * ========================================================================== */
+/*
+ * lx/lxbuilder.c - writes LX executables and DLLs from code and data
+ * sections (lxlib).
+ */
 
 #include "lxformat.h"
 #include <stdio.h>
@@ -79,9 +78,9 @@ struct LXBuilder {
     uint32_t fixup_count;
 };
 
-/* ══════════════════════════════════════════════════════════════════════════
+/*
    BUILDER API IMPLEMENTATION
-   ══════════════════════════════════════════════════════════════════════════ */
+   */
 
 LXBuilder* lx_builder_new(void)
 {
@@ -269,9 +268,9 @@ int lx_builder_add_fixup(LXBuilder *builder, uint32_t source_object,
     return 0;
 }
 
-/* ══════════════════════════════════════════════════════════════════════════
+/*
    LX FILE WRITER
-   ══════════════════════════════════════════════════════════════════════════ */
+   */
 
 /* Appends `n` bytes to a growable buffer, reallocating as needed. */
 static void buf_append(uint8_t **buf, uint32_t *len, uint32_t *cap, const void *data, uint32_t n)
@@ -492,9 +491,9 @@ int lx_builder_write(LXBuilder *builder, const char *filename)
     return 0;
 }
 
-/* ══════════════════════════════════════════════════════════════════════════
+/*
    UTILITY FUNCTIONS
-   ══════════════════════════════════════════════════════════════════════════ */
+   */
 
 int lx_create_exe(const char *filename,
                   const void *code, uint32_t code_size,

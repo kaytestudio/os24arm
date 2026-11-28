@@ -1,6 +1,6 @@
-/* ============================================================================
+/*
  * kernel/src/blkdev.c  —  Block Device Management
- * ========================================================================== */
+ */
 
 #include "blkdev.h"
 #include "kio.h"
@@ -63,17 +63,6 @@ blkdev_t *blkdev_get_by_name(const char *name)
         }
     }
     return NULL;
-}
-
-void blkdev_list(void)
-{
-    kprintf("\n=== Block Devices ===\n");
-    for (int i = 0; i < blkdev_count; i++) {
-        blkdev_t *d = blkdevs[i];
-        int64_t mb = ((int64_t)d->num_sectors * (int64_t)d->sector_size) / (1024 * 1024);
-        kprintf("  %s: %lu MB (%u sectors x %u bytes)\n",
-                d->name, (unsigned long)mb, d->num_sectors, d->sector_size);
-    }
 }
 
 /* Ramdisk Implementation */
@@ -270,7 +259,6 @@ static int virtio_blk_probe(void)
     }
     return vb_count;
 }
-void virtio_blk_init(void) { }                          /* (blk_init probes: disk0) */
 
 /* Block Device Subsystem Init */
 
@@ -285,8 +273,6 @@ void virtio_blk_init(void) { }                          /* (blk_init probes: dis
 
 void blk_init(void)
 {
-
-    // Arrays are already zeroed by boot.S BSS clearing
     blkdev_count = 0;
 
     /* a real disk (virtio-blk) when QEMU has one; else the RAM window */
@@ -304,28 +290,4 @@ void blk_init(void)
     /* the others: their MBR partitions (disk1p1, ...; a GPT's are named by their labels - BOOT, C - so disk0's only) */
     for (int i = 1; i < vb_count; i++) mbr_probe(&vb_devs[i]);
 
-}
-void blkdev_init(void)
-{
-    kprintf("[BLKDEV] Initializing block device subsystem...\n");
-
-    /* Initialize VirtIO block devices */
-    virtio_blk_init();
-
-    /* Create a ramdisk here once the allocator is available:
-     *
-     * void *ramdisk_mem = mem_alloc(1024 * 1024);
-     * if (ramdisk_mem) {
-     *     ramdisk_create("ramdisk0", ramdisk_mem, 1024 * 1024);
-     * }
-     */
-
-    /* List all registered devices */
-    if (blkdev_count > 0) {
-        blkdev_list();
-    } else {
-        kprintf("[BLKDEV] No block devices registered yet\n");
-    }
-
-    kprintf("[BLKDEV] Initialization complete (%d devices)\n", blkdev_count);
 }

@@ -1,8 +1,3 @@
-/**
- * @file string.c
- * @brief String and Memory Functions Implementation
- */
-
 #include "types.h"
 
 /* String length */

@@ -32,7 +32,7 @@
 
 #include "pm_api.inc"
 
-/* ── fonts: DejaVu Sans, Sans Bold, Sans Mono, Sans Mono Bold (\OS2\fonts) ──
+/* fonts: DejaVu Sans, Sans Bold, Sans Mono, Sans Mono Bold (\OS2\fonts)
  * loaded at the sizes asked for, with OS/2's faces mapped onto them. pmf is
  * the font text is drawn and measured with right now (a PS's, a window's,
  * or the default). */
@@ -129,7 +129,7 @@ static int text_w(const char *s, int n)
     return w;
 }
 
-/* ── windows ─────────────────────────────────────────────────────────── */
+/* windows */
 typedef struct pmwin pmwin_t;
 typedef uint32_t (*pmproc_t)(pmwin_t *w, uint32_t msg, uint32_t mp1, uint32_t mp2);
 typedef struct { char name[64]; uint32_t proc, style, cb; int p16; } pmclass_t;   /* p16: a 16-bit program's class, proc is a far 16:16 pointer */
@@ -244,7 +244,7 @@ static uint32_t pm_send(pmwin_t *w, uint32_t msg, uint32_t mp1, uint32_t mp2)
 typedef struct { int used; uint32_t hwnd, id, ms; uint64_t next; } pmtimer_t;
 static pmtimer_t pmtimers[64];
 
-/* ── pixels ──────────────────────────────────────────────────────────── */
+/* pixels */
 /* UI colours */
 #define C_FACE    0xCCCCCC
 #define C_LIGHT   0xFFFFFF
@@ -368,7 +368,7 @@ static void present(pmwin_t *w)
     if (f && f->visible && pmb && pmb->present) pmb->present(f);
 }
 
-/* ── window lifecycle ────────────────────────────────────────────────── */
+/* window lifecycle */
 static pmproc_t builtin_proc(const char *cls);           /* pm_ctl.inc */
 static void pp_apply(pmwin_t *w, uint32_t pp);
 static void frame_layout(pmwin_t *f);
@@ -550,7 +550,7 @@ static void pm_resize(pmwin_t *f, int cx, int cy)
     invalidate(f);
 }
 
-/* ── headless backend: input from a script ── */
+/* headless backend: input from a script */
 static char *pm_script;
 static void hl_shot(const char *file)
 {
@@ -649,7 +649,7 @@ static int pm_start(void)
 }
 
 static uint32_t frame_proc(pmwin_t *w, uint32_t msg, uint32_t mp1, uint32_t mp2);
-/* ── messages: get, peek, dispatch ───────────────────────────────────── */
+/* messages: get, peek, dispatch */
 static int pm_take_raw(pmq_t *q, uint32_t filt, uint32_t first, uint32_t last, int remove, pmmsg_t *out)
 {
     for (int i = 0; i < q->n; i++) {
@@ -727,7 +727,7 @@ static void pm_wait_msg(pmq_t *q, uint32_t filt, uint32_t first, uint32_t last, 
     }
 }
 
-/* ── PMWIN ───────────────────────────────────────────────────────────── */
+/* PMWIN */
 static uint32_t api_WinInitialize(void) { return pm_start() ? 0x100 + me->tid : 0; }
 static uint32_t api_WinTerminate(void) { return 1; }
 static uint32_t api_WinCreateMsgQueue(void)
@@ -1291,7 +1291,7 @@ static uint32_t pm_msgbox(const char *text, const char *cap, uint32_t style)
     return (uint32_t)r;
 }
 
-/* ── PMGPI ───────────────────────────────────────────────────────────── */
+/* PMGPI */
 static void ps_to_dev(pmps_t *ps, double x, double y, int *dx, int *dy);
 static void ps_from_dev(pmps_t *ps, double x, double y, int *wx, int *wy);
 static int ps_dpm(pmps_t *ps);
@@ -1405,7 +1405,7 @@ static uint32_t api_GpiQueryTextBox(void)     /* (hps, lCount1, pchString, lCoun
 #include "pm_ctl.inc"
 #include "pm_gpi.inc"
 
-/* ── logical fonts, presentation parameters ─────────────────────────── */
+/* logical fonts, presentation parameters */
 /* OS/2 faces we have: (family, face, ours, outline, points) */
 static const struct { const char *family, *face; int ours, outline, pt; } font_list[] = {
     { "Helvetica", "Helvetica", 0, 1, 12 }, { "Helvetica", "Helvetica Bold", 1, 1, 12 },
@@ -1575,7 +1575,7 @@ static pmwin_t *ptr_get(uint32_t h);
 #include "pm_help.inc"
 #include "pm_print.inc"
 
-/* ── clipboard (WinOpenClipbrd etc.): CF_TEXT, CF_BITMAP ──
+/* clipboard (WinOpenClipbrd etc.): CF_TEXT, CF_BITMAP
  * On the desktop this is the Wayland clipboard (pm_wl.inc), so text moves
  * between programs. */
 static char *clip_text;                    /* in the program's form: CR LF lines, 8-bit characters */
@@ -1656,7 +1656,7 @@ static void pm_set_pointer(uint32_t hptr)
     if (pmb && pmb->cursor) pmb->cursor(p);
 }
 
-/* ── pointer, key state, mapping points between windows ── */
+/* pointer, key state, mapping points between windows */
 static void desk_xy(pmwin_t *w, int *x, int *y)            /* bottom left of w on the desktop */
 {
     int ax = 0, ay = 0;

@@ -15,11 +15,11 @@
  * Every layer exports one IDC entry point taking a generic IOCtl request
  * packet (Cmd 10h); Category picks the layer, Function the operation.
  * Categories, functions and USB_IDC_* error codes are the documented
- * values. Differences from the 16-bit original, because this kernel is
- * flat 64-bit, single-threaded and polled:
+ * values. Differences from the 16-bit original, because this stack is
+ * 64-bit and polled:
  *   - pointers are flat (no FAR/selector:offset); usbDS/classDriverDS are
  *     opaque context pointers; requestData1..3 are pointer-sized.
- *   - there are no threads: completions are delivered from usbd_daemon(),
+ *   - completions are delivered from usbd_daemon(),
  *     never from inside the ACCIO call that queued the request (which is
  *     the documented requirement that notification runs separately).
  *   - USBD polls each HCD with Category 0x90 / Function PRCIRQ, since
@@ -32,7 +32,7 @@
 
 #include "types.h"
 
-/* ── Request packet (generic IOCtl) ───────────────────────────────────── */
+/* Request packet (generic IOCtl) */
 #define CMDGenIOCTL                 0x10
 #define STATUS_DONE                 0x0100
 #define STERR                       0x8000
@@ -51,13 +51,13 @@ typedef struct RP_GENIOCTL {
 
 typedef void (*usb_idc_fn)(RP_GENIOCTL *pRP_GENIOCTL);
 
-/* ── Categories ───────────────────────────────────────────────────────── */
+/* Categories */
 #define USB_IDC_CATEGORY_HOST       0x90
 #define USB_IDC_CATEGORY_USBD       0x91
 #define USB_IDC_CATEGORY_CLASS      0x92
 #define USB_IDC_CATEGORY_CLIENT     0x93
 
-/* ── Functions ────────────────────────────────────────────────────────── */
+/* Functions */
 #define USB_IDC_FUNCTION_ACCIO      0x41
 #define USB_IDC_FUNCTION_CANCEL     0x42
 #define USB_IDC_FUNCTION_REGISTER   0x43
@@ -74,7 +74,7 @@ typedef void (*usb_idc_fn)(RP_GENIOCTL *pRP_GENIOCTL);
 #define USB_IDC_FUNCTION_RESET_PORT 0x51
 #define USB_IDC_FUNCTION_IDLE       0x52
 
-/* ── Error codes (low 7 bits of Status, with STERR) ───────────────────── */
+/* Error codes (low 7 bits of Status, with STERR) */
 #define USB_IDC_WRONGCAT            0x10
 #define USB_IDC_WRONGFUNC           0x11
 #define USB_IDC_PARMERR             0x13
@@ -88,7 +88,7 @@ typedef void (*usb_idc_fn)(RP_GENIOCTL *pRP_GENIOCTL);
 #define USB_APM_SUSPEND             1
 #define USB_APM_RESUME              2
 
-/* ── USBRb flags (local values) ───────────────────────────────────────── */
+/* USBRb flags (local values) */
 /* Low byte: transfer type. High byte: pipe type. Control transfers use
  * TTYPE_SETUP with buffer1 = 8-byte setup packet, buffer2 = data stage;
  * everything else uses buffer1 for the data. */
@@ -108,7 +108,7 @@ typedef void (*usb_idc_fn)(RP_GENIOCTL *pRP_GENIOCTL);
 #define USRB_STATUS_BABBLE          0x10
 #define USRB_STATUS_CRC             0x04
 
-/* ── Request block ────────────────────────────────────────────────────── */
+/* Request block */
 typedef struct USBRb {
     uint16_t   controllerId;
     uint8_t    deviceAddress;   /* 1-127; 0 = not yet addressed */
@@ -137,7 +137,7 @@ typedef struct USBRb {
     uint8_t    PortNumb;        /* set by USBD: port on that hub */
 } USBRb;
 
-/* ── Other parameter packets ──────────────────────────────────────────── */
+/* Other parameter packets */
 typedef struct {
     uint16_t controllerId;
     uint8_t  deviceAddress;
@@ -238,7 +238,7 @@ typedef struct {
     void       *pFilter;
 } USBCDServe;
 
-/* ── USBD entry points ────────────────────────────────────────────────── */
+/* USBD entry points */
 void usbd_idc(RP_GENIOCTL *pRP_GENIOCTL);     /* "USBD$" IDC entry */
 
 int  usbd_basedevinit(int verbose);           /* BASEDEVINIT (1Bh) */

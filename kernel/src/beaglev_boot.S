@@ -1,6 +1,5 @@
-/* ============================================================================
+/*
  * beaglev_boot.S - BeagleV-Ahead (T-Head TH1520, XuanTie C910) boot code
- * ============================================================================
  * The image starts with a RISC-V Linux Image header so U-Boot's `booti`
  * accepts it (see bootloader/beaglev_ahead_uEnv.txt.in). booti flushes the
  * caches and enters here in S-mode (OpenSBI owns M-mode) with paging off,
@@ -18,7 +17,7 @@
     .section ".text.boot", "ax"
     .global _start
 _start:
-    /* ── RISC-V Image header (Documentation/arch/riscv/boot-image-header.rst) */
+    /* RISC-V Image header (Documentation/arch/riscv/boot-image-header.rst) */
     .option push
     .option norvc               /* code0 must be exactly one 4-byte insn */
     j       reset               /* code0                                 */
@@ -71,7 +70,7 @@ park:
     wfi
     j       park
 
-/* ── Trap entry ─────────────────────────────────────────────────────────────
+/* Trap entry
  * Nothing is expected to trap yet (interrupts are off), so any trap is an
  * exception: report scause/sepc/stval and halt. Reset sp in case the trap
  * came from a stack overflow. */

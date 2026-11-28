@@ -282,7 +282,7 @@ static int geo_arc_pts(geo_t *g, double cx, double cy, double m, double a0, doub
     return n;
 }
 
-/* ── the calls ── */
+/* the calls */
 #define GEO_PS pmps_t *ps = ps_get(A(0)); if (!ps) return 0; geo_t *g = geo(ps); (void)g
 static uint32_t api_GpiMove(void) { GEO_PS; if (!ok(A(1), 8)) return 0; geo_move(ps, (int32_t)g32(A(1)), (int32_t)g32(A(1) + 4)); return 1; }
 static uint32_t api_GpiSetCurrentPosition(void) { GEO_PS; if (!ok(A(1), 8)) return 0; ps->x = (int32_t)g32(A(1)); ps->y = (int32_t)g32(A(1) + 4); return 1; }
@@ -577,7 +577,7 @@ static uint32_t api_GpiPtVisible(void)              /* (hps, pptl): PVIS_VISIBLE
     return in ? 2 : 1;
 }
 
-/* ── transforms: MATRIXLF (fxM11, fxM12, lM13, fxM21, fxM22, lM23, lM31, lM32, lM33) ── */
+/* transforms: MATRIXLF (fxM11, fxM12, lM13, fxM21, fxM22, lM23, lM31, lM32, lM33) */
 static void mat_get(uint32_t p, uint32_t n, double *m)     /* the first n elements given, the rest from the identity */
 {
     memcpy(m, IDM, sizeof IDM);

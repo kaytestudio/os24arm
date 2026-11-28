@@ -1,9 +1,9 @@
 /**
  * @file linux.c
- * @brief Linux-compatible user mode (see userland/README.md), stages 2-3:
- *        processes, signals, event and IPC primitives
+ * @brief The Linux-compatible user mode (userland/README.md)
  *
- * Static AArch64 Linux ELF executables run at EL0, each process in its own
+ * AArch64 Linux ELF executables (static, or dynamic with musl's loader,
+ * PT_INTERP) run at EL0, each process in its own
  * address space (mmu.h: the 64 MB user window at 0x60000000 maps to frames
  * of its own) with its own kernel stack, and use Linux system calls
  * (svc #0, number in x8, arguments x0..x5, result or -errno in x0).
@@ -65,8 +65,10 @@
  * /H/... for MOUNTed volumes, /tmp is a RAM file system), the console
  * (the first process's fds 0-2), /dev/null, /dev/zero, /dev/urandom,
  * pipes, eventfd, timerfd, signalfd, epoll, memfd and POSIX shared memory
- * (/dev/shm/<name>, shm_open; both shareable with mmap(MAP_SHARED)), AF_UNIX stream and datagram sockets (bind/listen/accept/connect,
- * socketpair, SCM_RIGHTS fd passing, SO_PEERCRED). Open files are shared
+ * (/dev/shm/<name>, shm_open; both shareable with mmap(MAP_SHARED)),
+ * AF_UNIX stream and datagram sockets (bind/listen/accept/connect,
+ * socketpair, SCM_RIGHTS fd passing, SO_PEERCRED), and AF_INET/AF_INET6
+ * sockets over lwIP. Open files are shared
  * objects with reference counts (fork and dup share them).
  *
  * Every user pointer is checked against the current page tables before
@@ -82,8 +84,7 @@
  * status, statm, cmdline, comm, exe and fd/, and meminfo, uptime,
  * loadavg, stat, version, cpuinfo, mounts (enough for ps, top, free).
  *
- * Not yet: datagram sockets, futexes shared between processes, the rest
- * of /proc, dynamic linking.
+ * Not yet: futexes shared between processes, the rest of /proc.
  */
 
 #include "unixroot.h"
@@ -273,7 +274,7 @@ extern int       usbmouse_poll(usbmouse_ev_t *ev) __attribute__((weak));
 
 typedef __INT64_TYPE__ s64;
 
-/* ── Objects behind file descriptors ──────────────────────────────────── */
+/* Objects behind file descriptors */
 enum { F_FREE, F_CONSOLE /* a tty: the console or a pty's slave */, F_PTMX, F_PROC, F_PROCDIR, F_FILE, F_DIR, F_PIPE_R, F_PIPE_W, F_NULL, F_ZERO, F_RANDOM,
        F_EVENTFD, F_TIMERFD, F_SIGNALFD, F_EPOLL, F_MEMFD, F_SOCK, F_FB, F_EVDEV, F_INET,
        F_OS2 /* /dev/os2cmd: the OS/2 command interpreter */ };
@@ -385,7 +386,7 @@ static epoll_t  epolls[MAX_EPOLLS];
 static memobj_t memobjs[MAX_MEMOBJS];
 static sock_t   socks[MAX_SOCKS];
 
-/* ── Processes (thread groups) and threads ────────────────────────────── */
+/* Processes (thread groups) and threads */
 /* A process is a group_t: what its threads share. A thread is a proc_t:
  * what's scheduled. getpid() is the group's pid (its first thread's
  * tid), gettid() the thread's own. */
@@ -534,7 +535,7 @@ static proc_t *pick_runnable(proc_t *after)
     return 0;
 }
 
-/* ── SMP: into and out of the kernel, idle CPUs ───────────────────────── */
+/* SMP: into and out of the kernel, idle CPUs */
 /* el0.S, on every way in from EL0 and out to it. */
 void linux_kernel_enter(void) { bkl_lock(); }
 
@@ -633,7 +634,7 @@ static group_t *group_by_pid(int pid)
 
 static int alive(const proc_t *p) { return p->state == P_RUN || p->state == P_SLEEP; }
 
-/* ── Signals ──────────────────────────────────────────────────────────── */
+/* Signals */
 static int sig_default_ignored(int sig)
 {
     return sig == SIGCHLD || sig == 23 || sig == 28 || sig == SIGCONT ||   /* URG, WINCH */
@@ -719,7 +720,7 @@ static lx_u64 rnd(void)
     return rng;
 }
 
-/* ── Time ─────────────────────────────────────────────────────────────── */
+/* Time */
 static lx_u64 t0;
 static s64    rt0;
 
@@ -767,7 +768,7 @@ static int get_ts(lx_u64 up, s64 *sec, s64 *nsec)
     return 0;
 }
 
-/* ── Paths ────────────────────────────────────────────────────────────── */
+/* Paths */
 /* path (kernel string) relative to base -> normalised absolute VFS path */
 static int norm_path(const char *base, const char *in, char *out)
 {
@@ -835,8 +836,8 @@ static const char *tmp_rel(const char *path)
     return 0;
 }
 
-/* ── Console ──────────────────────────────────────────────────────────── */
-/* ── Terminals: the console and pseudo-terminals ─────────────────────── */
+/* Console */
+/* Terminals: the console and pseudo-terminals */
 /* A tty: termios state (Linux's kernel struct termios, 36 bytes), window
  * size, foreground process group and session, the input queue a reader
  * gets (complete lines in canonical mode, bytes in raw mode) and the line
@@ -1179,7 +1180,7 @@ static s64 dos_to_unix(uint16_t d, uint16_t t)
     return days * 86400 + (t >> 11) * 3600 + ((t >> 5) & 63) * 60 + (t & 31) * 2;
 }
 
-/* ── Memory objects (memfd, /dev/shm, shared anonymous mappings) ──────── */
+/* Memory objects (memfd, /dev/shm, shared anonymous mappings) */
 static memobj_t *mem_new(void)
 {
     for (int i = 0; i < MAX_MEMOBJS; i++)
@@ -1281,7 +1282,7 @@ static void mem_punch(memobj_t *m, lx_u64 off, lx_u64 len)
     }
 }
 
-/* ── VM areas ─────────────────────────────────────────────────────────── */
+/* VM areas */
 static vma_t *vma_find(group_t *g, lx_u64 va)
 {
     for (int i = 0; i < g->nvma; i++) {
@@ -1421,7 +1422,7 @@ static int populate(group_t *g, lx_u64 va, int write, int exec)
     return mmu_as_map_shared(g->as, page, &frame, 1, v->prot) == 0;
 }
 
-/* ── User memory access ───────────────────────────────────────────────── */
+/* User memory access */
 /* Is [p, p+n) accessible (for writing, if w)? Pages that aren't there yet
  * but belong to an area are brought in: the kernel then accesses them
  * directly. */
@@ -1437,7 +1438,7 @@ static int uok(lx_u64 p, lx_u64 n, int w)
     return 1;
 }
 
-/* ── Files and descriptors ────────────────────────────────────────────── */
+/* Files and descriptors */
 static file_t *file_new(int kind)
 {
     for (int i = 0; i < MAX_FILES; i++)
@@ -1574,7 +1575,7 @@ static void fill_stat(uint8_t *st, const vfs_stat_t *vs, uint32_t kind, lx_u64 s
 
 static lx_u64 page_up(lx_u64 a);
 
-/* ── /dev/fb0: Linux fbdev on the kernel's framebuffer ────────────────── */
+/* /dev/fb0: Linux fbdev on the kernel's framebuffer */
 #define FB_DAMAGE_IOCTL 0x401046F0      /* _IOW('F', 0xF0, {u32 x, y, w, h}): present a rectangle */
 
 static long frames_kept;                /* allocated for good meanwhile (leak check) */
@@ -1684,7 +1685,7 @@ static s64 fb_mmap(lx_u64 at, lx_u64 size, lx_u64 off, int prot)
     return (s64)at;
 }
 
-/* ── /dev/input/event0 (keyboard), event1 (pointer): Linux evdev ──────── */
+/* /dev/input/event0 (keyboard), event1 (pointer): Linux evdev */
 #define EV_SYN 0
 #define EV_KEY 1
 #define EV_REL 2
@@ -1846,7 +1847,7 @@ static s64 ev_ioctl(file_t *f, lx_u64 req, lx_u64 arg)
     return -ENOTTY;
 }
 
-/* ── Memory ───────────────────────────────────────────────────────────── */
+/* Memory */
 static lx_u64 page_up(lx_u64 a) { return (a + PAGE - 1) & ~(PAGE - 1); }
 
 /* The heap is one area, [page_up(brk_start), page_up(brk_cur)). */
@@ -2067,7 +2068,7 @@ static s64 sys_mremap(lx_u64 a, lx_u64 oldlen, lx_u64 newlen, lx_u64 flags)
     return (s64)at;
 }
 
-/* ── ELF loading (into the active address space) ──────────────────────── */
+/* ELF loading (into the active address space) */
 static int read_at(int vfd, lx_u64 off, void *buf, uint32_t n)
 {
     if (vfs_seek(vfd, (int32_t)off, SEEK_SET) < 0) return -1;
@@ -2289,7 +2290,7 @@ static lx_u64 build_stack(const char *args, int argc, int envc, lx_u64 entry, lx
 
 /* A fresh address space with path loaded and its stack built, left
  * active. On failure the previous address space is active again. */
-/* ── OS/2 programs as processes ─────────────────────────────────────────
+/* OS/2 programs as processes
  * An LX .EXE (CMD.EXE, KAYTEVM.EXE, ...) runs here like any program: in an
  * address space of its own, at EL0, with its objects at the addresses it's
  * linked for - the LX window (mmu.h MMU_LX_BASE): the program at
@@ -2572,7 +2573,7 @@ static int exec_image(const char *path, const char *args, int argc, int envc,
     return 0;
 }
 
-/* ── Process lifecycle ────────────────────────────────────────────────── */
+/* Process lifecycle */
 /* Free the kernel stacks of threads that have exited (not the running one:
  * it's still on its stack). */
 static void reap_dead(void)
@@ -3260,7 +3261,7 @@ static int deliver_signal(linux_tf_t *tf)
     }
 }
 
-/* ── Pipes ────────────────────────────────────────────────────────────── */
+/* Pipes */
 static s64 sys_pipe2(lx_u64 ufds, lx_u64 flags)
 {
     if (!uok(ufds, 8, 1)) return -EFAULT;
@@ -3330,7 +3331,7 @@ static s64 pipe_write(file_t *f, const uint8_t *buf, lx_u64 n, int nonblock)
     return (s64)k;
 }
 
-/* ── eventfd, timerfd, signalfd ───────────────────────────────────────── */
+/* eventfd, timerfd, signalfd */
 static s64 new_simple_fd(int kind, lx_u64 flags)
 {
     file_t *f = file_new(kind);
@@ -3411,7 +3412,7 @@ static s64 sys_signalfd4(s64 fd, lx_u64 umask, lx_u64 size, lx_u64 flags)
     return r;
 }
 
-/* ── AF_UNIX sockets: streams, and datagrams (SOCK_DGRAM: dgram_send/recv) ── */
+/* AF_UNIX sockets: streams, and datagrams (SOCK_DGRAM: dgram_send/recv) */
 static sock_t *sock_new(void)
 {
     for (int i = 0; i < MAX_SOCKS; i++)
@@ -3462,7 +3463,7 @@ static file_t *sock_file(sock_t *s, lx_u64 flags)
     return f;
 }
 
-/* ── AF_INET and AF_INET6 sockets: TCP, UDP, ICMP over lwIP
+/* AF_INET and AF_INET6 sockets: TCP, UDP, ICMP over lwIP
  * (kernel/src/net/sock.c). An F_INET file holds an nsock; blocking calls
  * sleep on it, and lwIP's callbacks (from net_poll: the idle loop, the
  * scheduler tick) wake them. struct sockaddr_in: family 2 (16 bits),
@@ -3909,7 +3910,7 @@ static s64 sys_shutdown(lx_u64 fd, lx_u64 how)
     return 0;
 }
 
-/* ── SOCK_DGRAM: whole messages, to a name (sendto) or connect()'s destination (or socketpair's peer) ── */
+/* SOCK_DGRAM: whole messages, to a name (sendto) or connect()'s destination (or socketpair's peer) */
 static s64 dgram_send(file_t *f, const uint8_t *buf, lx_u64 n, file_t **fds, int nf, lx_u64 flags,
                       const char *to, uint32_t tolen)
 {
@@ -4284,7 +4285,7 @@ static s64 sys_recvmsg(lx_u64 fd, lx_u64 umsg, lx_u64 flags)
     return r;
 }
 
-/* ── Readiness (poll, epoll) ──────────────────────────────────────────── */
+/* Readiness (poll, epoll) */
 static uint32_t f_poll(file_t *f, int depth);
 
 static uint32_t ep_ready(epoll_t *ep, int depth)
@@ -4562,7 +4563,7 @@ static s64 sys_epoll_pwait(lx_u64 epfd, lx_u64 uev, lx_u64 max, s64 timeout_ms, 
     return ret;
 }
 
-/* ── POSIX shared memory: /dev/shm/<name> (musl's shm_open) ──────────── */
+/* POSIX shared memory: /dev/shm/<name> (musl's shm_open) */
 #define MAX_SHM 32
 static struct { char name[64]; memobj_t *m; } shm_names[MAX_SHM];
 
@@ -4614,7 +4615,7 @@ static void shm_unlink_index(int i)
     mem_put(m);
 }
 
-/* ── /proc ────────────────────────────────────────────────────────────── */
+/* /proc */
 /* Enough of procfs for ps, top, free, uptime, df: /proc lists the
  * processes, self, and meminfo, uptime, loadavg, stat, version, cpuinfo,
  * mounts; /proc/PID has stat, status, statm, cmdline, comm, an exe link
@@ -4951,7 +4952,7 @@ static s64 proc_open(const char *path, lx_u64 flags)
     return fd_new(f, cl);
 }
 
-/* ── /dev/os2cmd ───────────────────────────────────────────────────────
+/* /dev/os2cmd
  * The kernel's OS/2 command interpreter for Linux programs: each write()
  * is a command line, run at once by the shell in kernel/src/main.c (same
  * mounts and current directory as the serial console's); read() returns
@@ -5009,7 +5010,7 @@ static void os2_run(file_t *f, const char *line)
     os2_session_leave(os2_cwd(f));
 }
 
-/* ── File system calls ────────────────────────────────────────────────── */
+/* File system calls */
 static s64 sys_openat(int dirfd, lx_u64 up, lx_u64 flags)
 {
     char path[VFS_PATH_MAX];
@@ -6230,7 +6231,7 @@ static s64 linux_syscall(linux_tf_t *tf)
     }
 }
 
-/* ── Scheduler tick ───────────────────────────────────────────────────── */
+/* Scheduler tick */
 #define SLICE_MS 10
 
 static void tick_arm(void)
@@ -6343,7 +6344,7 @@ void linux_el0_trap(linux_tf_t *tf)
     do_exit_group(ec == 0x00 ? SIGILL : SIGSEGV);
 }
 
-/* ── Entry from the shell ─────────────────────────────────────────────── */
+/* Entry from the shell */
 static int linux_run_locked(const char *path, int argc, char **argv);
 int linux_run(const char *path, int argc, char **argv)
 {

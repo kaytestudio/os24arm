@@ -1,8 +1,5 @@
-/* ============================================================================
- * fs/blkdev.h  —  Block Device Interface
- *
- * Defines block device structure and operations
- * ========================================================================== */
+/* Block devices (kernel/src/blkdev.c): virtio-blk disks, USB sticks, SD
+ * cards and their partitions. */
 
 #ifndef FS_BLKDEV_H
 #define FS_BLKDEV_H
@@ -75,11 +72,6 @@ blkdev_t *blkdev_get_by_name(const char *name);
  * past the end - for walking every device, e.g. a disk's partitions
  */
 blkdev_t *blkdev_get_by_index(int index);
-
-/**
- * List all registered block devices (to kprintf)
- */
-void blkdev_list(void);
 
 /**
  * Get device size in bytes

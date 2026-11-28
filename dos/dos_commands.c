@@ -268,39 +268,22 @@ void dos_echo(int argc, char **argv)
 }
 
 /* DEBUG
- * A partial reimplementation of the classic MS-DOS DEBUG.COM/DEBUG.EXE
- * shell: its own interactive "-" sub-prompt (reusing dos_read_line(), so
- * DOSKEY history/macros work inside it too) until Q returns to the normal
- * DOS prompt.
+ * DEBUG.COM's monitor with its own "-" prompt (dos_read_line(), so DOSKEY
+ * works in it) until Q.
  *
- * The memory commands - D(ump)/E(nter)/F(ill)/C(ompare)/M(ove)/S(earch),
- * plus H(ex arithmetic) - are pure byte-addressed operations with nothing
- * x86-specific about them, so they're implemented for real here: real
- * flat 64-bit addresses (no x86 segment:offset), parsed the way DEBUG.COM
- * itself did (bare hex, "start end" or "start Llength" ranges). R shows
- * genuinely-current AArch64 processor state (SP, exception level, DAIF)
- * rather than a fake x86 AX/BX/CX/DX register file.
+ * D, E, F, C, M, S and H work as in DEBUG.COM, on 64-bit addresses (no
+ * segment:offset), with its range syntax (bare hex, "start end", "start
+ * Llength"). R shows the AArch64 state (SP, exception level, DAIF), and
+ * after G, P or T the registers of that code. A and U assemble and
+ * disassemble AArch64 (dos/a64.c). G, P and T run code at EL1 with a
+ * context of their own (kernel/src/debug_entry.S): hardware breakpoints,
+ * single steps, a return onto a BRK trampoline.
  *
- * The rest of DEBUG.COM's command set doesn't have a sensible equivalent
- * on this platform and stays unimplemented (recognized, so typing one
- * reports "not implemented" rather than a misleading "bad command"):
- * I and O (IN/OUT) address x86 port I/O, which doesn't exist on ARM64
- * (devices are memory-mapped, not port-mapped); XA/XD/XM/XS manage EMS
- * (bank-switched memory above real mode's 640KB conventional-memory
- * ceiling) - meaningless with a flat 64-bit address space. A and U
- * assemble and disassemble AArch64 (dos/a64.c: the integer instructions
- * and FP/SIMD loads/stores, LLVM's syntax and aliases). G, P and T run
- * code at EL1 with a context of their own (kernel/src/debug_entry.S):
- * hardware breakpoints, single steps, a return onto a BRK trampoline.
- * L/W (load/write sectors) and
- * N (name a program to load) belong to DEBUG.COM's real-mode program
- * loader, which this kernel's own LX loader (RUN, kernel/src/lx_loader.c)
- * already covers differently.
+ * The commands with no meaning here say "not implemented": I and O (x86
+ * port I/O), XA/XD/XM/XS (EMS), and L, W and N (DEBUG.COM's program
+ * loader; RUN does that here).
  *
- * Reading/writing an address the caller got wrong can fault exactly like
- * it could in real DEBUG.COM - a raw memory monitor is expected to trust
- * its operator, not second-guess every address against a permission
- * table this kernel doesn't even have.
+ * Addresses aren't checked: a bad one faults, as in DEBUG.COM.
  */
 
 static void dos_debug_help(void)
@@ -443,7 +426,7 @@ static void debug_cmd_dump(int argc, char **argv)
 /* E address byte [byte...] - writes the given bytes starting at address.
  * Real DEBUG.COM also had an interactive per-byte prompt mode when no
  * byte list was given; not implemented here (this scriptable form is the
- * one that's actually useful from a macro or over a slow serial link). */
+ * one that's useful from a macro or over a slow serial link). */
 static void debug_cmd_enter(int argc, char **argv)
 {
     unsigned long addr;
@@ -1100,9 +1083,8 @@ void dos_cls(int argc, char **argv)
  * kernel/src/main.c and CMD.EXE's main() in dos/cmd_main.c) already read
  * a full command line, so that's where "is DOSKEY installed" is checked
  * and where history/macro handling lives. Until DOSKEY is run once
- * (doskey_installed == 0), dos_read_line() behaves exactly like the
- * plain byte-at-a-time input loop both shells used to have inline -
- * matching real DOS, where an unloaded DOSKEY changes nothing.
+ * (doskey_installed == 0), dos_read_line() is a plain byte-at-a-time
+ * reader, as in DOS, where an unloaded DOSKEY changes nothing.
  *
  * Real Ctrl+Home/Ctrl+End (delete to line start/end) don't have a
  * reliable short byte sequence over a raw VT100-ish serial link, so
@@ -1396,7 +1378,7 @@ void dos_doskey(int argc, char **argv)
 /* Shared line editor (dos_read_line)
  * The one place both shells read a full command line - see the big
  * comment above dos_doskey() for why this, rather than dos_doskey()
- * itself, is where history/macro/editing actually happens. */
+ * itself, is where history/macro/editing happens. */
 
 typedef enum {
     KEY_NONE = 0, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT,
@@ -1459,9 +1441,8 @@ static doskey_key_t read_escape_sequence(dos_idle_fn idle)
     return KEY_NONE;
 }
 
-/* Single active edit session at a time (this kernel is single-threaded),
- * so plain module statics are simpler than threading state through every
- * helper below. */
+/* Only the serial console edits lines here (Command Prompt windows do it
+ * in os2cmd), so one set of module statics holds the edit state. */
 static char ed_buf[DOSKEY_LINE_MAX];
 static int  ed_len, ed_cursor;
 static int  ed_browse;                    /* 0 = not browsing history; N = Nth-most-recent shown */

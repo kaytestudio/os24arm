@@ -1,16 +1,15 @@
 # CI
 
-Builds the os24arm kernel images and the bootable ISO, on both GitHub
+Builds the os24arm kernel images and an ISO holding the QEMU one, on both GitHub
 Actions (`.github/workflows/build.yml`) and Jenkins (`Jenkinsfile` at the
-repo root). Both drive the same scripts here so there's one place that
-knows how to build the project:
+repo root). Both run the scripts here:
 
 - `scripts/install-deps-linux.sh` — installs the pinned clang/lld/llvm,
   cmake, and xorriso on a Debian/Ubuntu runner.
 - `scripts/build-qemu.sh [build-dir]` — configures and builds the
-  QEMU-target kernel image (`os2warp.img`) and the bootable ISO
+  QEMU-target kernel image (`os2warp.img`) and an ISO holding it
   (`os2warp-arm64.iso`, via CMake's `iso` target and `scripts/build_iso.sh`
-  at the repo root) that can be written straight to a USB stick with `dd`.
+  at the repo root). The ISO doesn't boot by itself: there's no EFI loader.
 - `scripts/build-rpi.sh [build-dir]` — configures and builds the
   Raspberry Pi 3+ kernel image (`kernel8.img`).
 - `scripts/build-beagle.sh <BBB|BEAGLEV_AHEAD|QEMU_RISCV> [build-dir]` —
@@ -19,10 +18,9 @@ knows how to build the project:
   `uEnv.txt` that boots it from U-Boot, or the same RV64 kernel for QEMU's
   riscv64 virt machine (`os2warp-qemu-riscv.img`).
 
-Both build scripts accept a `CC` environment variable (default: `clang`)
-naming the clang binary to build with — set it to a versioned package name
-(e.g. `clang-17`, matching what `install-deps-linux.sh` installs) on a
-Debian/Ubuntu runner that has no unversioned `clang` on `PATH`.
+The build scripts take the clang binary from `CC` (default `clang`); on a
+Debian/Ubuntu runner set it to the versioned name `install-deps-linux.sh`
+installs, e.g. `clang-17`.
 
 To build locally the same way CI does:
 
@@ -34,6 +32,5 @@ ci/scripts/build-beagle.sh BEAGLEV_AHEAD build-beaglev-ahead
 ci/scripts/build-beagle.sh QEMU_RISCV build-qemu-riscv
 ```
 
-See the repo root `README.md` for the full prerequisites (macOS vs. Linux)
-these scripts assume are already installed when not running
-`install-deps-linux.sh` first.
+Without `install-deps-linux.sh`, the prerequisites are the ones in
+[docs/building.md](../docs/building.md).

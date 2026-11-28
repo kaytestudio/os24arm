@@ -2,8 +2,8 @@
  * @file wayland.c
  * @brief Wayland-style compositor implementation
  *
- * See wayland.h for the architectural notes on what "Wayland-style" means
- * here (no real wire protocol - single address space, no processes).
+ * See wayland.h for what "Wayland-style" means here: kernel code, not
+ * the Wayland protocol.
  */
 
 #include "gui/wayland.h"
@@ -325,7 +325,7 @@ void wl_compositor_flush(void)
     draw_cursor();
 
     /* Everything above drew into the back buffer; copy it to the front
-     * buffer so it's actually visible (ramfb, if attached, only ever
+     * buffer so it's visible (ramfb, if attached, only ever
      * displays the front buffer - see gui/ramfb.h). */
     fb_present();
 }

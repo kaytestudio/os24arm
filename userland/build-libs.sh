@@ -62,7 +62,7 @@ for t in meson ninja pkg-config cmake bison; do
     command -v "$t" >/dev/null || { echo "$t not found (brew install $t)" >&2; exit 1; }
 done
 
-# ── Fetch and unpack ────────────────────────────────────────────────────
+# Fetch and unpack
 mkdir -p "$DL" "$SRC"
 fetch() {   # name -> sets DIR to the unpacked source directory
     local line name ver sum url f
@@ -89,7 +89,7 @@ fetch() {   # name -> sets DIR to the unpacked source directory
     echo "unknown package $1" >&2; exit 1
 }
 
-# ── Cross toolchain ─────────────────────────────────────────────────────
+# Cross toolchain
 mkdir -p "$TC"
 CC_WRAP="$TC/aarch64-linux-musl-cc"
 cat > "$CC_WRAP" <<EOF
@@ -137,7 +137,7 @@ EOF
 done_marker() { [ -f "$WORK/.built-$1" ] && [ "$FORCE" != "--force" ]; }
 mark() { touch "$WORK/.built-$1"; }
 
-# ── Host: expat + wayland-scanner ───────────────────────────────────────
+# Host: expat + wayland-scanner
 if ! done_marker host-scanner; then
     fetch expat
     rm -rf "$WORK/b-expat-host"
@@ -159,14 +159,14 @@ unset PKG_CONFIG_PATH          # build-machine lookups: -Dbuild.pkg_config_path 
 CROSS=(--cross-file "$TC/cross.meson" --prefix="$SR" --libdir=lib --buildtype=release
        -Dbuild.pkg_config_path="$HOST/lib/pkgconfig")
 
-# ── Linux UAPI headers (linux/, asm/, drm/, ...) ────────────────────────
+# Linux UAPI headers (linux/, asm/, drm/, ...)
 if ! done_marker linux-headers; then
     fetch linux-headers
     make -C "$DIR" ARCH=arm64 prefix= DESTDIR="$SR" install >/dev/null
     mark linux-headers
 fi
 
-# ── libffi (autotools) ──────────────────────────────────────────────────
+# libffi (autotools)
 # Static trampolines are off: they need /proc/self/maps.
 if ! done_marker libffi; then
     fetch libffi
@@ -181,7 +181,7 @@ if ! done_marker libffi; then
 fi
 echo "libffi: $(PKG_CONFIG_LIBDIR=$SR/lib/pkgconfig pkg-config --modversion libffi)"
 
-# ── libwayland ──────────────────────────────────────────────────────────
+# libwayland
 if ! done_marker wayland; then
     fetch wayland
     rm -rf "$WORK/b-wayland"
@@ -192,7 +192,7 @@ if ! done_marker wayland; then
 fi
 echo "wayland-server: $(PKG_CONFIG_LIBDIR=$SR/lib/pkgconfig pkg-config --modversion wayland-server)"
 
-# ── pixman ──────────────────────────────────────────────────────────────
+# pixman
 if ! done_marker pixman; then
     fetch pixman
     rm -rf "$WORK/b-pixman"
@@ -203,7 +203,7 @@ if ! done_marker pixman; then
 fi
 echo "pixman: $(PKG_CONFIG_LIBDIR=$SR/lib/pkgconfig pkg-config --modversion pixman-1)"
 
-# ── libxkbcommon ────────────────────────────────────────────────────────
+# libxkbcommon
 # No X11, no registry (libxml2), no tools. Keymaps come from strings
 # (xkb_keymap_new_from_string) until an xkeyboard-config tree is installed.
 if ! done_marker xkbcommon; then
@@ -218,7 +218,7 @@ if ! done_marker xkbcommon; then
 fi
 echo "xkbcommon: $(PKG_CONFIG_LIBDIR=$SR/lib/pkgconfig pkg-config --modversion xkbcommon)"
 
-# ── libdrm (no GPU drivers, no udev) ──────────────────────────────────
+# libdrm (no GPU drivers, no udev)
 if ! done_marker libdrm; then
     fetch libdrm
     rm -rf "$WORK/b-libdrm"
@@ -232,7 +232,7 @@ if ! done_marker libdrm; then
 fi
 echo "libdrm: $(PKG_CONFIG_LIBDIR=$SR/lib/pkgconfig pkg-config --modversion libdrm)"
 
-# ── wayland-protocols (XML + pkg-config file) ───────────────────────────
+# wayland-protocols (XML + pkg-config file)
 if ! done_marker wayland-protocols; then
     fetch wayland-protocols
     rm -rf "$WORK/b-wayland-protocols"
@@ -242,7 +242,7 @@ if ! done_marker wayland-protocols; then
 fi
 echo "wayland-protocols: $(PKG_CONFIG_LIBDIR=$SR/share/pkgconfig pkg-config --modversion wayland-protocols)"
 
-# ── wlroots ─────────────────────────────────────────────────────────────
+# wlroots
 if ! done_marker wlroots; then
     fetch wlroots
     rm -rf "$WORK/b-wlroots"
@@ -254,7 +254,7 @@ if ! done_marker wlroots; then
 fi
 echo "wlroots: $(PKG_CONFIG_LIBDIR=$SR/lib/pkgconfig:$SR/share/pkgconfig pkg-config --modversion wlroots-0.19)"
 
-# ── expat (for fontconfig; the host one above is for wayland-scanner) ───
+# expat (for fontconfig; the host one above is for wayland-scanner)
 if ! done_marker expat; then
     fetch expat
     rm -rf "$WORK/b-expat"
@@ -268,7 +268,7 @@ if ! done_marker expat; then
     mark expat
 fi
 
-# ── freetype (no zlib/png/brotli/bzip2/harfbuzz) ────────────────────────
+# freetype (no zlib/png/brotli/bzip2/harfbuzz)
 if ! done_marker freetype; then
     fetch freetype
     rm -rf "$WORK/b-freetype"
@@ -279,8 +279,8 @@ if ! done_marker freetype; then
 fi
 echo "freetype: $(PKG_CONFIG_LIBDIR=$SR/lib/pkgconfig pkg-config --modversion freetype2)"
 
-# ── fontconfig (library only; its configuration comes at run time from
-#    FONTCONFIG_FILE, e.g. a fonts.conf next to the fonts) ───────────────
+# fontconfig (library only; its configuration comes at run time from
+#    FONTCONFIG_FILE, e.g. a fonts.conf next to the fonts)
 if ! done_marker fontconfig; then
     fetch fontconfig
     rm -rf "$WORK/b-fontconfig"
@@ -292,7 +292,7 @@ if ! done_marker fontconfig; then
 fi
 echo "fontconfig: $(PKG_CONFIG_LIBDIR=$SR/lib/pkgconfig pkg-config --modversion fontconfig)"
 
-# ── tllist (header-only) and fcft ──────────────────────────────────────
+# tllist (header-only) and fcft
 if ! done_marker tllist; then
     fetch tllist
     rm -rf "$WORK/b-tllist"
@@ -310,8 +310,8 @@ if ! done_marker fcft; then
 fi
 echo "fcft: $(PKG_CONFIG_LIBDIR=$SR/lib/pkgconfig:$SR/share/pkgconfig pkg-config --modversion fcft)"
 
-# ── xkeyboard-config: keyboard layout data (architecture independent),
-#    staged in xkb-data/ for the stick (userland/make-stick.sh) ──────────
+# xkeyboard-config: keyboard layout data (architecture independent),
+#    staged in xkb-data/ for the stick (userland/make-stick.sh)
 if ! done_marker xkeyboard-config; then
     fetch xkeyboard-config
     rm -rf "$WORK/b-xkbconfig" "$WORK/xkb-stage" "$WORK/xkb-data"
@@ -324,9 +324,9 @@ if ! done_marker xkeyboard-config; then
 fi
 echo "xkeyboard-config: $(ls "$WORK/xkb-data/symbols" | wc -l | tr -d ' ') symbol files"
 
-# ── Compose table (dead keys, Multi_key sequences) from libX11's locale
+# Compose table (dead keys, Multi_key sequences) from libX11's locale
 #    data: nls/en_US.UTF-8/Compose.pre without its C comments, XCOMM -> #
-#    (what libX11's cpp + sed step does). For XCOMPOSEFILE. ─────────────
+#    (what libX11's cpp + sed step does). For XCOMPOSEFILE.
 if ! done_marker compose; then
     fetch libX11
     python3 - "$DIR/nls/en_US.UTF-8/Compose.pre" "$WORK/Compose" <<'PY'

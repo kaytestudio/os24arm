@@ -1,8 +1,8 @@
-/* ============================================================================
+/*
  * kernel/src/unixroot.c  —  EMX-style UNIXROOT directory tree
  *
  * See kernel/include/unixroot.h for the drive-vs-VFS-root explanation.
- * ========================================================================== */
+ */
 
 #include "unixroot.h"
 #include "vfs.h"

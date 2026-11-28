@@ -161,7 +161,7 @@ class Builder:
         self.stamp = stamp
         self.biggest = (0, [])                     # (size, extents) for --hotfix
 
-    # ── files ──────────────────────────────────────────────────────────
+    # files
     def write_data(self, data):
         n = (len(data) + SECTOR - 1) // SECTOR
         extents, fsec = [], 0
@@ -213,7 +213,7 @@ class Builder:
         self.v.put(f, bytes(fn))
         return f, len(data), ATTR_ARCHIVE
 
-    # ── directories ────────────────────────────────────────────────────
+    # directories
     def dirent(self, name, flags, attr, fnode_lsn, size, down=None):
         nb = name if isinstance(name, bytes) else name.encode('cp%d' % CODEPAGE)
         length = (31 + len(nb) + 3) & ~3

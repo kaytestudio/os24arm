@@ -1,7 +1,4 @@
-/**
- * @file boot.S
- * @brief ARM64 Boot Code for OS/2 Warp Kernel (Fixed)
- */
+/* AArch64 entry (QEMU virt): EL2 setup for the hypervisor, drop to EL1. */
 
 #include "hyp.h"
 
@@ -70,7 +67,7 @@ core0:
     cmp     x19, #2
     b.ne    el1_entry
 
-    /* ── EL2: keep it for the hypervisor, then continue at EL1 ─────── */
+    /* EL2: keep it for the hypervisor, then continue at EL1 */
     ldr     x0, =hyp_vectors
     msr     vbar_el2, x0
     ldr     x0, =hyp_stack_top
@@ -148,7 +145,7 @@ bss_done:
     /* If kernel_main returns, hang */
     b       hang
 
-/* ── The other CPUs (kernel/src/smp.c starts them with PSCI CPU_ON) ───────
+/* The other CPUs (kernel/src/smp.c starts them with PSCI CPU_ON)
  * x0 = the CPU's index (the CPU_ON context id). It comes up at EL2 when
  * the boot CPU did (QEMU's virtualization=on), else at EL1; with the MMU
  * and caches off - so nothing is read from memory but smp_boot_args

@@ -1,8 +1,3 @@
-/**
- * @file framebuffer.c
- * @brief Framebuffer implementation for OS/2 Warp ARM64
- */
-
 #include "gui/framebuffer.h"
 #include "kprintf.h"
 #include "string.h"
@@ -73,34 +68,22 @@ static const uint8_t font_8x8[128][8] = {
     [','] = {0x00, 0x00, 0x00, 0x00, 0x00, 0x18, 0x18, 0x30},
 };
 
-/**
- * @brief Initialize framebuffer
- */
 void fb_init(void)
 {
     fb_init_driver();
     kprintf("[FB] Framebuffer initialized: %dx%d\r\n", fb_get_width(), fb_get_height());
 }
 
-/**
- * @brief Clear entire screen
- */
 void fb_clear(fb_color_t color)
 {
     fb_clear_screen(color);
 }
 
-/**
- * @brief Put a single pixel
- */
 void fb_putpixel(int x, int y, fb_color_t color)
 {
     fb_set_pixel(x, y, color);
 }
 
-/**
- * @brief Fill a rectangle
- */
 void fb_fillrect(const fb_rect_t *rect, fb_color_t color)
 {
     fb_fill_rect(rect->x, rect->y, rect->width, rect->height, color);
@@ -119,9 +102,6 @@ const uint8_t *fb_get_glyph(char c)
     return font_8x8[idx];
 }
 
-/**
- * @brief Draw a string
- */
 void fb_drawstring(int x, int y, const char *str, fb_color_t fg, fb_color_t bg)
 {
     int cx = x;
@@ -147,9 +127,6 @@ void fb_drawstring(int x, int y, const char *str, fb_color_t fg, fb_color_t bg)
     }
 }
 
-/**
- * @brief Draw a button
- */
 void fb_draw_button(const fb_rect_t *rect, const char *text, bool pressed)
 {
     /* Button background */
@@ -183,9 +160,6 @@ void fb_draw_button(const fb_rect_t *rect, const char *text, bool pressed)
     fb_drawstring(text_x, text_y, text, WPS_TEXT_BLACK, bg_color);
 }
 
-/**
- * @brief Draw a title bar
- */
 void fb_draw_titlebar(const fb_rect_t *rect, const char *title, bool active)
 {
     /* Title bar background */
@@ -196,17 +170,11 @@ void fb_draw_titlebar(const fb_rect_t *rect, const char *title, bool active)
     fb_drawstring(rect->x + 8, rect->y + 8, title, WPS_TEXT_WHITE, bg_color);
 }
 
-/**
- * @brief Get framebuffer width
- */
 int fb_get_width(void)
 {
     return fb_width();
 }
 
-/**
- * @brief Get framebuffer height
- */
 int fb_get_height(void)
 {
     return fb_height();

@@ -1,15 +1,7 @@
-/**
-* @file kio.c
- * @brief Kernel I/O functions implementation
- */
-
 #include "kio.h"
 #include "uart.h"
 #include "string.h"
 
-/**
- * @brief Convert string to integer (atoi)
- */
 int32_t katoi(const char *s)
 {
     int32_t result = 0;
@@ -32,9 +24,6 @@ int32_t katoi(const char *s)
     return sign * result;
 }
 
-/**
- * @brief Read a line from UART (gets)
- */
 void kgets(char *buf, size_t len)
 {
     size_t pos = 0;

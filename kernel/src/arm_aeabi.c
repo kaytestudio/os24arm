@@ -35,7 +35,7 @@ void __aeabi_memclr(void *dst, size_t n)                    { memset(dst, 0, n);
 void __aeabi_memclr4(void *dst, size_t n)                   { memset(dst, 0, n); }
 void __aeabi_memclr8(void *dst, size_t n)                   { memset(dst, 0, n); }
 
-/* ── Integer division ─────────────────────────────────────────────────────
+/* Integer division
  * The Cortex-A8 has no hardware divide instruction (UDIV/SDIV arrived with
  * the Cortex-A7/A15), so every `/` and `%` compiles to one of these. All
  * are plain shift-and-subtract; division by zero returns 0 rather than
