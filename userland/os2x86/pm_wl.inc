@@ -142,7 +142,7 @@ static int wl_idle(struct timespec *dl)
     return 1;
 }
 
-/* ── clipboard: the Wayland selection ──
+/* clipboard: the Wayland selection
  * Ours is a data source with the text (UTF-8 out; programs use Latin-1).
  * Another client's is an offer we read through a pipe when asked. */
 static pthread_mutex_t wl_clip_mx = PTHREAD_MUTEX_INITIALIZER;   /* not the gil: source sends arrive on the event thread */
@@ -268,7 +268,7 @@ static void dd_selection(void *d, struct wl_data_device *dd, struct wl_data_offe
 }
 static const struct wl_data_device_listener dd_l = { dd_data_offer, dd_enter, dd_leave, dd_motion, dd_drop, dd_selection };
 
-/* ── pointer shape: a cursor surface ── */
+/* pointer shape: a cursor surface */
 static struct wl_surface *wl_cur;
 static pmwin_t *wl_cur_ptr;
 static void wl_cursor_apply(void)               /* (gil held) */

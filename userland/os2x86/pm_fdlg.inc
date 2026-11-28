@@ -221,7 +221,7 @@ static uint32_t api_WinFileDlg(void)                /* (hwndParent, hwndOwner, p
 static uint32_t api_WinDefFileDlgProc(void) { pmwin_t *w = win(A(0)); return w ? fdlg_proc(w, A(1), A(2), A(3)) : 0; }
 static uint32_t api_WinFreeFileDlgList(void) { return 1; }
 
-/* ── font dialog (WinFontDlg) ──
+/* font dialog (WinFontDlg)
  * Lists the families GpiQueryFonts knows, the sizes (the program's list or
  * ours), bold, italic, underline, strikeout, and a preview of the program's
  * text. Returns the family, fxPointSize, flType, usWeight and an FATTRS for

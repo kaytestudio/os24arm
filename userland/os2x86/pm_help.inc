@@ -228,7 +228,7 @@ static inf_t *book_open(const char *name, const char *dir)
     return f;
 }
 
-/* ── the help viewer window ── */
+/* the help viewer window */
 typedef struct { int x, y, w, style, mono, link; uint32_t rgb; char *s; } hitem_t;   /* one laid-out word; y is its line's top */
 typedef struct { int kind, target; char *s; } hlink_t;      /* target: TOC entry (HL_PANEL) or res number (HL_INFORM); s: command (HL_LAUNCH) */
 typedef struct helpi helpi_t;
@@ -656,7 +656,7 @@ static hview_t *hv_open(inf_t *f, const char *title, int page)
     return v;
 }
 
-/* ── help manager ──
+/* help manager
  * Each instance is a hidden "#help" window that takes the HM_ messages.
  * A help table maps a frame or dialog id to its controls' panels and an
  * extended help panel. Windows point at their instance through w->helpi. */

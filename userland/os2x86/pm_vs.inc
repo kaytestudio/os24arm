@@ -6,7 +6,7 @@
  *     buttons below (CSM_SETRANGE, CSM_SETVALUE, CSN_CHANGED, CSN_TRACKING, ...) */
 #include <math.h>
 
-/* ── WC_VALUESET ──────────────────────────────────────────────────────── */
+/* WC_VALUESET */
 #define VS_ITEMS (VS_BITMAP | VS_ICON | VS_TEXT | VS_RGB | VS_COLORINDEX)   /* item type bits; VIA_ uses the same values */
 typedef struct { uint16_t attr; uint32_t val; char *text; } vsitem_t;
 typedef struct { int rows, cols, sr, sc, cr, cc, isx, isy, spx, spy; vsitem_t *it; } vs_t;
@@ -202,7 +202,7 @@ static uint32_t valueset_proc(pmwin_t *w, uint32_t msg, uint32_t mp1, uint32_t m
     return 0;
 }
 
-/* ── WC_CIRCULARSLIDER ────────────────────────────────────────────────── */
+/* WC_CIRCULARSLIDER */
 typedef struct { int lo, hi, val, inc, tick, drag; } cs_t;
 static cs_t *csd(pmwin_t *w)
 {

@@ -76,7 +76,7 @@ void cpu_reset(cpu_t *c)
     c->sreg[4] = 0x150b; c->sreg[5] = 0;
 }
 
-/* ── the instruction being decoded ───────────────────────────────────── */
+/* the instruction being decoded */
 typedef struct {
     int os, as;             /* operand and address size: 16 or 32 */
     int ovr;                /* a segment override (0-5), or -1 */
@@ -308,7 +308,7 @@ static int cond(cpu_t *c, int cc)
     return (cc & 1) ? !r : r;
 }
 
-/* ── x87 ─────────────────────────────────────────────────────────────── */
+/* x87 */
 #define ST(i) c->st[(c->top + (i)) & 7]
 #define C0 0x0100
 #define C1 0x0200
@@ -609,7 +609,7 @@ static void fpu(cpu_t *c, ins_t *in, uint8_t op)
     trap(c, CPU_ILLEGAL);
 }
 
-/* ── string instructions ─────────────────────────────────────────────── */
+/* string instructions */
 static void string_op(cpu_t *c, ins_t *in, uint8_t op)
 {
     int bits = (op & 1) ? in->os : 8, n = bits / 8;
@@ -641,7 +641,7 @@ static void string_op(cpu_t *c, ins_t *in, uint8_t op)
     }
 }
 
-/* ── MUL / DIV ───────────────────────────────────────────────────────── */
+/* MUL / DIV */
 static void muldiv(cpu_t *c, int op, uint32_t v, int bits)
 {
     uint32_t m = mask_of(bits);
@@ -758,7 +758,7 @@ static void bitop(cpu_t *c, ins_t *in, int op, uint32_t idx, int from_reg)
     if (in->mod == 3) setr(c, in->rm, bits, v); else wrm(c, a, bits, v);
 }
 
-/* ── one instruction ─────────────────────────────────────────────────── */
+/* one instruction */
 static void step(cpu_t *c)
 {
     int dsz = c->code16 ? 16 : 32;

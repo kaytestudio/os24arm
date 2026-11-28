@@ -347,7 +347,7 @@ static uint32_t api_GpiBitBlt(void)           /* (hpsTarget, hpsSource, lCount, 
 }
 static uint32_t api_GpiWCBitBlt(void) { return bitblt(ps_get(A(0)), bmp_get(A(1)), A(2), A(3), A(4)); }   /* (hpsTarget, hbmSource, ...) */
 
-/* ── icons and pointers ──
+/* icons and pointers
  * ICON/POINTER resources are bitmap arrays (BA); we take the device-
  * independent one (cxDisplay 0). Each has a 1-bit mask twice as tall (AND
  * mask first, XOR mask second), and colour ones (CI, CP) a colour image

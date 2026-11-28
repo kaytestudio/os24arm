@@ -75,7 +75,7 @@ static void repaint(pmwin_t *w) { w->invalid = 1; pthread_cond_broadcast(&gcv); 
 static uint32_t pp_fgc(pmwin_t *w, uint32_t d) { for (; w; w = w->parent) if (w->has_fg) return w->pp_fg; return d; }
 static uint32_t pp_bgc(pmwin_t *w, uint32_t d) { for (; w; w = w->parent) if (w->has_bg) return w->pp_bg; return d; }
 
-/* ── WC_BUTTON ───────────────────────────────────────────────────────── */
+/* WC_BUTTON */
 typedef struct { int check, hilite, def; } btn_t;
 static btn_t *btn(pmwin_t *w) { if (!w->ctl) w->ctl = calloc(1, sizeof(btn_t)); return w->ctl; }
 static int btn_type(pmwin_t *w) { return (int)(w->style & BS_PRIMARYSTYLES); }
@@ -168,7 +168,7 @@ static uint32_t button_proc(pmwin_t *w, uint32_t msg, uint32_t mp1, uint32_t mp2
     return 0;
 }
 
-/* ── WC_STATIC ───────────────────────────────────────────────────────── */
+/* WC_STATIC */
 static uint32_t sys_pointer(uint32_t id);
 static pmwin_t *bmp_from_file(const uint8_t *d, size_t n);
 static pmwin_t *ptr_from_file(const uint8_t *d, size_t n);
@@ -222,7 +222,7 @@ static uint32_t static_proc(pmwin_t *w, uint32_t msg, uint32_t mp1, uint32_t mp2
     return 0;
 }
 
-/* ── WC_ENTRYFIELD ───────────────────────────────────────────────────── */
+/* WC_ENTRYFIELD */
 typedef struct { int cur, an, limit, changed, ro, first, drag; } ef_t;   /* selection runs from an to cur */
 static ef_t *ef(pmwin_t *w) { if (!w->ctl) { w->ctl = calloc(1, sizeof(ef_t)); ((ef_t *)w->ctl)->limit = 32; ((ef_t *)w->ctl)->cur = ((ef_t *)w->ctl)->an = -1; } return w->ctl; }
 static void clip_put(const char *s);
@@ -395,7 +395,7 @@ static uint32_t entry_proc(pmwin_t *w, uint32_t msg, uint32_t mp1, uint32_t mp2)
     return 0;
 }
 
-/* ── WC_LISTBOX ──────────────────────────────────────────────────────── */
+/* WC_LISTBOX */
 typedef struct { char *text; uint32_t handle; } lbitem_t;
 typedef struct { lbitem_t *it; int n, cap, sel, top, ih; } lb_t;   /* ih: item height (the owner's, for LS_OWNERDRAW) */
 static lb_t *lb(pmwin_t *w) { if (!w->ctl) { w->ctl = calloc(1, sizeof(lb_t)); ((lb_t *)w->ctl)->sel = -1; } return w->ctl; }
@@ -553,7 +553,7 @@ static uint32_t list_proc(pmwin_t *w, uint32_t msg, uint32_t mp1, uint32_t mp2)
     return 0;
 }
 
-/* ── menus ───────────────────────────────────────────────────────────── */
+/* menus */
 typedef struct menu menu_t;
 typedef struct { char text[64]; uint16_t id, style, attr; menu_t *sub; int ow, oh; } mitem_t;   /* ow, oh: size the owner gave for MIS_OWNERDRAW */
 struct menu { mitem_t *it; int n, open; uint32_t id; };   /* id: a pull-down's id, i.e. its item's in the bar */
@@ -884,7 +884,7 @@ static pmproc_t builtin_proc(const char *cls)
     return 0;
 }
 
-/* ── dialogs ─────────────────────────────────────────────────────────── */
+/* dialogs */
 static void dlg_paint_bg(pmwin_t *w) { w->invalid = 0; fill(w, 0, 0, w->cx, w->cy, pp_bgc(w, C_FACE)); present(w); }
 static pmwin_t *dlg_tab(pmwin_t *dlg, pmwin_t *from, int dir)  /* next (or previous) control with WS_TABSTOP */
 {
@@ -1197,7 +1197,7 @@ static uint32_t load_string(uint32_t type, uint32_t hmod, uint32_t id, uint32_t 
 static uint32_t api_WinLoadString(void) { return load_string(5, A(1), A(2), A(3), A(4)); }    /* (hab, hmod, id, cchMax, psz) */
 static uint32_t api_WinLoadMessage(void) { return load_string(10, A(1), A(2), A(3), A(4)); }
 
-/* ── WC_SCROLLBAR ────────────────────────────────────────────────────── */
+/* WC_SCROLLBAR */
 typedef struct { int pos, lo, hi, vis, tot, drag, grab; } sb_t;
 static sb_t *sbs(pmwin_t *w) { if (!w->ctl) { w->ctl = calloc(1, sizeof(sb_t)); ((sb_t *)w->ctl)->hi = 100; } return w->ctl; }
 /* pm_capture: the window that has the mouse (e.g. a dragged scroll bar thumb) */
@@ -1304,7 +1304,7 @@ static uint32_t scroll_proc(pmwin_t *w, uint32_t msg, uint32_t mp1, uint32_t mp2
     return 0;
 }
 
-/* ── WC_COMBOBOX: an entry field plus a drop-down list box ── */
+/* WC_COMBOBOX: an entry field plus a drop-down list box */
 typedef struct { uint32_t ef, lb; int listh, type; } cb_t;
 static cb_t *cbx(pmwin_t *w) { if (!w->ctl) w->ctl = calloc(1, sizeof(cb_t)); return w->ctl; }
 static int cb_open(pmwin_t *w) { cb_t *c = cbx(w); pmwin_t *l = win(c->lb), *f = frame_of(w); return l && f && f->drop == l; }
@@ -1394,7 +1394,7 @@ static uint32_t combo_proc(pmwin_t *w, uint32_t msg, uint32_t mp1, uint32_t mp2)
     return 0;
 }
 
-/* ── accelerators ────────────────────────────────────────────────────── */
+/* accelerators */
 typedef struct { int used; int n; uint16_t a[64][3]; } accel_t;     /* (fs, key, cmd) */
 static accel_t accels[32];
 static uint32_t q_accel[MAXTHR];                                     /* per-queue tables (WinSetAccelTable(hab, h, 0)) */
@@ -1455,7 +1455,7 @@ static uint32_t api_WinTranslateAccel(void)       /* (hab, hwnd, haccel, pqmsg) 
     return 1;
 }
 
-/* ── keyboard menus: Alt+letter, F10, arrows, Enter, Esc ── */
+/* keyboard menus: Alt+letter, F10, arrows, Enter, Esc */
 static int mnemonic(const char *s) { const char *t = strchr(s, '~'); return t && t[1] ? tolower((unsigned char)t[1]) : 0; }
 static pmwin_t *menubar_of(pmwin_t *f)
 {
@@ -1520,7 +1520,7 @@ static int key_hook(pmwin_t *f, int ch, int vk, int scan, int kc)
     return 1;
 }
 
-/* ── WC_MLE: multi-line text (LF inside; CR LF out, like MLFIE_CFTEXT) ── */
+/* WC_MLE: multi-line text (LF inside; CR LF out, like MLFIE_CFTEXT) */
 typedef struct { char *t; int len, cap, cur, anchor, top, limit, ro, changed, fmt; uint32_t iebuf, iecb; uint32_t vsb; } mle_t;
 static mle_t *mle(pmwin_t *w)
 {
@@ -1814,7 +1814,7 @@ static uint32_t mle_proc(pmwin_t *w, uint32_t msg, uint32_t mp1, uint32_t mp2)
     return 0;
 }
 
-/* ── WC_SPINBUTTON: a number in a range, or one of an array of strings ── */
+/* WC_SPINBUTTON: a number in a range, or one of an array of strings */
 typedef struct { int32_t lo, hi, val; char **arr; int narr; } spb_t;
 static spb_t *spb(pmwin_t *w) { if (!w->ctl) { w->ctl = calloc(1, sizeof(spb_t)); ((spb_t *)w->ctl)->hi = 100; } return w->ctl; }
 static void spb_text(pmwin_t *w, spb_t *s)
@@ -1941,7 +1941,7 @@ static int ctl_set_text(pmwin_t *w, const char *s)
     return 1;
 }
 
-/* ── WC_SLIDER: an arm along a shaft, in increments (from SLDCDATA) ── */
+/* WC_SLIDER: an arm along a shaft, in increments (from SLDCDATA) */
 typedef struct { int n, pos, drag; uint8_t tick[256]; char *text[256]; } sld_t;
 static sld_t *sld(pmwin_t *w) { if (!w->ctl) { w->ctl = calloc(1, sizeof(sld_t)); ((sld_t *)w->ctl)->n = 11; } return w->ctl; }
 static int sld_vert(pmwin_t *w) { return w->style & SLS_VERTICAL; }
@@ -2100,7 +2100,7 @@ static uint32_t slider_proc(pmwin_t *w, uint32_t msg, uint32_t mp1, uint32_t mp2
     return 0;
 }
 
-/* ── WC_NOTEBOOK: pages, tabs along the top, a status line ── */
+/* WC_NOTEBOOK: pages, tabs along the top, a status line */
 typedef struct { uint32_t id, hwnd, data; uint16_t style; char tab[64], status[128]; } nbpage_t;
 typedef struct { nbpage_t p[64]; int n, top; uint32_t next; } nb_t;
 static nb_t *nb(pmwin_t *w) { if (!w->ctl) { w->ctl = calloc(1, sizeof(nb_t)); ((nb_t *)w->ctl)->top = -1; ((nb_t *)w->ctl)->next = 0x100; } return w->ctl; }

@@ -2,7 +2,7 @@
  * headers (test/check-api.py checks them). Names ending in _ are our own
  * unsigned versions. */
 
-/* ── windows, messages, keys, notifications, message boxes, frames, resources ── */
+/* windows, messages, keys, notifications, message boxes, frames, resources */
 enum {
     WM_CREATE = 0x0001, WM_DESTROY = 0x0002, WM_SHOW = 0x0005, WM_MOVE = 0x0006, WM_SIZE = 0x0007,
     WM_ACTIVATE = 0x000d, WM_SETFOCUS = 0x000f, WM_COMMAND = 0x0020, WM_SYSCOMMAND = 0x0021, WM_HELP = 0x0022,
@@ -125,7 +125,7 @@ enum { QWS_ID = -1, QWL_STYLE = -2 };   /* WinQueryWindowULong indexes */
 enum { FCF_MENU = 0x0004, FCF_VERTSCROLL = 0x0040, FCF_HORZSCROLL = 0x0080, FCF_ACCELTABLE = 0x8000 };
 enum { RT_POINTER = 1, RT_BITMAP = 2, RT_MENU = 3, RT_DIALOG = 4, RT_ACCELTABLE = 8 };
 
-/* ── colours ── */
+/* colours */
 /* colour indexes */
 enum { CLR_DEFAULT = -3, CLR_WHITE = -2, CLR_BLACK = -1 };
 enum {
@@ -134,12 +134,12 @@ enum {
     SYSCLR_HILITEFOREGROUND = -33, SYSCLR_BUTTONDARK = -39, SYSCLR_BUTTONLIGHT = -41, SYSCLR_FIELDBACKGROUND = -42,
 };
 
-/* ── window styles ── */
+/* window styles */
 #define WS_GROUP_   0x00010000u
 #define WS_TABSTOP_ 0x00020000u
 #define WS_DISABLED_ 0x40000000u
 
-/* ── controls' styles ── */
+/* controls' styles */
 /* control styles */
 enum { BS_PUSHBUTTON, BS_CHECKBOX, BS_AUTOCHECKBOX, BS_RADIOBUTTON, BS_AUTORADIOBUTTON, BS_3STATE, BS_AUTO3STATE,
        BS_USERBUTTON, BS_NOTEBOOKBUTTON, BS_PRIMARYSTYLES = 0x000f, BS_DEFAULT = 0x0400 };
@@ -159,22 +159,22 @@ enum { SLS_VERTICAL = 0x0001, SLS_BUTTONSBOTTOM = 0x0010, SLS_BUTTONSTOP = 0x002
        SLS_RIBBONSTRIP = 0x0100, SLS_HOMETOP = 0x0200 };   /* BUTTONSLEFT/RIGHT and HOMERIGHT share these bits */
 enum { BKA_AUTOPAGESIZE = 0x0100 };
 
-/* ── containers ── */
+/* containers */
 enum { CCS_EXTENDSEL = 0x0001, CCS_MULTIPLESEL = 0x0002, CCS_MINIRECORDCORE = 0x0040 };
 enum { CV_TEXT = 0x0001, CV_NAME = 0x0002, CV_ICON = 0x0004, CV_DETAIL = 0x0008, CV_MINI = 0x0020, CV_TREE = 0x0040 };   /* container views */
 enum { CA_CONTAINERTITLE = 0x0200, CA_TITLESEPARATOR = 0x0400, CA_TITLERIGHT = 0x1000, CA_TITLECENTER = 0x2000,
        CA_DETAILSVIEWTITLES = 0x8000, CA_TREELINE = 0x00400000 };
 
-/* ── value sets ── */
+/* value sets */
 enum { VS_BITMAP = 0x0001, VS_ICON = 0x0002, VS_TEXT = 0x0004, VS_RGB = 0x0008, VS_COLORINDEX = 0x0010, VS_BORDER = 0x0020,
        VS_ITEMBORDER = 0x0040, VS_SCALEBITMAPS = 0x0080, VS_OWNERDRAW = 0x0200 };
 enum { VIA_BITMAP = 0x0001, VIA_ICON = 0x0002, VIA_TEXT = 0x0004, VIA_RGB = 0x0008, VIA_COLORINDEX = 0x0010,
        VIA_OWNERDRAW = 0x0020, VIA_DISABLED = 0x0040 };
 
-/* ── circular sliders ── */
+/* circular sliders */
 enum { CSS_NOBUTTON = 0x0001, CSS_NOTEXT = 0x0002, CSS_NONUMBER = 0x0004, CSS_360 = 0x0010, CSS_NOTICKS = 0x0080 };
 
-/* ── the help manager ── */
+/* the help manager */
 enum {                                  /* help manager messages */
     HM_DISMISS_WINDOW = 0x0221, HM_DISPLAY_HELP = 0x0222, HM_EXT_HELP = 0x0223, HM_SET_ACTIVE_WINDOW = 0x0224,
     HM_LOAD_HELP_TABLE = 0x0225, HM_CREATE_HELP_TABLE = 0x0226, HM_SET_HELP_WINDOW_TITLE = 0x0227,
@@ -186,7 +186,7 @@ enum {                                  /* help manager messages */
 enum { HMERR_OPEN_LIB_FILE = 0x2003, HMERR_NO_MEMORY = 0x2007, HMERR_PANEL_NOT_FOUND = 0x2010 };
 enum { RT_HELPTABLE = 18, RT_HELPSUBTABLE = 19 };
 
-/* ── drawing, devices, printing, dialogs, the clipboard ── */
+/* drawing, devices, printing, dialogs, the clipboard */
 enum {
     BA_BOUNDARY = 0x0001, BA_WINDING = 0x0002,
 };
