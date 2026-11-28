@@ -469,6 +469,9 @@ static void cmd_chkdsk_hpfs(int argc, char **argv)
     }
 }
 
+static char join_at_mount[64];                       /* CONFIG.SYS SET JOIN= */
+static void cmd_join(int argc, char **argv);
+
 static void cmd_mount(int argc, char **argv)
 {
     if (argc == 1) {
@@ -551,6 +554,15 @@ static void cmd_mount(int argc, char **argv)
     if (ur[1] == ':' && (ur[0] | 0x20) == (drv[0] | 0x20) && (drv[0] | 0x20) != 'c') {
         unixroot_create_tree();
         kprintf("%c: holds UNIXROOT (the programs' /usr, /etc, ...)\n", drv[0]);
+    }
+    /* SET JOIN=D: C:\D in CONFIG.SYS, for this drive */
+    if ((join_at_mount[0] | 0x20) == (drv[0] | 0x20) && join_at_mount[1] == ':') {
+        char d[3] = { join_at_mount[0], ':', 0 }, to[60];
+        const char *p = join_at_mount + 2;
+        while (*p == ' ') p++;
+        kstrncpy(to, p, sizeof to);
+        char *jv[3] = { "JOIN", d, to };
+        if (to[0]) cmd_join(3, jv);
     }
 }
 
@@ -1137,6 +1149,9 @@ void kernel_main(void)
             for (const char *c = rw; *c; c++) if (*c == '\\' || *c == '/' || *c == ':') leaf = c + 1;
             run_desktop_at_boot = !(name_eq_nocase(leaf, "CMD") || name_eq_nocase(leaf, "CMD.EXE"));
         }
+
+        /* SET JOIN=D: C:\D: JOIN that drive there whenever it's mounted */
+        if (cfg_text) config_sys_value(cfg_text, "JOIN", join_at_mount, sizeof join_at_mount);
 
         unixroot_configure(cfg_text);
         kprintf("[UNIXROOT] Drive: %s\n", unixroot_drive());

@@ -25,6 +25,9 @@ SET UNIXROOT=D:
 REM The home directory is /home/<USER, in lower case>.
 SET USER=Administrator
 
+REM The stick (D:) also appears as the directory C:\D (the JOIN command).
+SET JOIN=D: C:\D
+
 REM /V: each driver reports what it found.
 BASEDEV=USBXHCD.SYS /V
 BASEDEV=USBD.SYS /V
