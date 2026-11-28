@@ -1,7 +1,6 @@
-/**
- * @file btrfs_write.c
- * @brief btrfs copy-on-write B-tree engine + write-side filesystem
- *        operations (create/write/truncate/unlink/mkdir/rename).
+/*
+ * btrfs writes: the copy-on-write B-tree code, and create, write,
+ * truncate, unlink, mkdir and rename.
  *
  * Images written here are for this driver only; don't hand them to a
  * Linux btrfs mount or btrfs-progs afterwards. The leaf layout is already
@@ -24,8 +23,8 @@
  * write-heavy session uses up heap.
  *
  * Writes only extend a file from its current end (O_CREAT, O_TRUNC,
- * append, or front-to-back). Overwriting written bytes isn't supported;
- * btrfs_fs_ops has no .seek and the DOS commands don't need one.
+ * append, or front to back); a write after seeking back returns
+ * VFS_ERR_INVAL. The DOS commands don't need more.
  */
 
 #include "btrfs_internal.h"

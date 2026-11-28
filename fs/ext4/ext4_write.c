@@ -1,8 +1,6 @@
-/**
- * @file ext4_write.c
- * @brief ext4 write-side filesystem operations (mkdir/create/write/
- *        truncate/unlink/rename) - the bitmap-allocator engine that sits
- *        alongside ext4.c's read-only mount/read/lookup code.
+/*
+ * ext4 writes: mkdir, create, write, truncate, unlink, rename, with the
+ * bitmap allocation, next to ext4.c's mount, read and lookup.
  *
  * The mount falls back to read-only when the volume has
  * EXT4_FEATURE_RO_COMPAT_GDT_CSUM ("uninit_bg"),
@@ -20,9 +18,8 @@
  * link counts.
  *
  * Not supported:
- *   - Writes anywhere but the end of the file (`if (f->pos != inode_size)
- *     return VFS_ERR_INVAL`, as in btrfs_write.c; the VFS has no .seek
- *     for a writable fd).
+ *   - Writes anywhere but the end of the file: VFS_ERR_INVAL, as in
+ *     btrfs_write.c (ext4 has no .seek).
  *   - Hardlinks: every regular file this driver creates has
  *     links_count == 1, so unlink always frees its inode immediately.
  *   - Every inode this driver creates uses an inline (depth-0, in the
@@ -30,20 +27,15 @@
  *     block/tree-depth growth. A pre-existing classic-mapped inode can
  *     only be appended into its remaining direct block pointers (up to
  *     12) - no indirect-block growth either. Both return VFS_ERR_NOSPACE
- *     past their cap: small directories/files only, which is exactly what
- *     this project's boot-time UNIXROOT tree (kernel/src/unixroot.c) and
- *     typical config/data files need.
- *   - EXT4_INLINE_DATA_FL is never checked (pre-existing read-path gap,
- *     not introduced here) - files/dirs using inline data aren't read or
- *     written specially.
- *   - Only the primary superblock/group descriptors are kept in sync;
- *     sparse_super backup copies go stale, same as after any real
- *     filesystem resize until the next resize2fs/fsck pass.
- *   - Not crash-safe: a mutation can touch several blocks (bitmap, group
- *     descriptor, superblock, inode, directory data) across several
- *     separate writes with no journal or atomic commit step. Fine for
- *     this project's normal operation; a power loss mid-write can leave
- *     the image needing `e2fsck -f` before its next real-Linux mount.
+ *     past their cap: small files and directories, enough for the UNIXROOT
+ *     tree (kernel/src/unixroot.c) and configuration files.
+ *   - EXT4_INLINE_DATA_FL isn't checked, here or when reading: inline
+ *     data isn't handled.
+ *   - Only the primary superblock and group descriptors are updated; the
+ *     sparse_super backups go stale.
+ *   - No journal: an operation is several separate writes (bitmap, group
+ *     descriptor, superblock, inode, directory), so losing power in the
+ *     middle can leave the image needing `e2fsck -f`.
  */
 
 #include "ext4_internal.h"
