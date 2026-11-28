@@ -142,20 +142,73 @@ int vfs_mount(const char *mountpoint, vfs_fs_t *fs, void *fs_priv)
     return VFS_OK;
 }
 
+static int mount_busy(const vfs_mount_t *m)
+{
+    for (int f = 0; f < VFS_MAX_FILES; f++)
+        if (files[f].used && files[f].mnt == m) return 1;
+    for (int d = 0; d < VFS_MAX_DIRS; d++)
+        if (dirs[d].used && dirs[d].mnt == m) return 1;
+    return 0;
+}
+
 int vfs_unmount(const char *mountpoint)
 {
     for (int i = 0; i < mount_count; i++) {
         if (!mounts[i].fs || kstrcmp(mounts[i].mountpoint, mountpoint) != 0)
             continue;
-        for (int f = 0; f < VFS_MAX_FILES; f++)
-            if (files[f].used && files[f].mnt == &mounts[i]) return VFS_ERR_BUSY;
-        for (int d = 0; d < VFS_MAX_DIRS; d++)
-            if (dirs[d].used && dirs[d].mnt == &mounts[i]) return VFS_ERR_BUSY;
-        if (mounts[i].fs->unmount) mounts[i].fs->unmount(&mounts[i]);
-        kmemset(&mounts[i], 0, sizeof(mounts[i]));    /* free in place */
+        vfs_mount_t *m = &mounts[i];
+        if (mount_busy(m)) return VFS_ERR_BUSY;
+        if (m->alias_of) {                            /* a JOIN: the volume stays */
+            kmemset(m, 0, sizeof(*m));
+            return VFS_OK;
+        }
+        for (int j = 0; j < mount_count; j++)         /* its JOINs go first */
+            if (mounts[j].alias_of == m && mount_busy(&mounts[j])) return VFS_ERR_BUSY;
+        for (int j = 0; j < mount_count; j++)
+            if (mounts[j].alias_of == m) kmemset(&mounts[j], 0, sizeof(mounts[j]));
+        if (m->fs->unmount) m->fs->unmount(m);
+        kmemset(m, 0, sizeof(*m));                    /* free in place */
         return VFS_OK;
     }
     return VFS_ERR_NOMOUNT;
+}
+
+int vfs_join(const char *mountpoint, const char *path)
+{
+    vfs_mount_t *target = 0;
+    int slot = -1;
+    for (int i = 0; i < mount_count; i++) {
+        if (!mounts[i].fs) { if (slot < 0) slot = i; continue; }
+        if (kstrcmp(mounts[i].mountpoint, path) == 0) return VFS_ERR_INVAL;
+        if (!mounts[i].alias_of && kstrcmp(mounts[i].mountpoint, mountpoint) == 0)
+            target = &mounts[i];
+    }
+    if (!target) return VFS_ERR_NOMOUNT;
+    /* not "/" or a path inside the volume itself: it would contain itself */
+    if (mountpoint[0] == '/' && !mountpoint[1]) return VFS_ERR_INVAL;
+    int n = kstrlen(mountpoint);
+    if (mp_prefix(path, mountpoint, n) == 0 && (path[n] == '/' || !path[n]))
+        return VFS_ERR_INVAL;
+    if (slot < 0) {
+        if (mount_count >= VFS_MAX_MOUNTS) return VFS_ERR_NOSPACE;
+        slot = mount_count++;
+    }
+    vfs_mount_t *m = &mounts[slot];
+    kstrncpy(m->mountpoint, path, VFS_PATH_MAX);
+    m->fs = target->fs;
+    m->priv = target->priv;
+    m->alias_of = target;
+    return VFS_OK;
+}
+
+const char *vfs_mount_join_target(int index)
+{
+    int n = 0;
+    for (int i = 0; i < mount_count; i++) {
+        if (!mounts[i].fs) continue;
+        if (n++ == index) return mounts[i].alias_of ? mounts[i].alias_of->mountpoint : 0;
+    }
+    return 0;
 }
 
 int vfs_mount_quiet(int index)
@@ -163,7 +216,7 @@ int vfs_mount_quiet(int index)
     int n = 0;
     for (int i = 0; i < mount_count; i++) {
         if (!mounts[i].fs) continue;
-        if (n++ == index) return mounts[i].quiet;
+        if (n++ == index) return mounts[i].quiet || mounts[i].alias_of;   /* (a JOIN isn't a drive) */
     }
     return 0;
 }

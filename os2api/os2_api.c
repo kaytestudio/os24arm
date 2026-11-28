@@ -475,6 +475,13 @@ static int unixroot_folder(const char *vfs_path)
     if (vfs_path[0] != '/') return 0;
     if (root[1]) {                                     /* UNIXROOT on another drive */
         int k = under(vfs_path, root);
+#ifdef OS2_API_SKIP_LAZY_INIT                          /* (the kernel's own VFS: its JOINs) */
+        const char *mp, *fs;
+        for (int i = 0; k <= 0 && vfs_mount_info(i, &mp, &fs) == VFS_OK; i++) {
+            const char *t = vfs_mount_join_target(i);  /* or a JOIN of that drive */
+            if (t && strcmp(t, root) == 0) k = under(vfs_path, mp);
+        }
+#endif
         if (k <= 0) return 0;
         vfs_path += k;
         if (vfs_path[0] != '/') return 0;

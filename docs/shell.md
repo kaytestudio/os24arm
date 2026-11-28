@@ -20,6 +20,7 @@ usb0p1 is drive D: (HPFS)
 | `VOL`, `CHKDSK` | the volume, its size and free space; for HPFS, a full check |
 | `D:` | change drive: C: is the system volume, D:, E:, ... the volumes mounted after it |
 | `MOUNT`, `UMOUNT` | `MOUNT` lists the block devices; `MOUNT usb0p1 \h` mounts an HPFS or FAT volume as the next drive |
+| `JOIN` | `JOIN D: C:\D` shows drive D: as the directory `C:\D` too (made if missing, must be empty); `JOIN D: /D` undoes it, `JOIN` lists them |
 | `USB` | the USB devices |
 | `DESKTOP [layout [variant]]` | start the desktop (`DESKTOP de nodeadkeys`) |
 | `SHUTDOWN` | end the programs, unmount every drive cleanly, power off |

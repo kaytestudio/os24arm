@@ -112,6 +112,7 @@ struct vfs_mount {
     vfs_fs_t   *fs;
     void       *priv;  /* Filesystem-private data (e.g., fat32_mount_t*) */
     int         quiet; /* mounted under vfs_quiet: not in the shell's MOUNT list */
+    struct vfs_mount *alias_of; /* JOIN: the same volume, also reachable here */
 };
 
 /* File descriptor */
@@ -162,6 +163,12 @@ void vfs_init(void);
 /* Mount/unmount */
 int vfs_mount(const char *mountpoint, vfs_fs_t *fs, void *fs_priv);
 int vfs_unmount(const char *mountpoint);
+/* JOIN: make the volume mounted at mountpoint reachable at path as well
+ * (path's own contents are hidden meanwhile). vfs_unmount(path) undoes
+ * it; unmounting the volume removes its joins first. */
+int vfs_join(const char *mountpoint, const char *path);
+/* The mount point a JOIN at mount number index points to, or NULL. */
+const char *vfs_mount_join_target(int index);
 /* index-th active mount (0-based): VFS_OK, or VFS_ERR_NOMOUNT past the end */
 int vfs_mount_info(int index, const char **mountpoint, const char **fsname);
 
@@ -179,7 +186,8 @@ int vfs_stat(const char *path, vfs_stat_t *st);
  * (fsname may be NULL). VFS_ERR_INVAL if its driver can't tell. */
 int vfs_statfs(const char *path, vfs_statfs_t *st, const char **fsname);
 extern int vfs_quiet;   /* nonzero: vfs_mount() says nothing */
-/* Was mount number index made under vfs_quiet (the system's own)? */
+/* Was mount number index made under vfs_quiet (the system's own), or is
+ * it a JOIN? Neither is a drive letter. */
 int vfs_mount_quiet(int index);
 /* Seconds since 1970 -> DOS date/time words (both 0 outside 1980-2107). */
 void vfs_unix_to_dos(unsigned long long t, uint16_t *date, uint16_t *time);

@@ -244,6 +244,7 @@ static void cmd_help(void)
     uart_puts("  DESKTOP   - The graphical desktop [keyboard layout [variant]]\r\n");
     uart_puts("  SHUTDOWN  - Close everything, unmount the drives, power off\r\n");
     uart_puts("  UMOUNT    - UMOUNT \\DIR: unmount it\r\n");
+    uart_puts("  JOIN      - JOIN D: C:\\D: drive D: also as the directory C:\\D (JOIN D: /D undoes it)\r\n");
     uart_puts("  IFS       - List loaded filesystem drivers\r\n");
     uart_puts("  RUN       - Load and run an OS/2 LX .EXE (e.g. RUN CMD.EXE)\r\n");
     uart_puts("  PING      - Send echo requests to a host (PING 10.0.2.2, PING example.com)\r\n");
@@ -572,6 +573,83 @@ static void cmd_umount(int argc, char **argv)
     kprintf("\n%s unmounted\n", path);
 }
 
+/* JOIN d: path - drive d: also appears as the directory path (DOS's
+ * JOIN): JOIN D: C:\D. The directory is made if it isn't there, and must
+ * be empty. d: keeps its letter, so UNIXROOT and the desktop's \h stay
+ * as they are. JOIN d: /D undoes it; JOIN alone lists them. */
+static void cmd_join(int argc, char **argv)
+{
+    extern const char *DosDriveRoot(char letter);
+    extern void DosDisplayPath(const char *vfs_path, char *out, uint32_t out_size);
+    const char *mp, *fs;
+    if (argc == 1) {
+        int any = 0;
+        for (int i = 0; vfs_mount_info(i, &mp, &fs) == VFS_OK; i++) {
+            const char *t = vfs_mount_join_target(i);
+            if (!t) continue;
+            char drv[VFS_PATH_MAX], at[VFS_PATH_MAX];
+            DosDisplayPath(t, drv, sizeof drv);
+            DosDisplayPath(mp, at, sizeof at);
+            kprintf("%s%c: => %s\n", any++ ? "" : "\n", drv[0], at);
+        }
+        if (!any) kprintf("\nNo drives are joined.\n");
+        return;
+    }
+    const char *d = argv[1];
+    if (argc != 3 || !(((d[0] | 0x20) >= 'a' && (d[0] | 0x20) <= 'z') && d[1] == ':' && !d[2])) {
+        kprintf("\nUsage: JOIN d: path   e.g. JOIN D: C:\\D   (JOIN d: /D undoes it)\n");
+        return;
+    }
+    const char *root = DosDriveRoot(d[0]);
+    if (!root || (root[0] == '/' && !root[1])) {
+        kprintf("\nJOIN: %c: %s\n", d[0] & ~0x20, root ? "is the system drive" : "isn't a drive");
+        return;
+    }
+    if (name_eq_nocase(argv[2], "/D")) {
+        for (int i = 0; vfs_mount_info(i, &mp, &fs) == VFS_OK; i++) {
+            const char *t = vfs_mount_join_target(i);
+            if (!t || kstrcmp(t, root) != 0) continue;
+            char at[VFS_PATH_MAX];
+            kstrncpy(at, mp, sizeof at);
+            int r = vfs_unmount(at);
+            kprintf(r == VFS_OK ? "\n%c: is no longer joined\n" : "\nJOIN: %c: is busy (files open there)\n",
+                    d[0] & ~0x20);
+            return;
+        }
+        kprintf("\nJOIN: %c: isn't joined\n", d[0] & ~0x20);
+        return;
+    }
+    char path[VFS_PATH_MAX];
+    DosResolvePath(argv[2], path, sizeof path);
+    for (char *c = path; *c; c++) if (*c >= 'a' && *c <= 'z') *c = (char)(*c - 32);
+    if (path[0] != '/' || !path[1]) { kprintf("\nJOIN: %s can't be joined to\n", argv[2]); return; }
+    vfs_stat_t st;
+    if (vfs_stat(path, &st) != VFS_OK) {
+        int r = vfs_mkdir(path);
+        if (r != VFS_OK) { kprintf("\nJOIN: can't make %s (%d)\n", argv[2], r); return; }
+    } else if (!(st.attrs & VFS_ATTR_DIR)) {
+        kprintf("\nJOIN: %s isn't a directory\n", argv[2]);
+        return;
+    } else {
+        int dfd = vfs_opendir(path), full = 0;
+        vfs_dirent_t e;
+        if (dfd >= 0) {
+            while (!full && vfs_readdir(dfd, &e) == VFS_OK)
+                if (!(e.name[0] == '.' && (!e.name[1] || (e.name[1] == '.' && !e.name[2])))) full = 1;
+            vfs_closedir(dfd);
+        }
+        if (full) { kprintf("\nJOIN: %s isn't empty\n", argv[2]); return; }
+    }
+    int r = vfs_join(root, path);
+    if (r != VFS_OK) {
+        kprintf("\nJOIN: failed (%d)%s\n", r, r == VFS_ERR_INVAL ? " - already joined there, or inside the drive?" : "");
+        return;
+    }
+    char at[VFS_PATH_MAX];
+    DosDisplayPath(path, at, sizeof at);
+    kprintf("\n%c: is joined to %s\n", d[0] & ~0x20, at);
+}
+
 /* SHUTDOWN: every volume unmounted cleanly (HPFS marked clean, FAT32's
  * free count written), then the machine powered off (PSCI SYSTEM_OFF).
  * From a desktop window the programs are ended first (os2_shell_line ->
@@ -701,6 +779,9 @@ static void execute_command(char *cmdline)
     }
     else if (my_strcmp(argv[0], "MOUNT") == 0) {
         cmd_mount(argc, argv);
+    }
+    else if (my_strcmp(argv[0], "JOIN") == 0) {
+        cmd_join(argc, argv);
     }
     else if (my_strcmp(argv[0], "DESKTOP") == 0) {
         cmd_desktop(argc, argv);
