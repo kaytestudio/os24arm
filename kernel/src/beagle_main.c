@@ -68,21 +68,18 @@ extern char _heap_start[];
 
 #if defined(PLATFORM_BBB)
 #define BOARD_NAME     "BeagleBone Black"
-#define BOARD_EDITION  "ARMv7 Edition"
 #define BOARD_SOC      "TI AM335x (Sitara)"
 #define BOARD_CPU      "ARM Cortex-A8 @ 1 GHz (32-bit ARMv7-A)"
 #define BOARD_RAM      "512 MB DDR3L"
 #define BOARD_UART     "UART0 (16550)"
 #elif defined(PLATFORM_BEAGLEV_AHEAD)
 #define BOARD_NAME     "BeagleV-Ahead"
-#define BOARD_EDITION  "RISC-V Edition"
 #define BOARD_SOC      "T-Head TH1520"
 #define BOARD_CPU      "4x XuanTie C910 @ 1.85 GHz (RV64GC)"
 #define BOARD_RAM      "4 GB LPDDR4"
 #define BOARD_UART     "UART0 (DW APB 16550)"
 #elif defined(PLATFORM_QEMU_RISCV)
 #define BOARD_NAME     "QEMU RISC-V virt"
-#define BOARD_EDITION  "RISC-V Edition"
 #define BOARD_SOC      "QEMU virt machine"
 #define BOARD_CPU      "RV64GC (emulated)"
 #define BOARD_RAM      "as set by QEMU -m"
@@ -95,15 +92,6 @@ static unsigned long boot_hart_id;
 static unsigned long boot_dtb_addr;
 
 /* String utilities */
-
-static int str_equal(const char *a, const char *b)
-{
-    while (*a && *a == *b) {
-        a++;
-        b++;
-    }
-    return *a == *b;
-}
 
 static int str_tokenize(char *str, char **tokens, int max_tokens)
 {
@@ -143,29 +131,25 @@ static void str_toupper(char *s)
 static void cmd_ver(void)
 {
     uart_puts("\n");
-    uart_puts("OS/2 Warp Version 4.52 (" BOARD_EDITION ")\n");
-    uart_puts("Platform: " BOARD_NAME "\n");
-    uart_puts("SoC:      " BOARD_SOC "\n");
-    uart_puts("CPU:      " BOARD_CPU "\n");
-    uart_puts("Kernel:   Bare Metal Build (serial console)\n");
+    uart_puts("OS/2 Warp 4.52, " BOARD_NAME "\n");
+    uart_puts(BOARD_SOC ", " BOARD_CPU "\n");
     uart_puts("\n");
 }
 
 static void cmd_help(void)
 {
     uart_puts("\n");
-    uart_puts("Available commands:\n");
-    uart_puts("  VER       - Display OS version\n");
-    uart_puts("  HELP      - Display this help\n");
-    uart_puts("  MEM       - Display memory information\n");
-    uart_puts("  ECHO      - Display message\n");
+    uart_puts("  VER    the version\n");
+    uart_puts("  HELP   this list\n");
+    uart_puts("  MEM    the memory\n");
+    uart_puts("  ECHO   print its arguments\n");
 #ifdef HAVE_OS2API
-    uart_puts("  CD        - Show or change directory (DosSetCurrentDir)\n");
-    uart_puts("  DIR       - List files (DosFindFirst/DosFindNext)\n");
-    uart_puts("  TYPE      - Display a text file (DosOpen/DosRead)\n");
+    uart_puts("  CD     show or change the directory\n");
+    uart_puts("  DIR    list files\n");
+    uart_puts("  TYPE   show a text file\n");
 #endif
-    uart_puts("  CLS       - Clear the screen\n");
-    uart_puts("  EXIT      - Exit to idle loop\n");
+    uart_puts("  CLS    clear the screen\n");
+    uart_puts("  EXIT   stop (the CPU waits)\n");
     uart_puts("\n");
 }
 
@@ -434,33 +418,33 @@ static void execute_command(char *cmdline)
 
     str_toupper(argv[0]);
 
-    if (str_equal(argv[0], "VER")) {
+    if (!strcmp(argv[0], "VER")) {
         cmd_ver();
-    } else if (str_equal(argv[0], "HELP") || str_equal(argv[0], "?")) {
+    } else if (!strcmp(argv[0], "HELP") || !strcmp(argv[0], "?")) {
         cmd_help();
-    } else if (str_equal(argv[0], "MEM")) {
+    } else if (!strcmp(argv[0], "MEM")) {
         cmd_mem();
-    } else if (str_equal(argv[0], "ECHO")) {
+    } else if (!strcmp(argv[0], "ECHO")) {
         cmd_echo(argc, argv);
 #ifdef HAVE_OS2API
-    } else if (str_equal(argv[0], "CD") || str_equal(argv[0], "CHDIR")) {
+    } else if (!strcmp(argv[0], "CD") || !strcmp(argv[0], "CHDIR")) {
         cmd_cd(argc, argv);
-    } else if (str_equal(argv[0], "DIR")) {
+    } else if (!strcmp(argv[0], "DIR")) {
         cmd_dir(argc, argv);
-    } else if (str_equal(argv[0], "TYPE")) {
+    } else if (!strcmp(argv[0], "TYPE")) {
         cmd_type(argc, argv);
 #endif
-    } else if (str_equal(argv[0], "CLS")) {
+    } else if (!strcmp(argv[0], "CLS")) {
         uart_puts("\x1b[2J\x1b[H");
-    } else if (str_equal(argv[0], "EXIT")) {
-        uart_puts("\n[KERNEL] Exiting to idle loop...\n\n");
+    } else if (!strcmp(argv[0], "EXIT")) {
+        uart_puts("\nStopped.\n");
         while (1) {
             __asm__ volatile("wfi");
         }
     } else {
         uart_puts("\nBad command or file name: ");
         uart_puts(argv[0]);
-        uart_puts("\nType HELP for list of commands\n");
+        uart_puts("\nType HELP for the commands.\n");
     }
 }
 
@@ -475,9 +459,7 @@ static void print_banner(void)
     uart_puts("| |_| |___) / /  / __/   |__   _|  __/>  <    \n");
     uart_puts(" \\___/|____/_/  |_____|     |_|  \\___/_/\\_\\  \n");
     uart_puts("\n");
-    uart_puts("  OS/2 Warp 4.52  -  " BOARD_EDITION " Bare-Metal Kernel\n");
-    uart_puts("  Platform : " BOARD_NAME "\n");
-    uart_puts("  CPU      : " BOARD_CPU "\n");
+    uart_puts("  OS/2 Warp 4.52 for " BOARD_NAME "\n");
     uart_puts("  UART     : " BOARD_UART " @ ");
     uart_puthex((unsigned long)(uintptr_t)UART_BASE);
     uart_puts("\n");
@@ -497,9 +479,7 @@ static void kernel_shell(void)
     int pos = 0;
 
     uart_puts("\n");
-    uart_puts("OS/2 Command Prompt - " BOARD_NAME " Edition\n");
-    uart_puts("Type HELP for available commands\n");
-    uart_puts("\n");
+    uart_puts("Type HELP for the commands.\n\n");
     uart_puts("[C:\\]> ");
 
     while (1) {
@@ -553,30 +533,14 @@ void kernel_main(unsigned long hart_id, unsigned long dtb)
 
     print_banner();
 
-    uart_puts("[KERNEL] Subsystems initializing...\n");
-
     mem_init(HEAP_START, HEAP_SIZE);
-    uart_puts("[MEM]    Allocator    : initialized\n");
-
     scheduler_init();
-    uart_puts("[SCHED]  Scheduler    : initialized\n");
-
-    uart_puts("[IPC]    Semaphores   : stub\n");
-    uart_puts("[MMU]    Not enabled on this platform yet\n");
 #ifdef HAVE_OS2API
     vfs_init();
 #ifdef HAVE_SD
-    uart_puts("[VFS]    Initialized\n");
     storage_init();
-#else
-    uart_puts("[VFS]    Initialized (nothing mounted - no SD/eMMC driver yet)\n");
 #endif
-    uart_puts("[OS2API] DOSCALLS API linked (DosOpen, DosFindFirst, KernVMAlloc, ...)\n");
-#else
-    uart_puts("[VFS]    Disabled (no SD/eMMC driver yet)\n");
 #endif
-
-    uart_puts("\n[KERNEL] Boot complete on " BOARD_NAME "\n");
 
     kernel_shell();
 }

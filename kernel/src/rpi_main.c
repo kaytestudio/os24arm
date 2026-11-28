@@ -2,6 +2,7 @@
 #include "keyboard.h"
 #include "vfs.h"
 #include "blkdev.h"
+#include "string.h"
 
 /* Memory heap configuration for RPi 3+ */
 extern uint8_t _bss_end;
@@ -14,7 +15,9 @@ extern void scheduler_init(void);
 /* Raspberry Pi 3+ Hardware Addresses */
 
 /* BCM2837 Peripheral base */
+#ifndef BCM2837_PERI_BASE                   /* (CMake passes it) */
 #define BCM2837_PERI_BASE   0x3F000000UL
+#endif
 
 /* GPIO */
 #define GPIO_BASE           (BCM2837_PERI_BASE + 0x200000)
@@ -120,15 +123,6 @@ static void uart_puthex(ULONG val)
 
 /* String utilities */
 
-static int my_strcmp(const char *s1, const char *s2)
-{
-    while (*s1 && (*s1 == *s2)) {
-        s1++;
-        s2++;
-    }
-    return *(unsigned char*)s1 - *(unsigned char*)s2;
-}
-
 static int str_tokenize(char *str, char **tokens, int max_tokens)
 {
     int count = 0;
@@ -167,22 +161,18 @@ static void str_toupper(char *s)
 static void cmd_ver(void)
 {
     uart_puts("\r\n");
-    uart_puts("OS/2 Warp Version 4.52 (ARM64 Edition)\r\n");
-    uart_puts("Platform: Raspberry Pi 3+\r\n");
-    uart_puts("CPU: ARM Cortex-A53 (64-bit)\r\n");
-    uart_puts("Kernel: Bare Metal Build\r\n");
+    uart_puts("OS/2 Warp 4.52 for ARM64, Raspberry Pi 3 (Cortex-A53)\r\n");
     uart_puts("\r\n");
 }
 
 static void cmd_help(void)
 {
     uart_puts("\r\n");
-    uart_puts("Available commands:\r\n");
-    uart_puts("  VER       - Display OS version\r\n");
-    uart_puts("  HELP      - Display this help\r\n");
-    uart_puts("  MEM       - Display memory information\r\n");
-    uart_puts("  ECHO      - Display message\r\n");
-    uart_puts("  EXIT      - Exit to idle loop\r\n");
+    uart_puts("  VER    the version\r\n");
+    uart_puts("  HELP   this list\r\n");
+    uart_puts("  MEM    the memory\r\n");
+    uart_puts("  ECHO   print its arguments\r\n");
+    uart_puts("  EXIT   stop (the CPU waits)\r\n");
     uart_puts("\r\n");
 }
 
@@ -223,20 +213,20 @@ static void execute_command(char *cmdline)
     
     str_toupper(argv[0]);
     
-    if (my_strcmp(argv[0], "VER") == 0) {
+    if (strcmp(argv[0], "VER") == 0) {
         cmd_ver();
     }
-    else if (my_strcmp(argv[0], "HELP") == 0 || my_strcmp(argv[0], "?") == 0) {
+    else if (strcmp(argv[0], "HELP") == 0 || strcmp(argv[0], "?") == 0) {
         cmd_help();
     }
-    else if (my_strcmp(argv[0], "MEM") == 0) {
+    else if (strcmp(argv[0], "MEM") == 0) {
         cmd_mem();
     }
-    else if (my_strcmp(argv[0], "ECHO") == 0) {
+    else if (strcmp(argv[0], "ECHO") == 0) {
         cmd_echo(argc, argv);
     }
-    else if (my_strcmp(argv[0], "EXIT") == 0) {
-        uart_puts("\r\n[KERNEL] Exiting to idle loop...\r\n\r\n");
+    else if (strcmp(argv[0], "EXIT") == 0) {
+        uart_puts("\r\nStopped.\r\n");
         while (1) {
             __asm__ volatile("wfe");
         }
@@ -244,7 +234,7 @@ static void execute_command(char *cmdline)
     else {
         uart_puts("\r\nBad command or file name: ");
         uart_puts(argv[0]);
-        uart_puts("\r\nType HELP for list of commands\r\n");
+        uart_puts("\r\nType HELP for the commands.\r\n");
     }
 }
 
@@ -259,12 +249,7 @@ static void print_banner(void)
     uart_puts("| |_| |___) / /  / __/   |__   _|  __/>  <    \r\n");
     uart_puts(" \\___/|____/_/  |_____|     |_|  \\___/_/\\_\\  \r\n");
     uart_puts("\r\n");
-    uart_puts("  OS/2 Warp 4.52  -  ARM64 Bare-Metal Kernel\r\n");
-    uart_puts("  Platform : Raspberry Pi 3+\r\n");
-    uart_puts("  CPU      : ARM Cortex-A53 (64-bit)\r\n");
-    uart_puts("  UART     : PL011 @ ");
-    uart_puthex(UART0_BASE);
-    uart_puts("\r\n\r\n");
+    uart_puts("  OS/2 Warp 4.52 for ARM64, Raspberry Pi 3\r\n\r\n");
 }
 
 static void kernel_shell(void)
@@ -273,8 +258,7 @@ static void kernel_shell(void)
     int pos = 0;
     
     uart_puts("\r\n");
-    uart_puts("OS/2 Command Prompt - Raspberry Pi Edition\r\n");
-    uart_puts("Type HELP for available commands\r\n");
+    uart_puts("Type HELP for the commands.\r\n");
     uart_puts("\r\n");
     uart_puts("[C:\\]> ");
     
@@ -321,24 +305,7 @@ void kernel_main(void)
     
     print_banner();
     
-    uart_puts("[KERNEL] Subsystems initializing...\r\n");
-    
     mem_init(HEAP_START, HEAP_SIZE);
-    uart_puts("[MEM]    Allocator    : initialized\r\n");
-    
     scheduler_init();
-    uart_puts("[SCHED]  Scheduler    : initialized\r\n");
-    
-    uart_puts("[IPC]    Semaphores   : stub\r\n");
-    
-    /* VFS and block devices disabled for initial RPi boot */
-    uart_puts("[VFS]    Disabled for initial boot\r\n");
-    uart_puts("[BLK]    Disabled for initial boot\r\n");
-    
-    uart_puts("\r\n[KERNEL] Boot complete on Raspberry Pi 3+\r\n");
-    uart_puts("\r\n");
-    
-    /* Keyboard driver disabled - using direct UART */
-    
     kernel_shell();
 }
