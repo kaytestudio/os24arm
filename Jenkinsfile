@@ -1,15 +1,14 @@
 // Builds os24arm (OS/2 Warp 4.52 for ARM64):
-//   - the QEMU-target kernel image (os2warp.img) and a bootable, dd-able
-//     ISO wrapping it (os2warp-arm64.iso)
+//   - the QEMU-target kernel image (os2warp.img) and an ISO holding it
+//     (os2warp-arm64.iso; not bootable, there's no EFI loader)
 //   - the Raspberry Pi 3+ kernel image (kernel8.img)
 //   - the BeagleBone Black (os2warp-bbb.img) and BeagleV-Ahead
 //     (os2warp-beaglev-ahead.img) kernel images, each with its uEnv.txt
 //   - the QEMU RISC-V kernel image (os2warp-qemu-riscv.img)
 //
-// Requires an agent with the toolchain from README.md's Prerequisites
-// section already installed (clang, lld, llvm-{objcopy,nm,ar,ranlib},
-// cmake, xorriso). On a Debian/Ubuntu agent, ci/scripts/install-deps-linux.sh
-// installs everything this pipeline needs.
+// The agent needs clang, lld, llvm-{objcopy,nm,ar,ranlib}, cmake and
+// xorriso (docs/building.md); on Debian/Ubuntu the first stage installs
+// them with ci/scripts/install-deps-linux.sh.
 pipeline {
     agent any
 
@@ -19,11 +18,8 @@ pipeline {
     }
 
     environment {
-        // Debian/Ubuntu agents get their toolchain from install-deps-linux.sh,
-        // which installs versioned clang-17/lld-17/llvm-17 packages (no
-        // unversioned "clang" symlink). Every other agent (e.g. macOS, per
-        // README.md's `brew install llvm` + PATH export) is expected to
-        // already have a plain "clang" resolvable on PATH.
+        // install-deps-linux.sh installs clang-17 with no plain "clang";
+        // other agents need "clang" on PATH.
         CC = "${fileExists('/etc/debian_version') ? 'clang-17' : 'clang'}"
     }
 

@@ -1,6 +1,4 @@
-# ============================================================================
 # lx/CMakeLists.txt  —  LX Executable Builder Tools (STANDALONE BUILD)
-# ============================================================================
 
 cmake_minimum_required(VERSION 3.10)
 project(lx_tools C)
@@ -10,7 +8,7 @@ set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 add_compile_options(-Wall -Wextra -O2)
 
-# ── LX Builder Library ───────────────────────────────────────────────────────
+# LX Builder Library
 
 add_library(lxlib STATIC
         lxbuilder.c
@@ -19,7 +17,7 @@ add_library(lxlib STATIC
 
 target_include_directories(lxlib PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 
-# ── Command-Line Tools ───────────────────────────────────────────────────────
+# Command-Line Tools
 
 # Main LX builder tool
 add_executable(lxbuild
@@ -39,7 +37,7 @@ add_executable(makedll
 )
 target_link_libraries(makedll lxlib)
 
-# ── Test Targets ─────────────────────────────────────────────────────────────
+# Test Targets
 
 # Create test binary data (ARM64 RET instruction: 0xD65F03C0 in little-endian: C0 03 5F D6)
 add_custom_command(
@@ -71,26 +69,8 @@ add_custom_target(test-lx
         COMMENT "Running LX builder tests"
 )
 
-# ── Installation ─────────────────────────────────────────────────────────────
+# Installation
 
 install(TARGETS lxbuild makeexe makedll
         RUNTIME DESTINATION bin
 )
-
-# ── Status Message ───────────────────────────────────────────────────────────
-
-message(STATUS "")
-message(STATUS "═══════════════════════════════════════════════════════════")
-message(STATUS "LX Tools Build Configuration")
-message(STATUS "═══════════════════════════════════════════════════════════")
-message(STATUS "Compiler: ${CMAKE_C_COMPILER}")
-message(STATUS "Build type: ${CMAKE_BUILD_TYPE}")
-message(STATUS "")
-message(STATUS "Targets:")
-message(STATUS "  - lxbuild  : Full-featured LX builder")
-message(STATUS "  - makeexe  : Simple EXE maker")
-message(STATUS "  - makedll  : Simple DLL maker")
-message(STATUS "")
-message(STATUS "After build, test with: make test-lx")
-message(STATUS "═══════════════════════════════════════════════════════════")
-message(STATUS "")

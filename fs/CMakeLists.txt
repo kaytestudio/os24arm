@@ -1,45 +1,9 @@
-# fs/CMakeLists.txt - Filesystem Drivers
+# The IFS drivers linked into the kernel (registered in kernel/src/main.c)
 
-message(STATUS "Configuring filesystem drivers")
-
-# ── Filesystem Drivers ────────────────────────────────────────────────────
-
-# ext4 filesystem
 add_subdirectory(ext4)
-
-# btrfs filesystem
 add_subdirectory(btrfs)
-
-# f2fs filesystem
 add_subdirectory(f2fs)
-
-# HPFS filesystem (future)
 add_subdirectory(hpfs)
 
-# NTFS filesystem (future)
-# add_subdirectory(ntfs)
-
-# ISO9660/CDFS filesystem (future)
-# add_subdirectory(cdfs)
-
-# Create combined filesystem library
 add_library(filesystems INTERFACE)
-
-# Link all filesystem drivers
-target_link_libraries(filesystems INTERFACE
-        ext4
-        btrfs
-        f2fs
-        # fat32
-        hpfs
-        # ntfs
-        # cdfs
-)
-
-message(STATUS "Filesystem drivers configured:")
-message(STATUS "  - ext4")
-message(STATUS "  - btrfs")
-message(STATUS "  - f2fs")
-message(STATUS "  - hpfs")
-# message(STATUS "  - fat32")
-# message(STATUS "  - hpfs")
+target_link_libraries(filesystems INTERFACE ext4 btrfs f2fs hpfs)

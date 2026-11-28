@@ -25,17 +25,8 @@ foreach(PREFIX ${TOOLCHAIN_PREFIXES})
 endforeach()
 
 if(NOT TOOLCHAIN_GCC)
-    message(FATAL_ERROR
-            "\n"
-            "════════════════════════════════════════════════════════════\n"
-            "ARM64 GCC toolchain not found!\n"
-            "════════════════════════════════════════════════════════════\n"
-            "\n"
-            "macOS: brew install aarch64-elf-gcc\n"
-            "Linux: sudo apt install gcc-aarch64-linux-gnu\n"
-            "\n"
-            "════════════════════════════════════════════════════════════\n"
-    )
+    message(FATAL_ERROR "No AArch64 GCC found (macOS: brew install aarch64-elf-gcc; "
+            "Linux: sudo apt install gcc-aarch64-linux-gnu)")
 endif()
 
 # Set compilers with full paths

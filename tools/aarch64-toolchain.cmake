@@ -1,4 +1,3 @@
-# ============================================================================
 # tools/aarch64-toolchain.cmake
 #
 # CMake toolchain file for aarch64-elf cross compilation.
@@ -9,12 +8,11 @@
 #
 # Usage:
 #   cmake -B build -DCMAKE_TOOLCHAIN_FILE=tools/aarch64-toolchain.cmake
-# ============================================================================
 
 set(CMAKE_SYSTEM_NAME      Generic)
 set(CMAKE_SYSTEM_PROCESSOR aarch64)
 
-# ── Probe for cross-compiler ─────────────────────────────────────────────────
+# Probe for cross-compiler
 # Try aarch64-elf- first (typical Homebrew), then aarch64-linux-gnu- (Debian)
 find_program(CROSS_GCC
     NAMES aarch64-elf-gcc aarch64-linux-gnu-gcc aarch64-none-elf-gcc
@@ -34,6 +32,6 @@ set(CMAKE_LINKER       "${CROSS_PREFIX}ld")
 # Do not try to link test executables (we're bare metal)
 set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
 
-# ── Default flags ─────────────────────────────────────────────────────────────
+# Default flags
 set(CMAKE_C_FLAGS_INIT   "-ffreestanding -nostdlib -fno-builtin")
 set(CMAKE_ASM_FLAGS_INIT "-ffreestanding -nostdlib")

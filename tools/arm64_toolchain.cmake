@@ -1,6 +1,4 @@
-# ============================================================================
-# arm64-toolchain.cmake - Example ARM64 Cross-Compilation Toolchain
-# ============================================================================
+# tools/arm64_toolchain.cmake - a GCC cross toolchain file (not used by the main build)
 
 # Target system
 set(CMAKE_SYSTEM_NAME Linux)
@@ -48,9 +46,7 @@ set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
 set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)
 set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE ONLY)
 
-# ============================================================================
 # Usage:
 #   mkdir build && cd build
 #   cmake .. -DCMAKE_TOOLCHAIN_FILE=../arm64-toolchain.cmake
 #   make
-# ============================================================================

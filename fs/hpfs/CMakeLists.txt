@@ -12,5 +12,3 @@ target_compile_options(hpfs PRIVATE
         -Wextra
         -Werror=implicit-function-declaration
 )
-
-message(STATUS "HPFS filesystem driver configured")

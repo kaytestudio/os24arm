@@ -1,19 +1,11 @@
-/* lx/lx_app.ld — linker script for LX applications built by this project
+/* lx/lx_app.ld - link script for LX programs (add_lx_executable(),
+ * CMD.EXE, KAYTEVM.EXE in the top-level CMakeLists.txt)
  *
- * Every program wrapped into an OS/2 LX .EXE/.DLL by this project's build
- * (see the top-level CMakeLists.txt's add_lx_executable()/add_lx_library()
- * and the CMD.EXE target) is linked here at LX_LOAD_BASE, which must match
- * the kernel's built-in loader (kernel/include/lx_loader.h). Since link
- * address == load address by construction, the loader (kernel/src/lx_loader.c)
- * can copy each object verbatim with no relocation/fixup processing.
- *
- * Code (.text+.rodata) and data (.data+.bss) are split into two separate
- * objects at a fixed 2MB boundary (LX_CODE_REGION_SIZE) rather than one
- * flat blob, so kernel/src/mmu.c can map them with real, different W^X
- * permissions - RX for code, RW+NX for data - instead of one region that
- * has to be both writable and executable. makeexe (lx/makeexe.c) slices
- * the `objcopy -O binary` output at that same fixed offset to turn it
- * back into the two LX objects.
+ * Programs link at LX_LOAD_BASE (kernel/include/lx_loader.h), the address
+ * they're loaded at, so the loader copies each object as it is, with no
+ * fixups. Code (.text, .rodata) and data (.data, .bss) are 2MB apart
+ * (LX_CODE_REGION_SIZE), so they can be mapped RX and RW+NX; the build
+ * extracts each with objcopy and makeexe makes them the two LX objects.
  */
 
 ENTRY(main)

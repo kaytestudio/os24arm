@@ -63,7 +63,7 @@ LDFLAGS="-fuse-ld=lld" \
 make -j"$(sysctl -n hw.ncpu 2>/dev/null || echo 4)" >/dev/null
 make install >/dev/null
 
-# ── compiler-rt builtins ────────────────────────────────────────────────
+# compiler-rt builtins
 cd "$WORK"
 if [ ! -d llvm-project/compiler-rt/lib/builtins ]; then
     rm -rf llvm-project

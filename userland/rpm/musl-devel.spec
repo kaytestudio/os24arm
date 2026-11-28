@@ -15,7 +15,7 @@ AutoReqProv:    no
 %description
 musl 1.2.5 for OS/2 Warp ARM64 (aarch64): /usr/include, /usr/lib/libc.a
 (libm, libpthread, ... are in it) and crt1.o, crti.o, crtn.o - what a C
-compiler on the system (tcc) needs to build static programs.
+compiler on the system (tcc, clang) needs to build static programs.
 
 %prep
 %autosetup -n musl-%{version}

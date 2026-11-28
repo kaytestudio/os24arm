@@ -1,6 +1,5 @@
-/* ============================================================================
+/*
  * beaglev_linker.ld - RV64 kernel linker script (BeagleV-Ahead, QEMU_RISCV)
- * ============================================================================
  * Linked at KERNEL_LOAD_ADDR, which kernel/CMakeLists.txt passes in with
  * --defsym from the platform's KERNEL_LOAD_ADDR in CMakeLists.txt. Both
  * platforms put the kernel 2 MB into DRAM, right after OpenSBI - the slot
