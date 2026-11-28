@@ -1,11 +1,8 @@
 #!/bin/bash
-# scripts/test_ext4_driver.sh — build a real ext4 image with mke2fs, compile
-# fs/ext4/tests/host_harness.c against the *actual* driver sources
-# (fs/ext4/ext4.c + ext4_write.c, host-native clang, not the ARM64 cross
-# compiler), run it against that image, and cross-check the result with
-# real e2fsprogs tools (e2fsck -f, debugfs) as an independent correctness
-# oracle. See fs/ext4/ext4_write.c's header comment for what write support
-# this driver provides.
+# scripts/test_ext4_driver.sh - tests the ext4 driver on the build machine:
+# makes an image with mke2fs, builds fs/ext4/tests/host_harness.c with the
+# driver's own sources (ext4.c, ext4_write.c) using the host clang, runs
+# it on the image, then checks the result with e2fsck -f and debugfs.
 #
 # Usage: scripts/test_ext4_driver.sh
 
@@ -42,20 +39,13 @@ echo "=== e2fsck on fresh image (sanity) ==="
 "$E2FS_BIN/e2fsck" -fn "$IMAGE"
 
 echo
-echo "=== Compiling host_harness against the real driver (host clang) ==="
-# -idirafter, not -I: kernel/include ships freestanding stub replacements
-# for libc headers (e.g. its own stdint.h has no uint64_t) for the real
-# ARM64 cross build's -nostdinc. -I would let those shadow the real system
-# headers here and break unrelated system includes (e.g. sys/resource.h
-# needs the real uint64_t); -idirafter only falls back to them for names
-# the system doesn't already provide (vfs.h, blkdev.h, terminal.h, ...).
-# -fno-builtin on kernel/src/string.c specifically: without it, a normal
-# (non-freestanding) host build idiom-recognizes its hand-written
-# memset/bzero loops as calls to the real library functions and rewrites
-# them into each other (bzero -> memset -> optimizer's "memset-to-zero is
-# bzero" idiom -> back into this file's own bzero = infinite recursion).
-# The real ARM64 cross build never hits this because it already always
-# passes -ffreestanding -fno-builtin (see kernel/CMakeLists.txt).
+echo "=== Compiling host_harness with the driver (host clang) ==="
+# -idirafter, not -I: kernel/include has freestanding stand-ins for libc
+# headers (its stdint.h has no uint64_t) that must not shadow the system's;
+# with -idirafter they only supply what the system lacks (vfs.h, blkdev.h,
+# terminal.h, ...). -fno-builtin because a hosted build turns
+# kernel/src/string.c's memset and bzero loops into calls to each other,
+# which recurse forever. The kernel build passes -fno-builtin already.
 clang -std=c11 -Wall -Wextra -fno-builtin \
     -idirafter "$ROOT/fs/ext4" \
     -idirafter "$ROOT/kernel/include" \

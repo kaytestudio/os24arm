@@ -1,13 +1,9 @@
 #!/bin/bash
-# scripts/test_f2fs_driver.sh — compile fs/f2fs/tests/host_harness.c against
-# the *actual* driver sources (fs/f2fs/f2fs.c + f2fs_write.c, host-native
-# clang, not the ARM64 cross compiler) and run it. The harness formats its
-# own image (no mkfs.f2fs available - see fs/f2fs/f2fs_write.c's header
-# comment) and self-verifies through a full unmount/remount cycle - there is
-# no independent fsck.f2fs oracle here the way scripts/test_ext4_driver.sh
-# has e2fsck, so this is a weaker (self-consistency-only) guarantee. See
-# fs/f2fs/f2fs_write.c's header comment for exactly what is and isn't
-# verified.
+# scripts/test_f2fs_driver.sh - builds fs/f2fs/tests/host_harness.c with
+# the driver's own sources (f2fs.c, f2fs_write.c) using the host clang and
+# runs it. The harness formats its own image and checks it after an
+# unmount and remount; with no fsck.f2fs here, that only shows the driver
+# agrees with itself.
 #
 # Usage: scripts/test_f2fs_driver.sh
 
@@ -21,13 +17,8 @@ trap 'rm -rf "$WORK"' EXIT
 IMAGE="$WORK/f2fs_test.img"
 HARNESS="$WORK/host_harness"
 
-echo "=== Compiling host_harness against the real driver (host clang) ==="
-# -fno-builtin + -idirafter kernel/include: same fixes worked out for the
-# ext4 harness (scripts/test_ext4_driver.sh) - kernel/include ships
-# freestanding stub replacements for libc headers (e.g. its own stdint.h
-# has no uint64_t) that must not shadow the real system headers, and this
-# project's hand-written memset/bzero loops must not be idiom-recognized
-# and rewritten into each other by a non-freestanding host build.
+echo "=== Compiling host_harness with the driver (host clang) ==="
+# -fno-builtin and -idirafter: as in scripts/test_ext4_driver.sh.
 clang -std=c11 -Wall -Wextra -fno-builtin \
     -idirafter "$ROOT/fs/f2fs" \
     -idirafter "$ROOT/kernel/include" \

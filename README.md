@@ -1,11 +1,10 @@
 # OS/2 Warp 4.52 for ARM64
 
 An OS/2-style operating system for 64-bit ARM, written from scratch in C11
-and AArch64 assembly. It boots in QEMU's `virt` machine to an OS/2
-command prompt, and from there into a desktop
-in the style of OS/2 Warp 4: the Workplace Shell, with folders, the
-WarpCenter, Command Prompt windows, a text editor, a web browser, and
-programs of three kinds:
+and AArch64 assembly. It boots in QEMU's `virt` machine to an OS/2 command
+prompt, and from there into a desktop in the style of OS/2 Warp 4: the
+Workplace Shell, with folders, the WarpCenter, Command Prompt windows, a
+text editor, a web browser, and programs of three kinds:
 
 - OS/2 programs built for ARM64 (LX executables: `CMD.EXE`, ...), on
   an OS/2 API of its own (`DOSCALLS.DLL`);
