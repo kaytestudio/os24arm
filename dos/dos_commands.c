@@ -268,39 +268,22 @@ void dos_echo(int argc, char **argv)
 }
 
 /* DEBUG
- * A partial reimplementation of the classic MS-DOS DEBUG.COM/DEBUG.EXE
- * shell: its own interactive "-" sub-prompt (reusing dos_read_line(), so
- * DOSKEY history/macros work inside it too) until Q returns to the normal
- * DOS prompt.
+ * DEBUG.COM's monitor with its own "-" prompt (dos_read_line(), so DOSKEY
+ * works in it) until Q.
  *
- * The memory commands - D(ump)/E(nter)/F(ill)/C(ompare)/M(ove)/S(earch),
- * plus H(ex arithmetic) - are pure byte-addressed operations with nothing
- * x86-specific about them, so they're implemented for real here: real
- * flat 64-bit addresses (no x86 segment:offset), parsed the way DEBUG.COM
- * itself did (bare hex, "start end" or "start Llength" ranges). R shows
- * current AArch64 processor state (SP, exception level, DAIF)
- * rather than a fake x86 AX/BX/CX/DX register file.
+ * D, E, F, C, M, S and H work as in DEBUG.COM, on 64-bit addresses (no
+ * segment:offset), with its range syntax (bare hex, "start end", "start
+ * Llength"). R shows the AArch64 state (SP, exception level, DAIF), and
+ * after G, P or T the registers of that code. A and U assemble and
+ * disassemble AArch64 (dos/a64.c). G, P and T run code at EL1 with a
+ * context of their own (kernel/src/debug_entry.S): hardware breakpoints,
+ * single steps, a return onto a BRK trampoline.
  *
- * The rest of DEBUG.COM's command set doesn't have a sensible equivalent
- * on this platform and stays unimplemented (recognized, so typing one
- * reports "not implemented" rather than a misleading "bad command"):
- * I and O (IN/OUT) address x86 port I/O, which doesn't exist on ARM64
- * (devices are memory-mapped, not port-mapped); XA/XD/XM/XS manage EMS
- * (bank-switched memory above real mode's 640KB conventional-memory
- * ceiling) - meaningless with a flat 64-bit address space. A and U
- * assemble and disassemble AArch64 (dos/a64.c: the integer instructions
- * and FP/SIMD loads/stores, LLVM's syntax and aliases). G, P and T run
- * code at EL1 with a context of their own (kernel/src/debug_entry.S):
- * hardware breakpoints, single steps, a return onto a BRK trampoline.
- * L/W (load/write sectors) and
- * N (name a program to load) belong to DEBUG.COM's real-mode program
- * loader, which this kernel's own LX loader (RUN, kernel/src/lx_loader.c)
- * already covers differently.
+ * The commands with no meaning here say "not implemented": I and O (x86
+ * port I/O), XA/XD/XM/XS (EMS), and L, W and N (DEBUG.COM's program
+ * loader; RUN does that here).
  *
- * Reading/writing an address the caller got wrong can fault exactly like
- * it could in real DEBUG.COM - a raw memory monitor is expected to trust
- * its operator, not second-guess every address against a permission
- * table this kernel doesn't even have.
+ * Addresses aren't checked: a bad one faults, as in DEBUG.COM.
  */
 
 static void dos_debug_help(void)

@@ -15,11 +15,10 @@
  * keyboard has no EV_ABS axes, a tablet does. Unlike the fw_cfg DMA
  * protocol, virtio device-config-space (offset 0x100+) is plain
  * little-endian MMIO with no barrier/generation protocol required for a
- * simple synchronous select-then-read (confirmed against QEMU's own
- * virtio-mmio.c) - much simpler than the eventq itself.
+ * simple synchronous select-then-read, much simpler than the eventq.
  *
- * No interrupts (matching this project's existing MMIO drivers, e.g.
- * drivers/video/virtiofb.c) - events are drained by polling the used ring.
+ * No interrupts, like the other MMIO drivers here: events are drained by
+ * polling the used ring.
  */
 
 #include "gui/virtio_input.h"

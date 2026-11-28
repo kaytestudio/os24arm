@@ -14,12 +14,12 @@
  * Entered from bbb_boot.S / beaglev_boot.S with a stack, zeroed .bss and
  * interrupts masked. Brings up the console UART, the heap and the
  * scheduler stub, then runs a small command prompt on the serial console.
- * The MMU, GUI, filesystems and LX loader are currently AArch64-only.
+ * The MMU, the GUI and the LX loader are AArch64-only.
  *
  * With HAVE_OS2API (both boards - see kernel/CMakeLists.txt) the OS/2
  * API (os2api/) and the VFS under it are linked in too, and CD/DIR/TYPE go
- * through DosSetCurrentDir/DosFindFirst/DosOpen/... exactly like the
- * AArch64 shell's DOS commands.
+ * through DosSetCurrentDir/DosFindFirst/DosOpen/..., as the AArch64
+ * shell's DOS commands do.
  *
  * With HAVE_SD the microSD card is brought up at boot (sdhci.c), its
  * partitions are probed (MBR, or GPT), and the FAT (FAT16/FAT32) and ext4
