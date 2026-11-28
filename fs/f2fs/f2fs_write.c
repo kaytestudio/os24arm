@@ -1,73 +1,43 @@
-/**
- * @file f2fs_write.c
- * @brief f2fs LFS write-side filesystem operations (mkdir/create/write/
- *        truncate/unlink/rename) - the segment/nid allocator and
- *        checkpoint-commit engine that sits alongside f2fs.c's read-only
- *        mount/read/lookup code.
+/*
+ * f2fs writes: mkdir, create, write, truncate, unlink, rename - the
+ * segment and nid allocation, the cleaner and the checkpoint commit, next
+ * to f2fs.c's mount, read and lookup. f2fs_disk.h has the on-disk subset.
  *
- * What this does and doesn't maintain (fs/f2fs/f2fs_disk.h describes the
- * subset of the on-disk format the driver handles):
+ * What it keeps and what it leaves out:
  *
- *   - **One active log per type, not six**: real f2fs keeps separate hot/
- *     warm/cold logs for node and data blocks as a flash placement
- *     heuristic, not a correctness requirement. This driver always
- *     allocates from log slot 0 (cur_node_segno[0]/cur_data_segno[0]).
- *   - **LFS, reclaiming whole segments, no GC/SSR**: allocation always
- *     appends into the current open segment and rolls to an all-free
- *     segment (found by scanning the SIT; never one of the open logs) when
- *     it fills. A block that stops being live - a node block rewritten
- *     elsewhere, a file's data and node blocks on truncate or unlink - is
- *     invalidated in its SIT entry at once (valid map bit, vblocks), so a
- *     segment whose blocks have all been superseded is free again. Each
- *     block's owner (nid, slot) goes in its segment's summary block (SSA);
- *     when free segments run low, at the start of an operation, a cleaner
- *     moves the live blocks of the least-used, at most 3/4-used segments
- *     to the logs (each owner node rewritten once) - foreground cleaning,
- *     greedy victims, no background thread. Two free segments are kept for
- *     it (ordinary allocation can't take them). Open files read their
- *     inode again on every call, since the cleaner moves blocks. nids are
- *     never reused.
- *   - **Sequential nid allocation only**: new nids come from the
- *     checkpoint's own next_free_nid counter, bumped on every allocation,
- *     never reused.
- *   - **No SIT/NAT journal**: every SIT/NAT change is written straight to
- *     its dedicated block area immediately, never deferred through the
- *     checkpoint's journal cache. Simpler, and means the checkpoint's
- *     sit_nat_version_bitmap is meaningless here - written zeroed, never
- *     read back.
- *   - **One full checkpoint commit per top-level operation** (mkdir/
- *     create+write/truncate/unlink/rename): alternates CP pack 1/2, bumps
- *     checkpoint_ver, writes a 3-block pack (header, zeroed spacer,
- *     duplicate tail - the minimum satisfying cp_pack_total_block_count >
- *     F2FS_CP_PACKS), CRCs both header and tail. The atomic "finish line"
- *     for that operation - same design as btrfs_write.c's per-op
- *     superblock commit.
- *   - **Flat, dotless directories**: no "." or ".." dentries are ever
- *     written (matches real f2fs - see f2fs.c's header comment); no
- *     directory link-count bookkeeping is needed as a result. Lookup/
- *     insert/remove operate on a single hash-bucket level (bucket 0), so
- *     capacity is however many f2fs_dentry_blocks fit in the node levels
- *     below allow (~2959 blocks).
- *   - **Node tree depth 0-1 only** (inline i_addr[] plus the two direct
- *     node blocks NODE_DIR1/DIR2 - see f2fs_disk.h) - VFS_ERR_NOSPACE
- *     past ~11.5MB/file, no single/double-indirect node blocks.
- *   - **No** inline data/dentry, xattr, ACL, compression, encryption,
- *     verity, quota, atomic/volatile writes, or roll-forward recovery.
- *     f2fs_write_init_allocators() below refuses to write to an image
- *     whose last checkpoint wasn't cleanly unmounted (CP_UMOUNT_FLAG) or
- *     has CP_ORPHAN_PRESENT_FLAG set, precisely because there is no
- *     recovery path here to make such an image safe to build on.
+ *   - One log per type (slot 0), not f2fs's six hot/warm/cold logs, which
+ *     are a placement heuristic, not needed for correctness.
+ *   - Log-structured: blocks are appended to the open segment, which rolls
+ *     to an all-free one (found in the SIT) when full. A block that's no
+ *     longer live (a node rewritten elsewhere, a truncated or unlinked
+ *     file's blocks) is cleared in the SIT at once, so a fully superseded
+ *     segment is free again. Each block's owner (nid, slot) is in its
+ *     segment's summary block. When free segments run low, at the start
+ *     of an operation, a foreground cleaner moves the live blocks of the
+ *     least-used segments (at most 3/4 used) to the logs; two free
+ *     segments are kept for it. No SSR and no background cleaning. Open
+ *     files reread their inode on every call, since the cleaner moves
+ *     blocks.
+ *   - nids come from the checkpoint's next_free_nid and are never reused.
+ *   - No SIT/NAT journal: changes go straight to their block areas, so the
+ *     checkpoint's sit_nat_version_bitmap is written as zeros.
+ *   - One checkpoint commit per operation, alternating packs 1 and 2: a
+ *     3-block pack (header, spacer, tail; the least cp_pack_total_block_count
+ *     allows), both CRC'd. It's the operation's commit point, like
+ *     btrfs_write.c's superblock write.
+ *   - Directories have no "." or ".." entries (as in f2fs) and use one
+ *     hash bucket level (bucket 0), up to about 2959 dentry blocks.
+ *   - Node depth 0-1: i_addr[] and the two direct node blocks, so files
+ *     stop at about 11.5MB (VFS_ERR_NOSPACE).
+ *   - No inline data or dentries, xattrs, ACLs, compression, encryption,
+ *     verity, quota, atomic writes or roll-forward recovery. So
+ *     f2fs_write_init_allocators() refuses an image whose last checkpoint
+ *     isn't a clean unmount (CP_UMOUNT_FLAG) or has orphans.
  *
- * UNVERIFIED against real f2fs-tools or a real Linux f2fs mount: no
- * mkfs.f2fs/fsck.f2fs is available in this project's development
- * environment (unlike ext4/btrfs, which were cross-checked against real
- * e2fsprogs/mkbtrfs_image.py). Confidence here rests on: on-disk structs
- * transcribed directly from the real Linux kernel header rather than from
- * memory, the checkpoint-pack-selection and dentry-hash algorithms read
- * from the real driver's own source before it was removed from this
- * project, and this project's own host-native round-trip test
- * (fs/f2fs/tests/host_harness.c: format, mount, write, unmount, remount,
- * re-verify) - not an independent format checker.
+ * Not checked against f2fs-tools or Linux: there's no mkfs.f2fs or
+ * fsck.f2fs here. The structures come from the Linux header, and
+ * fs/f2fs/tests/host_harness.c checks the driver against itself (format,
+ * write, remount, verify).
  */
 
 #include "f2fs_internal.h"

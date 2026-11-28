@@ -1,9 +1,9 @@
 /**
  * @file linux.c
- * @brief Linux-compatible user mode (see userland/README.md), stages 2-3:
- *        processes, signals, event and IPC primitives
+ * @brief The Linux-compatible user mode (userland/README.md)
  *
- * Static AArch64 Linux ELF executables run at EL0, each process in its own
+ * AArch64 Linux ELF executables (static, or dynamic with musl's loader,
+ * PT_INTERP) run at EL0, each process in its own
  * address space (mmu.h: the 64 MB user window at 0x60000000 maps to frames
  * of its own) with its own kernel stack, and use Linux system calls
  * (svc #0, number in x8, arguments x0..x5, result or -errno in x0).
@@ -65,8 +65,10 @@
  * /H/... for MOUNTed volumes, /tmp is a RAM file system), the console
  * (the first process's fds 0-2), /dev/null, /dev/zero, /dev/urandom,
  * pipes, eventfd, timerfd, signalfd, epoll, memfd and POSIX shared memory
- * (/dev/shm/<name>, shm_open; both shareable with mmap(MAP_SHARED)), AF_UNIX stream and datagram sockets (bind/listen/accept/connect,
- * socketpair, SCM_RIGHTS fd passing, SO_PEERCRED). Open files are shared
+ * (/dev/shm/<name>, shm_open; both shareable with mmap(MAP_SHARED)),
+ * AF_UNIX stream and datagram sockets (bind/listen/accept/connect,
+ * socketpair, SCM_RIGHTS fd passing, SO_PEERCRED), and AF_INET/AF_INET6
+ * sockets over lwIP. Open files are shared
  * objects with reference counts (fork and dup share them).
  *
  * Every user pointer is checked against the current page tables before
@@ -82,8 +84,7 @@
  * status, statm, cmdline, comm, exe and fd/, and meminfo, uptime,
  * loadavg, stat, version, cpuinfo, mounts (enough for ps, top, free).
  *
- * Not yet: datagram sockets, futexes shared between processes, the rest
- * of /proc, dynamic linking.
+ * Not yet: futexes shared between processes, the rest of /proc.
  */
 
 #include "unixroot.h"
