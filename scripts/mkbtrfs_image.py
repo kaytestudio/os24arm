@@ -1,14 +1,10 @@
 #!/usr/bin/env python3
-"""scripts/mkbtrfs_image.py — build a minimal raw btrfs filesystem image
-readable by this project's hand-rolled read-only btrfs driver
-(fs/btrfs/btrfs.c / fs/btrfs/btrfs_disk.h).
+"""Builds a small btrfs image for fs/btrfs (btrfs.c, btrfs_disk.h).
 
-No mkfs.btrfs exists on macOS, so this constructs the on-disk structures
-directly: a superblock, and one single-leaf B-tree each for the chunk
-tree, root tree, and fs tree (small enough that everything fits in one
-leaf node - no internal nodes needed). The whole image uses one identity
-logical==physical chunk mapping, and per-item checksums are left zeroed
-since btrfs.c never verifies them (confirmed by reading its mount path).
+mkfs.btrfs doesn't run on macOS, so this writes the structures itself: a
+superblock and a single-leaf chunk tree, root tree and fs tree, with one
+identity (logical == physical) chunk mapping. Item checksums are left
+zero; the driver doesn't check them.
 
 Usage: mkbtrfs_image.py <output.img> <size_bytes> [name:hostfile ...]
 Example: mkbtrfs_image.py c_partition.img 8388608 CMD.EXE:build/CMD.EXE
@@ -126,7 +122,7 @@ def main():
 
     image = bytearray(total_size)
 
-    # ── Place file data, tracking each file's (ino, disk_addr, size) ──────
+    # Place file data, tracking each file's (ino, disk_addr, size)
     entries = []  # (ino, name, data_addr, size)
     addr = DATA_START
     ino = 257
@@ -139,8 +135,8 @@ def main():
         addr = (addr + NODESIZE - 1) & ~(NODESIZE - 1)  # keep extents node-aligned
         ino += 1
 
-    # ── FS tree leaf: root dir inode, DIR_INDEX per file, INODE_ITEM +
-    #    EXTENT_DATA per file. ──────────────────────────────────────────
+    # FS tree leaf: root dir inode, DIR_INDEX per file, INODE_ITEM +
+    #    EXTENT_DATA per file.
     fs_items = [((BTRFS_FIRST_FREE_OBJECTID, INODE_ITEM_KEY, 0), zero_inode(S_IFDIR | 0o755, 0))]
 
     dir_index = 2
@@ -159,7 +155,7 @@ def main():
     fs_leaf = build_leaf(FS_LEAF_ADDR, BTRFS_FS_TREE_OBJECTID, fs_items)
     image[FS_LEAF_ADDR:FS_LEAF_ADDR + NODESIZE] = fs_leaf
 
-    # ── Root tree leaf: ROOT_ITEM for the default (fs) subvolume ───────────
+    # Root tree leaf: ROOT_ITEM for the default (fs) subvolume
     root_item = struct.pack(ROOT_ITEM_FMT,
                              b"\x00" * 160, 1, BTRFS_FIRST_FREE_OBJECTID, FS_LEAF_ADDR,
                              0, 0, 0, 0, 1,
@@ -168,13 +164,13 @@ def main():
     root_leaf = build_leaf(ROOT_LEAF_ADDR, BTRFS_ROOT_TREE_OBJECTID, root_items)
     image[ROOT_LEAF_ADDR:ROOT_LEAF_ADDR + NODESIZE] = root_leaf
 
-    # ── Chunk tree leaf: single identity chunk covering the whole image ────
+    # Chunk tree leaf: single identity chunk covering the whole image
     chunk_data = build_chunk_item(0, total_size, 0)
     chunk_items = [((BTRFS_FIRST_CHUNK_TREE_OBJECTID, CHUNK_ITEM_KEY, 0), chunk_data)]
     chunk_leaf = build_leaf(CHUNK_LEAF_ADDR, BTRFS_CHUNK_TREE_OBJECTID, chunk_items)
     image[CHUNK_LEAF_ADDR:CHUNK_LEAF_ADDR + NODESIZE] = chunk_leaf
 
-    # ── Superblock ──────────────────────────────────────────────────────────
+    # Superblock
     sys_chunk_array = pack_key(BTRFS_FIRST_CHUNK_TREE_OBJECTID, CHUNK_ITEM_KEY, 0) + chunk_data
     dev_item = struct.pack(DEV_ITEM_FMT, 1, total_size, total_size, 4096, 4096, 4096,
                             0, 1, 0, 0, 0, 0, b"\x00" * 16, b"\x00" * 16)

@@ -45,7 +45,7 @@ static int fails;
 #define CHECK(c, ...) do { if (c) printf("ok    " __VA_ARGS__); \
                            else { printf("FAIL  " __VA_ARGS__); fails++; } putchar('\n'); fflush(stdout); } while (0)
 
-/* ── Client ─────────────────────────────────────────────────────────────── */
+/* Client */
 static struct wl_compositor *c_comp;
 static struct wl_shm *c_shm;
 static struct xdg_wm_base *c_wm;
@@ -112,7 +112,7 @@ static int client(void)
     return 0;
 }
 
-/* ── Compositor ─────────────────────────────────────────────────────────── */
+/* Compositor */
 static struct wl_display *display;
 static struct wlr_backend *backend;
 static struct wlr_renderer *renderer;

@@ -73,7 +73,7 @@ done
 command -v qemu-system-aarch64 >/dev/null 2>&1 || {
     echo "qemu-system-aarch64 not found (macOS: brew install qemu)" >&2; exit 1; }
 
-# ── Build ───────────────────────────────────────────────────────────────────
+# Build
 if [ "$BUILD_IT" = 1 ]; then
     if [ ! -f "$BUILD/CMakeCache.txt" ]; then
         # A fresh configure picks AppleClang on macOS, which can't build a
@@ -150,7 +150,7 @@ if [ "$TEST_MODE" = 0 ]; then
     exec "${QEMU[@]}"
 fi
 
-# ── --test: drive the console through a FIFO and check what comes back ──────
+# --test: drive the console through a FIFO and check what comes back
 LOG="$BUILD/run-vm-test.log"
 TMP="$(mktemp -d)"
 QEMU_PID=
@@ -185,7 +185,7 @@ wait_for() {
 fail() { echo; echo "---- last 40 lines of $LOG ----"; tail -40 "$LOG"; exit 1; }
 
 echo "Booting (TCG)..."
-wait_for "Type HELP for available commands" 120 || fail
+wait_for "Type HELP for the commands" 120 || fail
 sleep 1
 printf 'VM TEST\r' >&3
 wait_for "type something" 60 || fail

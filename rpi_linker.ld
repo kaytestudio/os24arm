@@ -1,8 +1,5 @@
-/* ============================================================================
- * rpi_linker.ld - Linker Script for Raspberry Pi 3+ ARM64
- * ============================================================================
- * RPi firmware loads kernel at 0x80000
- */
+/* rpi_linker.ld - the Raspberry Pi 3 kernel (kernel8.img), which the
+ * firmware loads at 0x80000. */
 
 OUTPUT_FORMAT("elf64-littleaarch64")
 OUTPUT_ARCH(aarch64)
@@ -10,30 +7,27 @@ ENTRY(_start)
 
 SECTIONS
 {
-    /* RPi loads kernel at 0x80000 */
     . = 0x80000;
-    
-    /* Code section */
+
     .text : {
         KEEP(*(.text.boot))
         *(.text*)
     }
     
-    /* Read-only data */
     .rodata : {
         *(.rodata*)
     }
     
-    /* Initialized data */
     .data : {
         *(.data*)
     }
     
-    /* BSS (uninitialized data) */
-    .bss (NOLOAD) : {
+    /* rpi_boot.S clears it 8 bytes at a time: both ends 8-byte aligned */
+    .bss (NOLOAD) : ALIGN(16) {
         _bss_start = .;
         *(.bss*)
         *(COMMON)
+        . = ALIGN(16);
         _bss_end = .;
     }
     

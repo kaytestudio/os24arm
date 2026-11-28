@@ -89,11 +89,11 @@ extern "C" {
 
 extern char **environ;
 
-/* ── the system's programs (the stick's \OS2 folder) ─────────────────── */
+/* the system's programs (the stick's \OS2 folder) */
 static const char *SYS = "/h/OS2";
 static std::string sys(const char *p) { return std::string(SYS) + "/" + p; }
 
-/* ── colours (ARGB) and sizes ────────────────────────────────────────── */
+/* colours (ARGB) and sizes */
 enum : uint32_t {
     C_DESK = 0xFF2C4DA3, C_DESK2 = 0xFF27479B,      /* the desktop's two blues */
     C_FACE = 0xFFC0C0C0, C_LIGHT = 0xFFFFFFFF, C_SHADOW = 0xFF808080, C_DARK = 0xFF000000,
@@ -106,7 +106,7 @@ static const int T = 20;        /* title bar */
 static const int BAR = 28;      /* the WarpCenter */
 static const int MENUBAR = 20;  /* a folder's menu bar */
 
-/* ── listeners ───────────────────────────────────────────────────────── */
+/* listeners */
 struct Listener {
     wl_listener l{};
     std::function<void(void *)> fn;
@@ -121,7 +121,7 @@ struct Listener {
     ~Listener() { disconnect(); }
 };
 
-/* ── buffers we draw into ───────────────────────────────────────────── */
+/* buffers we draw into */
 struct PixBuf {
     wlr_buffer base;                 /* first: the wlr_buffer is the PixBuf */
     uint32_t *px;
@@ -181,7 +181,7 @@ struct Picture {
     void destroy() { if (node) { wlr_scene_node_destroy(&node->node); node = nullptr; } }
 };
 
-/* ── drawing ────────────────────────────────────────────────────────── */
+/* drawing */
 static pixman_color_t pcolor(uint32_t c)
 {
     return { (uint16_t)(((c >> 16) & 0xFF) * 257), (uint16_t)(((c >> 8) & 0xFF) * 257),
@@ -221,7 +221,7 @@ static void gradient_h(pixman_image_t *im, int x, int y, int w, int h, uint32_t 
     }
 }
 
-/* ── icons: drawn here, OS/2 Warp in spirit ─────────────────────────── */
+/* icons: drawn here, OS/2 Warp in spirit */
 enum Icon { I_FOLDER, I_FILE, I_TEXT, I_PROGRAM, I_PROMPT, I_DRIVE, I_SYSTEM, I_PROGRAMS,
             I_WINLIST, I_SHUTDOWN, I_DRIVES, I_SHREDDER, I_HELP, I_NETWORK, I_WEB, I_PICTURE, I_COUNT };
 
@@ -357,7 +357,7 @@ static void draw_icon(pixman_image_t *im, int i, int x, int y, int s)
     }
 }
 
-/* ── objects: what an icon stands for ───────────────────────────────── */
+/* objects: what an icon stands for */
 enum Action { A_NONE, A_HELP, A_EDITOR, A_WEB, A_VIEW, A_NETSTATUS, A_PING, A_TELNET, A_APP, A_FOLDER, A_RUN, A_OS2RUN, A_PMRUN, A_EDIT, A_SHREDDER, A_SCRIPT, A_PROMPT, A_PROGRAMS, A_WINLIST,
               A_SHUTDOWN };
 struct Object {
@@ -379,7 +379,7 @@ struct Node {
     bool open, kids;
 };
 
-/* ── windows ────────────────────────────────────────────────────────── */
+/* windows */
 struct Window;
 struct Tag { enum K { DESK, BAR, WIN, MENU } k; Window *w; };
 
@@ -440,7 +440,7 @@ struct Menu {
     Tag tag{ Tag::MENU, nullptr };
 };
 
-/* ── the server ─────────────────────────────────────────────────────── */
+/* the server */
 struct Server {
     wl_display *display;
     wlr_backend *backend;
@@ -512,7 +512,7 @@ struct Server {
 };
 static Server S;
 
-/* ── launching ──────────────────────────────────────────────────────── */
+/* launching */
 static void spawn(const std::vector<std::string> &args)
 {
     std::vector<char *> argv;
@@ -585,7 +585,7 @@ static void run_object(const Object &o)
     }
 }
 
-/* ── folders ────────────────────────────────────────────────────────── */
+/* folders */
 static bool hidden_at_root(const std::string &n)
 {
     static const char *h[] = { "OS2", "bin", "emx", "etc", "home", "usr", "tmp", "var", "lib",
@@ -714,7 +714,7 @@ std::string Window::titleText() const
     return "(untitled)";
 }
 
-/* ── drawing the desktop and the WarpCenter ─────────────────────────── */
+/* drawing the desktop and the WarpCenter */
 static void draw_label(pixman_image_t *im, int cx, int y, const std::string &s, bool sel, bool on_desk,
                        bool shadow = false)
 {
@@ -726,7 +726,7 @@ static void draw_label(pixman_image_t *im, int cx, int y, const std::string &s, 
     text_draw(im, TEXT_SMALL, x, y + text_ascent(TEXT_SMALL), s.c_str(), c, x + 86);
 }
 
-/* ── the desktop's Settings notebook: Background, Window ──────────────── */
+/* the desktop's Settings notebook: Background, Window */
 static const uint32_t palette[] = {
     0xFF2C4DA3, 0xFF000080, 0xFF6E9ED6, 0xFF006A6A, 0xFF2E6B3A, 0xFF45556B,
     0xFF4B2E83, 0xFF6E1E1E, 0xFF6B5432, 0xFF808080, 0xFF000000, 0xFFD8D8D8,
@@ -840,7 +840,7 @@ static void draw_bar()
     S.bar.show(S.t_bar, pb, &S.bar_tag);
 }
 
-/* ── drawing windows ────────────────────────────────────────────────── */
+/* drawing windows */
 static int window_icon(const Window *w)
 {
     if (w->kind == Window::FOLDER) return w->path == "::programs" ? I_PROGRAMS : w->path == "::drives" ? I_DRIVES :
@@ -953,8 +953,8 @@ static void draw_winlist_content(Window *w, pixman_image_t *im, int ox, int oy)
 
 static void redraw_winlist() { if (S.winlist) draw_window(S.winlist); }
 
-/* ── folders: a menu bar, then the view (Icon, Tree or Details) and a
- *    scroll bar; coordinates here are inside the window's content ───── */
+/* folders: a menu bar, then the view (Icon, Tree or Details) and a
+ *    scroll bar; coordinates here are inside the window's content */
 static const int CELL_W = 88, CELL_H = 66, SB = 16, TROW = 20;
 /* the menu bar: a folder's, or the System Editor's */
 static const std::vector<const char *> &bar_labels(const Window *w)
@@ -1201,7 +1201,7 @@ static void draw_folder_content(Window *w, pixman_image_t *im, int ox, int oy)
 }
 
 
-/* ── window management ─────────────────────────────────────────────── */
+/* window management */
 static void place(Window *w)
 {
     w->x = 90 + 28 * (S.cascade % 8);
@@ -1580,7 +1580,7 @@ static void open_desktop_settings()
     wlr_scene_node_set_position(&w->tree->node, w->x, w->y);
 }
 
-/* ── the Assistance Center: help topics from \OS2\HELP\*.txt ─────────────
+/* the Assistance Center: help topics from \OS2\HELP\*.txt
  * Each file's first line is its title; then paragraphs, separated by
  * blank lines, wrapped to the window; lines starting with two spaces are
  * shown as they are (examples, tables of keys). */
@@ -1730,7 +1730,7 @@ static bool help_key(Window *w, xkb_keysym_t sym)
     return true;
 }
 
-/* ── dialogs: lines of text, maybe an entry field, buttons ───────────── */
+/* dialogs: lines of text, maybe an entry field, buttons */
 static const int DLG_BTN_H = 24, DLG_EDIT_H = 22;
 
 static int dialog_button_w(const Window::Button &b) { return std::max(76, text_width(TEXT_UI, b.label.c_str()) + 24); }
@@ -1828,7 +1828,7 @@ static void error_box(const std::string &what, const std::string &why)
     open_dialog("Workplace Shell", { "Error", what, why }, {});
 }
 
-/* ── file operations ────────────────────────────────────────────────── */
+/* file operations */
 static std::string parent_of(const std::string &p)
 {
     size_t s = p.rfind('/');
@@ -2135,7 +2135,7 @@ static void close_window(Window *w)
     if (folder) save_state();
 }
 
-/* ── xdg-shell windows ─────────────────────────────────────────────── */
+/* xdg-shell windows */
 static void new_toplevel(wlr_xdg_toplevel *top)
 {
     Window *w = new Window();
@@ -2256,7 +2256,7 @@ static void new_deco(wlr_xdg_toplevel_decoration_v1 *d)
     dc->destroy.connect(&d->events.destroy, [dc](void *) { delete dc; });
 }
 
-/* ── menus ──────────────────────────────────────────────────────────── */
+/* menus */
 static void close_menu()
 {
     if (!S.menu) return;
@@ -2449,7 +2449,7 @@ static void menu_key(xkb_keysym_t sym)
     }
 }
 
-/* ── pointer ────────────────────────────────────────────────────────── */
+/* pointer */
 struct Hit {
     wlr_surface *surface = nullptr;
     double sx = 0, sy = 0;
@@ -2508,12 +2508,12 @@ static bool double_click(uint32_t time, const void *target, int index)
     return dbl;
 }
 
-/* ── the System Editor: a text file in a window ──────────────────────────
+/* the System Editor: a text file in a window
  * Lines of bytes (UTF-8); the cursor and the selection's other end are
  * (row, byte) positions; tabs show as spaces to the next multiple of 8. */
 static const int ED_STATUS = 18;
 static std::string clipboard;                       /* Cut, Copy, Paste (our own copy of it) */
-/* ── the clipboard, shared with every program: the seat's selection ──────
+/* the clipboard, shared with every program: the seat's selection
  * Copy/Cut in the System Editor offers the text to the other programs (a
  * data source of ours); Paste takes the selection, whoever offered it -
  * read from a pipe as it comes, the compositor never waiting on it. */
@@ -3050,7 +3050,7 @@ static bool editor_key(Window *w, xkb_keysym_t sym, const char *utf8)
     return true;
 }
 
-/* ── Connections: the network ────────────────────────────────────────────
+/* Connections: the network
  * TCP/IP Status shows what the kernel's IFCONFIG says (os2cmd, its output
  * read through a pipe as it comes); Ping and Telnet ask for a host and
  * run in a Command Prompt window. */
@@ -3134,7 +3134,7 @@ static void ask_host(const std::string &title, const std::string &what,
         { "Cancel", nullptr } }, &def);
 }
 
-/* ── WebExplorer: the World Wide Web in a window ─────────────────────────
+/* WebExplorer: the World Wide Web in a window
  * Pages come from busybox's wget (HTTP and HTTPS - its own TLS, which
  * doesn't check certificates), read through a pipe without the shell
  * waiting; the HTML is taken apart here into runs of text - headings,
@@ -3198,7 +3198,7 @@ static const char *web_home_html =
     "aren't checked.</p><p>Keys: Ctrl+L the address, Backspace back, F5 reload, the arrows and "
     "Page Up/Down to scroll. <a href=\"about:cookies\">about:cookies</a> shows what sites have left.</p>";
 
-/* ── the HTML ───────────────────────────────────────────────────────── */
+/* the HTML */
 static void utf8_put(std::string &s, unsigned cp)
 {
     if (cp < 0x80) s += (char)cp;
@@ -3257,7 +3257,7 @@ static std::string attr_of(const std::string &tag, const char *name)
     return "";
 }
 
-/* ── styles: a little CSS ────────────────────────────────────────────────
+/* styles: a little CSS
  * What the page's style sheets (<style>, <link rel=stylesheet>, style="")
  * say of an element, as far as WebExplorer goes: whether it's shown
  * (display: none, visibility: hidden, the hidden attribute), its colour
@@ -3974,7 +3974,7 @@ static void html_parse(Web *wb, const std::string &html, bool plain)
     wb->title = t;
 }
 
-/* ── the layout: the items, word by word, to a width ──────────────── */
+/* the layout: the items, word by word, to a width */
 static void web_layout(Web *wb, int width)
 {
     wb->segs.clear();
@@ -4112,7 +4112,7 @@ static void web_layout(Web *wb, int width)
     wb->height = y + 16;
 }
 
-/* ── addresses ──────────────────────────────────────────────────────── */
+/* addresses */
 static std::string url_resolve(const std::string &base, std::string ref)
 {
     while (!ref.empty() && (ref[0] == ' ' || ref[0] == '\n')) ref.erase(0, 1);
@@ -4161,14 +4161,14 @@ static std::string url_resolve(const std::string &base, std::string ref)
     return origin + out + query;
 }
 
-/* ── loading ───────────────────────────────────────────────────────── */
+/* loading */
 static Window *web_window(Web *wb)
 {
     for (Window *w : S.windows) if (w->kind == Window::WEB && w->web.get() == wb) return w;
     return nullptr;
 }
 
-/* ── cookies: what sites leave (Set-Cookie) and get back (Cookie) ──────
+/* cookies: what sites leave (Set-Cookie) and get back (Cookie)
  * The jar keeps them by domain and path (RFC 6265's rules, mostly); the
  * ones that last (Expires, Max-Age) are kept in \OS2\cookies.txt for the
  * next time. wget sends them (--header), and its -S shows what comes. */
@@ -4378,7 +4378,7 @@ static std::string cookies_page()
     return h;
 }
 
-/* ── pictures: fetched after the page, a few at a time, then laid out ── */
+/* pictures: fetched after the page, a few at a time, then laid out */
 static void web_images_pump(std::shared_ptr<Web> keep);
 static std::string slurp(const std::string &path);
 
@@ -4451,7 +4451,7 @@ static void web_images_start(Window *w)
     web_images_pump(w->web);
 }
 
-/* ── style sheets: fetched after the page (all at once), then the page
+/* style sheets: fetched after the page (all at once), then the page
  *    taken apart again with them; kept for the next page of the site ── */
 static std::map<std::string, std::string> css_cache;
 static size_t css_cache_bytes = 0;
@@ -4660,7 +4660,7 @@ static void open_web(const std::string &url)
     web_go(w, url.empty() ? WEB_HOME : url);
 }
 
-/* ── the window ────────────────────────────────────────────────────── */
+/* the window */
 static int web_btn_w() { return 60; }
 static int web_addr_x() { return 8 + 4 * (web_btn_w() + 4) + 6; }
 static int web_view_h(const Window *w) { return w->ch - WEB_TOOL - WEB_STATUS; }
@@ -4925,7 +4925,7 @@ std::string web_title_of(const Window *w)
     return wb->title + " - WebExplorer";
 }
 
-/* ── the desktop as it was left: \OS2\WPS.INI on the stick ───────────── *
+/* the desktop as it was left: \OS2\WPS.INI on the stick *
  *   icon X Y Label                       a desktop object moved by hand
  *   folder VIEW X Y W H Path|Name        an open folder window, back to front */
 static std::string state_file() { return sys("wps.ini"); }
@@ -5011,7 +5011,7 @@ static void restore_folders()
     S.restoring = false;
 }
 
-/* ── Programs: the launcher's entries (\OS2\applications\*.desktop) ──── */
+/* Programs: the launcher's entries (\OS2\applications\*.desktop) */
 static std::vector<Object> program_objects()
 {
     std::vector<Object> v;
@@ -5064,7 +5064,7 @@ static void run_app(const Object &o)
     if (!args.empty()) spawn(args);
 }
 
-/* ── shadows: links to objects, on the desktop and in Startup ─────────── */
+/* shadows: links to objects, on the desktop and in Startup */
 static void rebuild_desktop()
 {
     S.desk_objs = S.desk_builtin;
@@ -5151,7 +5151,7 @@ static void desktop_object_menu(int i, int x, int y)
     open_menu(x, y, items);
 }
 
-/* ── drag and drop: an object onto a folder, a drive or the Shredder ── */
+/* drag and drop: an object onto a folder, a drive or the Shredder */
 static void drag_arm(Window *src, const std::vector<Object> &objs)
 {
     std::vector<Object> v;
@@ -5632,7 +5632,7 @@ static void pointer_axis(wlr_pointer_axis_event *e)
     }
 }
 
-/* ── keyboard ───────────────────────────────────────────────────────── */
+/* keyboard */
 struct Keyboard { wlr_keyboard *kb; Listener key, mods, destroy; };
 
 /* keys for the compositor's own windows (folders, Window List, info) */
@@ -5795,7 +5795,7 @@ static void new_keyboard(wlr_input_device *dev)
     wlr_seat_set_keyboard(S.seat, kb);
 }
 
-/* ── output ─────────────────────────────────────────────────────────── */
+/* output */
 struct Output { wlr_output *o; Listener frame, state, commit, destroy; };
 
 /* The screen changed size (the display was resized: QEMU's window): the
@@ -5882,7 +5882,7 @@ static void set_scale(int scale)
     save_state();
 }
 
-/* ── the cursor's picture ───────────────────────────────────────────── */
+/* the cursor's picture */
 static PixBuf *make_arrow()
 {
     static const char *rows[] = {
@@ -5897,7 +5897,7 @@ static PixBuf *make_arrow()
     return p;
 }
 
-/* ── main ───────────────────────────────────────────────────────────── */
+/* main */
 /* children: nobody waits for them, so they're reaped here */
 static void reap(int)
 {

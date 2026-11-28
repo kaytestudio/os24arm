@@ -1,8 +1,3 @@
-/**
- * @file string.h
- * @brief String and Memory Manipulation Functions
- */
-
 #ifndef STRING_H
 #define STRING_H
 

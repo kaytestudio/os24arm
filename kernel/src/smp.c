@@ -75,7 +75,7 @@ void smp_init(void)
     }
 }
 
-/* ── The big kernel lock: a ticket lock (FIFO - the boot CPU's idle loop
+/* The big kernel lock: a ticket lock (FIFO - the boot CPU's idle loop
  * isn't starved). Waiters sleep in WFE; the unlock's SEV wakes them. ── */
 static volatile unsigned bkl_next, bkl_serving;
 static volatile int bkl_owner = -1;

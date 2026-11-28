@@ -1,33 +1,16 @@
 #include "keyboard.h"
 
 /* PL011 UART registers on QEMU virt (base 0x09000000). */
-#define UART_BASE   0x09000000UL
-#define UART_DR     (*(volatile ULONG *)(UART_BASE + 0x000))
-#define UART_FR     (*(volatile ULONG *)(UART_BASE + 0x018))
-#define UART_IMSC   (*(volatile ULONG *)(UART_BASE + 0x038))
+#define PL011_BASE   0x09000000UL
+#define UART_DR     (*(volatile ULONG *)(PL011_BASE + 0x000))
+#define UART_FR     (*(volatile ULONG *)(PL011_BASE + 0x018))
+#define UART_IMSC   (*(volatile ULONG *)(PL011_BASE + 0x038))
 
 #define UART_FR_RXFE (1u << 4)
-#define UART_FR_TXFF (1u << 5)
-
-static void uart_putc_raw(char c)
-{
-    while (UART_FR & UART_FR_TXFF)
-        ;
-    UART_DR = (ULONG)(unsigned char)c;
-}
-
-static void uart_puts_raw(const char *s)
-{
-    while (*s) {
-        if (*s == '\n') uart_putc_raw('\r');
-        uart_putc_raw(*s++);
-    }
-}
 
 void kbd_init(void)
 {
     UART_IMSC = 0;
-    uart_puts_raw("[KBD]  UART keyboard driver ready\r\n");
 }
 
 BOOL kbd_ready(void)

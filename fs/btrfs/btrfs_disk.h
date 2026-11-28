@@ -1,7 +1,7 @@
 #ifndef BTRFS_DISK_H
 #define BTRFS_DISK_H
 
-/* ============================================================================
+/*
  * fs/btrfs/btrfs_disk.h  —  btrfs on-disk structures (subset needed for a
  * read-only driver: single device, no compression, no RAID, uncompressed
  * regular/inline extents only).
@@ -13,7 +13,7 @@
  * a B-tree, bootstrapped via a small embedded "system chunk array" in the
  * superblock so the chunk tree's own root can be located before any chunk
  * mapping exists yet.
- * ========================================================================== */
+ */
 
 #include "types.h"
 
@@ -183,7 +183,7 @@ typedef struct __attribute__((packed)) {
     uint8_t  reserved3[1237];       /* root backups + padding, unused here */
 } btrfs_super_t;
 
-/* Inode item (subset of fields this driver actually uses) */
+/* Inode item (subset of fields this driver uses) */
 typedef struct __attribute__((packed)) {
     uint64_t generation;
     uint64_t transid;

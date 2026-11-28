@@ -1,13 +1,7 @@
-/* ============================================================================
- * tools/lxformat.h  —  OS/2 LX (Linear eXecutable) Format Specification
- *
- * Defines structures and constants for creating OS/2 LX executables and DLLs.
- * 
- * LX format is used for:
- *   - OS/2 32-bit executables (.EXE)
- *   - OS/2 Dynamic Link Libraries (.DLL)
- *   - OS/2 Physical Device Drivers (.SYS)
- * ========================================================================== */
+/*
+ * lx/lxformat.h - OS/2 LX (Linear eXecutable) structures and constants:
+ * the format of OS/2's 32-bit .EXE, .DLL and .SYS files.
+ */
 
 #ifndef LXFORMAT_H
 #define LXFORMAT_H
@@ -89,9 +83,9 @@
 #define LXENTRY_FLAG_EXPORTED 0x01  /* Entry is exported */
 #define LXENTRY_FLAG_SHARED   0x02  /* Shared data entry */
 
-/* ══════════════════════════════════════════════════════════════════════════
+/*
    LX HEADER STRUCTURE
-   ══════════════════════════════════════════════════════════════════════════ */
+   */
 
 #pragma pack(push, 1)
 
@@ -209,17 +203,13 @@ typedef struct {
 
 #pragma pack(pop)
 
-/* ══════════════════════════════════════════════════════════════════════════
-   LX BUILDER API
-   ══════════════════════════════════════════════════════════════════════════ */
+/* The builder (lx/lxbuilder.c) */
 
 typedef struct LXBuilder LXBuilder;
 
-/* Create new LX builder */
 LXBuilder* lx_builder_new(void);
 void lx_builder_free(LXBuilder *builder);
 
-/* Set module properties */
 void lx_builder_set_type(LXBuilder *builder, uint32_t flags); /* EXE or DLL */
 void lx_builder_set_name(LXBuilder *builder, const char *name);
 void lx_builder_set_description(LXBuilder *builder, const char *desc);
@@ -230,11 +220,9 @@ void lx_builder_set_cpu(LXBuilder *builder, uint16_t cpu_type);
 int lx_builder_add_object(LXBuilder *builder, const char *name, 
                           const void *data, uint32_t size, uint32_t flags);
 
-/* Set entry point */
 void lx_builder_set_entry_point(LXBuilder *builder, uint32_t object, 
                                 uint32_t offset);
 
-/* Set stack size */
 void lx_builder_set_stack_size(LXBuilder *builder, uint32_t size);
 
 /* Export functions/variables */
@@ -250,7 +238,6 @@ int lx_builder_add_fixup(LXBuilder *builder, uint32_t source_object,
                          uint32_t source_offset, uint32_t target_object, 
                          uint32_t target_offset);
 
-/* Write LX file */
 int lx_builder_write(LXBuilder *builder, const char *filename);
 
 /* Utility: Create an executable from two separate objects - code

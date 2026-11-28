@@ -37,10 +37,8 @@ void fb_draw_titlebar(const fb_rect_t *rect, const char *title, bool active);
 int fb_get_width(void);
 int fb_get_height(void);
 
-/* Copy the back buffer (everything fb_set_pixel/fb_fill_rect/etc. draw
- * into) to the front buffer. Only the front buffer is ever actually
- * visible - to a real display via ramfb (see gui/ramfb.h), and this was
- * never being called anywhere, so nothing drawn ever reached it. */
+/* Copy the back buffer (what fb_set_pixel, fb_fill_rect, ... draw into)
+ * to the front buffer, the one the display shows (virtio-gpu or ramfb). */
 void fb_present(void);
 
 #endif

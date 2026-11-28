@@ -1,6 +1,5 @@
-/* ============================================================================
+/*
  * bbb_boot.S - BeagleBone Black (TI AM335x, ARM Cortex-A8) boot code
- * ============================================================================
  * The image starts with an ARM Linux zImage header so U-Boot's `bootz`
  * accepts it (see bootloader/bbb_uEnv.txt.in). bootz cleans the caches and
  * enters here in SVC mode, ARM state, MMU and D-cache off, with
@@ -73,7 +72,7 @@ park:
     wfi
     b       hang
 
-/* ── Exception vectors ──────────────────────────────────────────────────────
+/* Exception vectors
  * Nothing is expected to trap yet, so every vector reports and halts.
  * The abort/undef modes have no stack of their own; the handlers grab
  * what they need into r0-r2 (unbanked), then switch back to SVC mode

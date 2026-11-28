@@ -1,32 +1,18 @@
-/**
- * @file kaytevm_main.c
- * @brief Standalone entry point for KAYTEVM.EXE - a Kayte bytecode interpreter
+/*
+ * KAYTEVM.EXE: runs the bytecode `kayte --compile` writes. The file
+ * layout is the one kayte/cli.pas (TBytecodeGenerator.SaveProgramToFile)
+ * writes, and the opcodes are bytecodetypes.pas's TByteCodeOp. None of the
+ * Pascal VMs here run that format: bytecodevm.pas uses other opcodes and
+ * needs the LCL, and virtualmachine.pas never looks at an opcode.
  *
- * Executes .bytecode files produced by the kayte host tool's --compile
- * (kayte/cli.pas TBytecodeGenerator.SaveProgramToFile - see that file for
- * the authoritative on-disk layout this parser mirrors byte-for-byte).
- * Opcodes follow kayte/bytecodetypes.pas's TByteCodeOp; no Pascal VM in
- * this repo actually executes that opcode set today (bytecodevm.pas
- * targets a different, incompatible opcode/value format and needs
- * LCL Forms/Dialogs; virtualmachine.pas is a stub that never inspects
- * an instruction's opcode at all) - this is the real thing, and it runs
- * on the target, not the build host.
+ * Built as an LX program like CMD.EXE (the KAYTEVM_EXE target): RUN
+ * KAYTEVM.EXE. LX programs get no arguments, only the kernel's service
+ * table (kernel/include/lx_services.h), so it always runs KAYTE.BC from
+ * the current directory, or else from the root.
  *
- * Wrapped as a genuine OS/2 LX KAYTEVM.EXE (see the KAYTEVM_EXE build
- * target in the top-level CMakeLists.txt), loadable by the kernel's
- * built-in LX loader the same way CMD.EXE/HELLO.EXE are: `RUN KAYTEVM.EXE`.
- * The loader's entry point gets only the kernel's service table (see
- * kernel/include/lx_services.h), no arguments, so there's no way to pass
- * a filename in - KAYTEVM.EXE always runs a fixed file, KAYTE.BC, from
- * the current directory it inherits, or else from the root.
- *
- * DosOpen/DosRead/DosClose here are resolved through DOSCALLS.DLL - a
- * real OS/2 LX DLL that KAYTEVM.EXE embeds a build-time copy of
- * (os2api/doscalls_embed.S.in) and loads via the kernel's built-in DLL
- * loader (kernel/src/lx_dll_loader.c) - see os2api/os2_api_import.h/.c.
- * The DLL has a private filesystem stack and mounts it on the first Dos*
- * storage call. The mem_init() below allocates the VM's bytecode and data;
- * it is separate from the DLL's filesystem state.
+ * DosOpen, DosRead and DosClose come from the embedded DOSCALLS.DLL, as in
+ * CMD.EXE (os2api/os2_api_import.c). mem_init() below sets up the heap
+ * for the program and its data.
  */
 
 #include "lx_services.h"
@@ -57,8 +43,8 @@ extern void  mem_free(void *ptr);
 #define KAYTE_BYTECODE_FILE "KAYTE.BC"
 #define KAYTE_FILE_MAX      (64u * 1024u)
 
-/* ── kayte/bytecodetypes.pas: TByteCodeOp (ordinal order matters - this
- * mirrors it exactly, since that ordinal is what's on disk) ──────────── */
+/* kayte/bytecodetypes.pas: TByteCodeOp (ordinal order matters - this
+ * mirrors it exactly, since that ordinal is what's on disk) */
 enum {
     BC_NOP = 0, BC_HALT, BC_LOAD_INT, BC_LOAD_STRING, BC_LOAD_VAR,
     BC_STORE_VAR, BC_ASSIGN, BC_ADD, BC_SUB, BC_MUL, BC_DIV, BC_PRINT,
@@ -92,7 +78,7 @@ typedef struct {
     int32_t            variable_count;
 } kayte_program_t;
 
-/* ── Bytecode file parsing ─────────────────────────────────────────────
+/* Bytecode file parsing
  * Mirrors kayte/cli.pas TBytecodeGenerator.SaveProgramToFile: every
  * integer is a 4-byte little-endian value (native on both this AArch64
  * target and the macOS/Apple Silicon host that produces these files, so
@@ -156,7 +142,7 @@ static void rd_string_skip(kbc_reader_t *r)
     r->pos += (uint32_t)len;
 }
 
-/* Parses the whole KBC file into `prog`. Only the pieces the VM actually
+/* Parses the whole KBC file into `prog`. Only the pieces the VM
  * executes are kept (title, instructions, string/int literal pools, and
  * the variable count, used to size the variable slot table). Variable
  * slot *indices* are assigned sequentially by the compiler
@@ -220,7 +206,7 @@ static int kayte_program_load(kayte_program_t *prog, const uint8_t *data, uint32
     return !r.error;
 }
 
-/* ── Value helpers ─────────────────────────────────────────────────── */
+/* Value helpers */
 
 static kayte_value_t vnull(void)         { kayte_value_t v; v.kind = KV_NULL;   v.as_int = 0; v.as_str = NULL; return v; }
 static kayte_value_t vint(int64_t i)     { kayte_value_t v; v.kind = KV_INT;    v.as_int = i;  v.as_str = NULL; return v; }
@@ -294,7 +280,7 @@ static const char *value_to_cstring(kayte_value_t v, char *scratch, size_t scrat
     }
 }
 
-/* ── VM ────────────────────────────────────────────────────────────── */
+/* VM */
 
 #define KAYTE_STACK_MAX     256
 #define KAYTE_CALLSTACK_MAX 64

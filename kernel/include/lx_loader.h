@@ -1,23 +1,13 @@
-/**
- * @file lx_loader.h
- * @brief Built-in loader for OS/2 LX (.EXE) executables
+/*
+ * The loader for OS/2 LX executables built by this project (lx/lx_app.ld,
+ * lx/lxbuilder.c): two objects and no fixups. Code (.text, .rodata) goes
+ * to LX_LOAD_BASE, mapped RX; data (.data, .bss) 2MB on, mapped RW+NX.
+ * It isn't a general LX loader: no fixups, imports or other layouts.
  *
- * Loads the LX programs produced by this project's own toolchain (see the
- * top-level CMakeLists.txt's add_lx_executable()/add_lx_library() and the
- * CMD.EXE build target, all of which link via lx/lx_app.ld) and runs them
- * in-place, in the kernel's own address space. There is no process
- * isolation or syscall boundary: the loader copies pages to their linked
- * addresses (LX_LOAD_BASE/LX_DATA_LOAD_BASE) and calls the entry point
- * directly.
- *
- * This only supports the flat, two-object, no-fixup LX files this
- * project's own build produces (see lx/lxbuilder.c and lx/lx_app.ld): a
- * code object (.text+.rodata, executable, read-only) and a data object
- * (.data+.bss, writable, non-executable) - split at a fixed 2MB boundary
- * so kernel/src/mmu.c can give them genuinely different MMU permissions
- * (W^X), unlike a single flat RWX object. It is NOT a general OS/2 LX
- * loader - no fixup/import resolution, no arbitrary per-object placement,
- * no demand paging.
+ * A program runs one of two ways: RUN at the console calls it in the
+ * kernel (lx_exec_file, lx_exec_image), and a program started from the
+ * desktop or a Command Prompt runs as a process at EL0, placed in its
+ * own address space (lx_check_image, lx_place_image; kernel/src/linux).
  */
 
 #ifndef LX_LOADER_H
@@ -25,18 +15,10 @@
 
 #include "types.h"
 
-/* Fixed load addresses for LX programs built by this project's toolchain.
- * Must match lx/lx_app.ld (link address equals load address by
- * construction, so pages are copied verbatim with no relocation) and
- * kernel/src/mmu.c's W^X mapping for this window. Chosen well clear of
- * the kernel image/heap and the preloaded test ramdisk (blkdev.c's
- * PRELOADED_DISK_ADDR = 0x44000000, 24MB).
- *
- * LX_CODE_REGION_SIZE is the fixed split point every LX app's linker
- * script pads .text/.rodata up to before .data begins - generous headroom
- * for what this project's own toolchain produces (a few hundred KB), not
- * a hard architectural limit; lx_app.ld ASSERTs at link time if a program
- * ever outgrows it. */
+/* Must match lx/lx_app.ld and kernel/src/mmu.c's mapping of this window,
+ * which is clear of the kernel, its heap and blkdev.c's RAM disk window
+ * (0x44000000, 24MB). lx_app.ld fails the link if a program's code
+ * outgrows LX_CODE_REGION_SIZE. */
 #define LX_LOAD_BASE         0x48000000UL
 #define LX_CODE_REGION_SIZE  (2u * 1024u * 1024u)
 #define LX_LOAD_MAX_SIZE     (16u * 1024u * 1024u)
@@ -49,14 +31,12 @@
 #define LX_ERR_TOOBIG    -4  /* image too large for the load window */
 #define LX_ERR_NOMEM     -5  /* mem_alloc failed */
 
-/* Load the LX .EXE at `path` from the VFS and run it. Blocks the caller
- * until the loaded program's entry point returns (it may never return -
- * e.g. CMD.EXE's shell loop takes over the UART forever, exactly like
- * calling into another kernel shell). Returns the entry point's return
- * value, or a negative LX_ERR_* on load failure. */
+/* Load the LX .EXE at path and call its entry point in the kernel (RUN).
+ * Returns what it returns, which may be never (CMD.EXE keeps the
+ * console), or a negative LX_ERR_*. */
 int lx_exec_file(const char *path);
 
-/* For running an LX program as a process (kernel/src/linux/lx_user.c):
+/* For running an LX program as a process (kernel/src/linux/linux.c):
  * check an image (its entry offset in the code object, the objects'
  * sizes), then copy its objects to LX_LOAD_BASE / LX_DATA_LOAD_BASE in
  * the address space that's active. 0 or a negative LX_ERR_*. */

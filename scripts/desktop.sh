@@ -73,7 +73,7 @@ step() {
     echo "-- $name: done in $(( (SECONDS - t0) / 60 )) min $(( (SECONDS - t0) % 60 )) s"
 }
 
-# ── what it needs ────────────────────────────────────────────────────────
+# what it needs
 missing=()
 LLVM_PREFIX="$(brew --prefix llvm 2>/dev/null || true)"
 [ -x "$LLVM_PREFIX/bin/clang" ] || missing+=("llvm (brew install llvm)")
@@ -86,7 +86,7 @@ if [ ${#missing[@]} -gt 0 ]; then
     exit 1
 fi
 
-# ── 1. the kernel ────────────────────────────────────────────────────────
+# 1. the kernel
 say "kernel"
 # A fresh configure would pick AppleClang: select Homebrew LLVM explicitly.
 CMAKE_ARGS=("-DOS2WARP_UNIXROOT_DEBUG=$UNIXROOT_DEBUG")
@@ -97,7 +97,7 @@ cmake -S "$ROOT" -B "$B" "${CMAKE_ARGS[@]}"
 cmake --build "$B" --target os2warp.img -j8
 cmake --build "$B" --target mktestdisk || echo "(no C: test disk: the desktop doesn't need it)"
 
-# ── 2-7. the userland the desktop is made of ─────────────────────────────
+# 2-7. the userland the desktop is made of
 step "musl sysroot" '[ -f "$W/sysroot/lib/libc.a" ]' "$U/build-musl.sh"
 step "libraries (wayland, wlroots, ...)" '[ -f "$W/sysroot/lib/pkgconfig/wlroots-0.19.pc" ] && [ -f "$W/sysroot/lib/pkgconfig/fcft.pc" ]' "$U/build-libs.sh"
 step "busybox" '[ -x "$W/bin/busybox" ]' "$U/build-busybox.sh"
@@ -111,11 +111,11 @@ else
 fi
 step "Workplace Shell" '[ -x "$W/bin/wps" ] && [ "$W/bin/wps" -nt "$U/wps/wps.cpp" ]' "$U/build-wps.sh"
 
-# ── 8. the programs (quick: always) ──────────────────────────────────────
+# 8. the programs (quick: always)
 say "test programs, os2cmd, os2x86"
 "$U/build-tests.sh"
 
-# ── the x86 OS/2 demos, if asked ─────────────────────────────────────────
+# the x86 OS/2 demos, if asked
 EXTRA=""
 if [ "$DEMOS" = 1 ]; then
     say "x86 OS/2 programs (OpenWatcom's) for \\OS2DEMOS"
@@ -137,13 +137,13 @@ if [ "$DEMOS" = 1 ]; then
     fi
 fi
 
-# ── 9. the stick ─────────────────────────────────────────────────────────
+# 9. the stick
 say "USB stick image"
 STICK_EXTRA="$EXTRA" "$U/make-stick.sh" "$W/stick.img"
 
 [ "$RUN" = 1 ] || { say "built - boot it with: scripts/run-vm.sh --wayland --no-build"; exit 0; }
 
-# ── boot: the display, the stick, the desktop ────────────────────────────
+# boot: the display, the stick, the desktop
 say "booting (the desktop starts by itself; Ctrl+A X quits QEMU)"
 opts=(--wayland --no-build)
 [ "$HVF" = 1 ] && opts+=(--hvf)

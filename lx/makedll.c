@@ -1,8 +1,8 @@
-/* ============================================================================
- * tools/makedll.c  —  Simple DLL Builder
+/*
+ * lx/makedll.c - an LX DLL from separate code and data binaries
  *
  * Usage: makedll code.bin data.bin output.dll dllname [name:offset ...]
- * ========================================================================== */
+ */
 
 #include "lxformat.h"
 #include <stdio.h>
@@ -94,28 +94,17 @@ int main(int argc, char **argv)
     uint8_t *data = read_file(data_path, &data_size);
     if (!data) { free(code); return 1; }
 
-    printf("Creating DLL...\n");
-    printf("  Code:    %s (%ld bytes)\n", code_path, code_size);
-    printf("  Data:    %s (%ld bytes)\n", data_path, data_size);
-    printf("  Output:  %s\n", output);
-    printf("  Name:    %s\n", dllname);
-    printf("  Exports: %d\n", export_count);
-
-    for (int i = 0; i < export_count; i++) {
-        printf("    [%d] %s @ offset %u\n", i + 1, exports[i], offsets[i]);
-    }
-
     int result = lx_create_dll(output, dllname, code, (uint32_t)code_size, data, (uint32_t)data_size,
                                exports, offsets, export_count);
 
     free(code);
     free(data);
 
-    if (result == 0) {
-        printf("Successfully created %s\n", output);
-    } else {
-        printf("Failed to create DLL\n");
-    }
+    if (result == 0)
+        printf("%s: %ld bytes code, %ld bytes data, %d exports\n",
+               output, code_size, data_size, export_count);
+    else
+        fprintf(stderr, "can't create %s\n", output);
 
     return result;
 }

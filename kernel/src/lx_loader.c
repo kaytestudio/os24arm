@@ -160,7 +160,7 @@ static int lx_copy_object(const uint8_t *base, uint32_t image_size,
     if (obj->virtual_size == 0)
         return 0;
 
-    /* page_table_entries must actually fit within the object's own
+    /* page_table_entries must fit within the object's own
      * (already bounds-checked) virtual_size, and the [page_table_index-1,
      * +page_table_entries) slice must fall inside the file's real page
      * table (bounded above by module_pages). */

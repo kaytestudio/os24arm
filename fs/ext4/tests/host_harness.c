@@ -28,12 +28,12 @@
 #include "ext4_internal.h"
 #include "blkdev.h"
 
-/* ── mem_alloc/mem_free (ext4_internal.h contract) - host malloc/free ────── */
+/* mem_alloc/mem_free (ext4_internal.h contract) - host malloc/free */
 
 void *mem_alloc(size_t size) { return malloc(size); }
 void mem_free(void *ptr) { free(ptr); }
 
-/* ── kprintf/terminal_writestring/uart_puts - forward to real stdio ──────── */
+/* kprintf/terminal_writestring/uart_puts - forward to real stdio */
 
 void kprintf(const char *fmt, ...)
 {
@@ -47,7 +47,7 @@ void uart_puts(const char *s) { fputs(s, stdout); }
 
 /* Pulled in by ext4_init() (fs/ext4/ext4.c) for symbol resolution only -
  * this harness calls the vfs_fs_t ops (mount/open/.../close) directly and
- * never calls ext4_init() itself, so these are never actually invoked. */
+ * never calls ext4_init() itself, so these are never invoked. */
 blkdev_t *blkdev_get_by_name(const char *name) { (void)name; return NULL; }
 int vfs_mount(const char *mountpoint, vfs_fs_t *fs, void *fs_priv)
 {
@@ -55,7 +55,7 @@ int vfs_mount(const char *mountpoint, vfs_fs_t *fs, void *fs_priv)
     return VFS_ERR_INVAL;
 }
 
-/* ── blkdev_t backed by pread/pwrite on the raw image file ───────────────── */
+/* blkdev_t backed by pread/pwrite on the raw image file */
 
 static int host_blk_read(blkdev_t *dev, int64_t sector, uint32_t count, void *buf)
 {
@@ -75,7 +75,7 @@ static int host_blk_write(blkdev_t *dev, int64_t sector, uint32_t count, const v
     return (n == (ssize_t)len) ? 0 : -1;
 }
 
-/* ── Test scaffolding ─────────────────────────────────────────────────────── */
+/* Test scaffolding */
 
 static int g_failures = 0;
 

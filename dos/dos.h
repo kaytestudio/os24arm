@@ -1,12 +1,10 @@
 /**
  * @file dos.h
- * @brief DOS-style command implementations for OS/2 Warp ARM64
+ * @brief DOS-style command implementations
  *
- * Each command takes the same (argc, argv) shape as the kernel shell's
- * other cmd_* handlers and talks to the system exclusively through the
- * os2api DOS-call bridge (DosOpen/DosFindFirst/DosCreateDir/...), never
- * touching vfs_* directly - mirroring how a real DOS/OS2 command-line
- * utility only ever calls DOSCALLS.DLL.
+ * Each takes (argc, argv), like the kernel shell's cmd_* handlers, and
+ * uses only the OS/2 API (DosOpen, DosFindFirst, ...), never vfs_*, so
+ * the same code works in CMD.EXE over DOSCALLS.DLL.
  */
 
 #ifndef DOS_H
@@ -54,12 +52,11 @@ extern int dos_cmd_rc;                /* the last command's result: 0, or an err
 /**
  * Shared command-line reader for both shells (see dos_commands.c's big
  * comment above dos_doskey() for why this, not dos_doskey() itself, is
- * where DOSKEY's history/macro/line-editing actually lives): reads one
+ * where DOSKEY's history/macro/line-editing lives): reads one
  * line from the UART into buffer (NUL-terminated, returns its length).
  *
  * Before DOSKEY has been run once, this is a plain byte-at-a-time reader
- * (backspace, Ctrl+C, printable chars) - identical to what both shells
- * used to have inline. Once installed, it adds history (arrow keys, F7
+ * (backspace, Ctrl+C, printable chars). Once installed, it adds history (arrow keys, F7
  * list, F8 prefix search, F9 select-by-number), in-line editing
  * (Left/Right/Home/End/Delete/Insert, Esc clears the line), and macro
  * expansion. A macro using $T (multiple commands) comes back as multiple

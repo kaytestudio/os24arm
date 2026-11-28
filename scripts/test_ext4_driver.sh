@@ -5,13 +5,13 @@
 # compiler), run it against that image, and cross-check the result with
 # real e2fsprogs tools (e2fsck -f, debugfs) as an independent correctness
 # oracle. See fs/ext4/ext4_write.c's header comment for what write support
-# this driver actually provides.
+# this driver provides.
 #
 # Usage: scripts/test_ext4_driver.sh
 
 set -e
 
-# ── Locate e2fsprogs (same search order as scripts/mktestdisk.sh) ──────────
+# Locate e2fsprogs (same search order as scripts/mktestdisk.sh)
 if command -v mkfs.ext4 >/dev/null 2>&1; then
     E2FS_BIN="$(dirname "$(command -v mkfs.ext4)")"
 elif [ -x /opt/homebrew/opt/e2fsprogs/sbin/mkfs.ext4 ]; then

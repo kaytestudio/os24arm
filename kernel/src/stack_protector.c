@@ -12,9 +12,7 @@
  * This is the same class of "freestanding runtime support the compiler
  * assumes exists" as MSVC's __security_cookie/__security_check_cookie
  * (see wiki.osdev.org/Visual_C%2B%2B_Runtime) - clang/GCC's equivalent
- * for -fstack-protector, needed here because CMakeLists.txt used to build
- * this whole project with -fno-stack-protector specifically because
- * these two symbols didn't exist yet.
+ * for -fstack-protector-strong, which the kernel is built with.
  */
 
 #include "types.h"

@@ -1,25 +1,11 @@
-/**
- * @file mmu.h
- * @brief Identity-mapped ARM64 MMU bring-up for the QEMU virt target
- *
- * See mmu.c for the full picture: this enables the MMU (SCTLR_EL1.M) with
- * a single-level, 1GB-block identity map (VA == PA everywhere), purely to
- * get real page-table-backed memory attributes (cacheable Normal memory
- * for RAM, non-cacheable strictly-ordered Device memory for peripherals)
- * instead of running with the MMU off, where the architecture forces
- * every access - RAM included - to be treated as uncached Device memory.
- * It does not introduce virtual memory, address-space separation, or any
- * per-process isolation - addresses mean exactly what they did before.
- */
+/* The MMU (QEMU virt, kernel/src/mmu.c): the kernel's identity map, and
+ * the user address spaces below. */
 
 #ifndef MMU_H
 #define MMU_H
 
-/* Enables the MMU. Must run early in boot (see boot.S), after the
- * exception vector table is installed but before any code that benefits
- * from caching (i.e. essentially everything) - identity-mapped, so the
- * program counter keeps working across the transition with no trampoline
- * needed. */
+/* Turns the MMU on, early in boot (boot.S), after the vectors are set.
+ * The map is the identity, so no trampoline is needed. */
 void mmu_init(void);
 
 /* User (EL0) address spaces.
@@ -37,7 +23,7 @@ void mmu_init(void);
 /* ... and the LX window: where OS/2 programs (CMD.EXE, ...) are linked
  * (lx/lx_app.ld, lx/lx_dll.ld: 0x48000000 the program, 0x4A000000 its
  * DLL), mapped the same way when one runs as a process
- * (kernel/src/linux/lx_user.c). The kernel's own tables keep this range
+ * (kernel/src/linux/linux.c). The kernel's own tables keep this range
  * for RUN at the console, which runs them in the kernel. */
 #define MMU_LX_BASE    0x48000000UL
 #define MMU_LX_SIZE    (64UL * 1024 * 1024)

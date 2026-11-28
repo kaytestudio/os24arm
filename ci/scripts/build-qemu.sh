@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Configures and builds the QEMU-target os24arm kernel image
-# (os2warp.img) and the bootable, dd-able ISO (os2warp-arm64.iso) that
-# wraps it, via the CMake targets already defined in CMakeLists.txt.
+# (os2warp.img) and an ISO holding it (os2warp-arm64.iso). The ISO isn't
+# bootable: there's no EFI loader, so QEMU boots os2warp.img with -kernel.
 #
 # Usage: build-qemu.sh [build-dir]
 # Env:   CC (default: clang) - the clang binary to build with; on a
@@ -30,6 +30,3 @@ cmake --build "${BUILD_DIR}" --target iso -j"${NPROC}"
 echo ""
 echo "Kernel image: ${BUILD_DIR}/os2warp.img"
 echo "ISO image:    ${BUILD_DIR}/os2warp-arm64.iso"
-echo ""
-echo "Write the ISO to a USB stick with:"
-echo "  dd if=${BUILD_DIR}/os2warp-arm64.iso of=/dev/sdX bs=4M status=progress conv=fsync"

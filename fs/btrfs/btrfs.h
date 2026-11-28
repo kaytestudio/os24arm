@@ -1,6 +1,6 @@
 /**
  * @file btrfs.h
- * @brief btrfs Filesystem Driver for OS/2 Warp ARM64 (read/write)
+ * @brief btrfs file system driver (read/write)
  *
  * Write support (fs/btrfs/btrfs_write.c) maintains the chunk/root/fs trees
  * with real copy-on-write semantics, but deliberately does NOT maintain the

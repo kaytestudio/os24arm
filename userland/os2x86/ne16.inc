@@ -401,7 +401,7 @@ static uint32_t n16_DosGetCtryInfo(void)      /* (USHORT cb, PCOUNTRYCODE, PCOUN
     return r;
 }
 
-/* ── loading: the program and its 16-bit DLLs ── */
+/* loading: the program and its 16-bit DLLs */
 typedef struct {
     char name[16], path[PATH_MAX];
     uint8_t *f; size_t n; uint32_t ne, nseg;

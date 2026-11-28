@@ -39,7 +39,7 @@ static const int HOST_O_RDWR_CREAT = O_RDWR | O_CREAT;
 #include "f2fs_internal.h"
 #include "blkdev.h"
 
-/* ── mem_alloc/mem_free/kprintf/terminal_writestring - host stdio/malloc ─── */
+/* mem_alloc/mem_free/kprintf/terminal_writestring - host stdio/malloc */
 
 void *mem_alloc(size_t size) { return malloc(size); }
 void mem_free(void *ptr) { free(ptr); }
@@ -63,7 +63,7 @@ int vfs_mount(const char *mountpoint, vfs_fs_t *fs, void *fs_priv)
     return VFS_ERR_INVAL;
 }
 
-/* ── blkdev_t backed by pread/pwrite on the raw image file ───────────────── */
+/* blkdev_t backed by pread/pwrite on the raw image file */
 
 static int host_blk_read(blkdev_t *dev, int64_t sector, uint32_t count, void *buf)
 {
@@ -83,7 +83,7 @@ static int host_blk_write(blkdev_t *dev, int64_t sector, uint32_t count, const v
     return (n == (ssize_t)len) ? 0 : -1;
 }
 
-/* ── Layout (see this file's header comment / fs/f2fs/f2fs_disk.h) ───────── */
+/* Layout (see this file's header comment / fs/f2fs/f2fs_disk.h) */
 
 #define FMT_SEG_CKPT   2
 #define FMT_SEG_SIT    1
@@ -123,7 +123,7 @@ static int format_f2fs_image(int fd)
     uint32_t ssa_blkaddr  = nat_blkaddr + FMT_SEG_NAT * FMT_BLOCKS_PER_SEG;
     uint32_t main_blkaddr = ssa_blkaddr + FMT_SEG_SSA * FMT_BLOCKS_PER_SEG;
 
-    /* ── Superblock (two identical copies, blocks 0 and 1) ──────────────── */
+    /* Superblock (two identical copies, blocks 0 and 1) */
     uint8_t sb_raw[F2FS_BLKSIZE];
     memset(sb_raw, 0, sizeof(sb_raw));
     /* The struct itself starts at byte offset F2FS_SUPER_OFFSET (1024)
@@ -165,7 +165,7 @@ static int format_f2fs_image(int fd)
     if (pwrite_block(fd, 0, sb_raw) != 0) return -1;
     if (pwrite_block(fd, 1, sb_raw) != 0) return -1;
 
-    /* ── Root inode node block ───────────────────────────────────────────
+    /* Root inode node block
      * Placed as the first block of main segment 0 (node log). */
     uint32_t root_blkaddr = main_blkaddr + 0;
     uint8_t root_raw[F2FS_BLKSIZE];
@@ -182,7 +182,7 @@ static int format_f2fs_image(int fd)
     root_node->footer.cp_ver = 1;
     if (pwrite_block(fd, root_blkaddr, root_raw) != 0) return -1;
 
-    /* ── SIT: segment 0 has 1 valid block (root's inode) ─────────────────── */
+    /* SIT: segment 0 has 1 valid block (root's inode) */
     uint8_t sit_raw[F2FS_BLKSIZE];
     memset(sit_raw, 0, sizeof(sit_raw));
     struct f2fs_sit_block *sit_blk = (struct f2fs_sit_block *)sit_raw;
@@ -190,7 +190,7 @@ static int format_f2fs_image(int fd)
     sit_blk->entries[0].valid_map[0] = 0x01;
     if (pwrite_block(fd, sit_blkaddr, sit_raw) != 0) return -1;
 
-    /* ── SSA: segment 0's summary - the root inode (a node) in its first block ── */
+    /* SSA: segment 0's summary - the root inode (a node) in its first block */
     {
         uint8_t sum_raw[F2FS_BLKSIZE];
         memset(sum_raw, 0, sizeof(sum_raw));
@@ -200,7 +200,7 @@ static int format_f2fs_image(int fd)
         if (pwrite_block(fd, ssa_blkaddr, sum_raw) != 0) return -1;
     }
 
-    /* ── NAT: root_ino -> root_blkaddr ───────────────────────────────────── */
+    /* NAT: root_ino -> root_blkaddr */
     uint8_t nat_raw[F2FS_BLKSIZE];
     memset(nat_raw, 0, sizeof(nat_raw));
     struct f2fs_nat_block *nat_blk = (struct f2fs_nat_block *)nat_raw;
@@ -208,7 +208,7 @@ static int format_f2fs_image(int fd)
     nat_blk->entries[FMT_ROOT_INO].block_addr = root_blkaddr;
     if (pwrite_block(fd, nat_blkaddr, nat_raw) != 0) return -1;
 
-    /* ── Checkpoint pack 1 (header, spacer, duplicate tail) ──────────────── */
+    /* Checkpoint pack 1 (header, spacer, duplicate tail) */
     uint8_t cp_raw[F2FS_BLKSIZE];
     memset(cp_raw, 0, sizeof(cp_raw));
     struct f2fs_checkpoint *cp = (struct f2fs_checkpoint *)cp_raw;
@@ -240,7 +240,7 @@ static int format_f2fs_image(int fd)
     return 0;
 }
 
-/* ── Test scaffolding ─────────────────────────────────────────────────────── */
+/* Test scaffolding */
 
 static int g_failures = 0;
 
@@ -552,10 +552,10 @@ int main(int argc, char **argv)
     r = mnt.fs->unmount(&mnt);
     CHECK(r == VFS_OK, "unmount succeeds");
 
-    /* ── Remount + re-verify: the strongest available substitute for an
+    /* Remount + re-verify: the strongest available substitute for an
      * independent fsck (see this file's header comment) - proves the
-     * checkpoint commit protocol is genuinely durable, not just
-     * self-consistent within one open session. ─────────────────────────── */
+     * checkpoint commit protocol is durable, not just
+     * self-consistent within one open session. */
     printf("== remount ==\n");
     r = do_mount(fd, &mnt, &dev);
     MUST(r == VFS_OK, "remount succeeds");

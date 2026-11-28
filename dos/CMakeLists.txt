@@ -18,5 +18,3 @@ target_compile_options(dos PRIVATE
         -Wextra
         -Werror=implicit-function-declaration
 )
-
-message(STATUS "dos command set configured")

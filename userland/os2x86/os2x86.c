@@ -75,7 +75,7 @@ static int trace;
 static char self_path[PATH_MAX] = "/h/OS2/os2x86";
 static const char *prog_name = "os2x86";
 
-/* ── Guest memory access; invalid addresses return failure without unwinding. ── */
+/* Guest memory access; invalid addresses return failure without unwinding. */
 static int ok(uint32_t a, uint32_t n) { return mem_ok(&C, a, n); }
 static uint32_t g32(uint32_t a) { uint32_t v = 0; if (ok(a, 4)) memcpy(&v, C.mem + a, 4); return v; }
 static uint16_t g16(uint32_t a) { uint16_t v = 0; if (ok(a, 2)) memcpy(&v, C.mem + a, 2); return v; }
@@ -156,7 +156,7 @@ static int mem_reserve(uint32_t a, uint32_t size)
     return 1;
 }
 
-/* ── drives and paths ────────────────────────────────────────────────── */
+/* drives and paths */
 static char droot[26][PATH_MAX];        /* "" means no such drive */
 static char dcwd[26][PATH_MAX];         /* current directory of each drive (host path) */
 static int curdrv = 2;
@@ -349,7 +349,7 @@ static uint32_t oserr(int e)
     }
 }
 
-/* ── modules ─────────────────────────────────────────────────────────── */
+/* modules */
 #define MAXOBJ 64
 typedef struct mod {
     char name[64];                      /* "HELLO", "FOO" */
@@ -485,7 +485,7 @@ static int unpack2(uint8_t *dst, uint32_t dsz, const uint8_t *s, uint32_t n)
     return 0;
 }
 
-/* ── thunks: imports from the system ── */
+/* thunks: imports from the system */
 static const char *libs[64] = { "DOSCALLS", "NLS", "MSG", "QUECALLS", "SESMGR", "KBDCALLS", "VIOCALLS", "MOUCALLS", "PMWIN", "PMGPI", "PMDRAG", "PMSHAPI", "HELPMGR", "PMCTLS", "PMSPL", 0 };
 enum { L_DOS, L_NLS, L_MSG, L_QUE, L_SES, L_KBD, L_VIO, L_MOU, L_PMWIN, L_PMGPI, L_PMDRAG, L_PMSHAPI, L_HELPMGR, L_PMCTLS, L_PMSPL, NLIBS };
 static int nlibs = NLIBS;
@@ -549,7 +549,7 @@ static uint32_t thunk_for(int lib, uint32_t ord, const char *name)
     return thunk_addr(nthunks++);
 }
 
-/* ── loading ─────────────────────────────────────────────────────────── */
+/* loading */
 static mod_t *load_dll(const char *name, char *err, size_t errn);
 static int entry_addr(mod_t *m, uint32_t ord, uint32_t *out, char *err, size_t errn);
 
@@ -907,7 +907,7 @@ static mod_t *load_dll(const char *name, char *err, size_t errn)
     return load_module(h, 1, err, errn);
 }
 
-/* ── the process ─────────────────────────────────────────────────────── */
+/* the process */
 static uint32_t tib, pib, envp, cmdp, stack_lo, stack_top;
 
 static void guest_strcpy(uint32_t *at, const char *s)
@@ -981,7 +981,7 @@ static void setup_process(int argc, char **argv)
     process_ready = 1;
 }
 
-/* ── running: interpreter, system call, interpreter, ... ── */
+/* running: interpreter, system call, interpreter, ... */
 #define api_noret (me->api_noret)
 static int running_exitlist;
 static void exception(int why);
@@ -1147,7 +1147,7 @@ static void api_call(int idx)
     }
 }
 
-/* ── exceptions ──────────────────────────────────────────────────────── */
+/* exceptions */
 #define xcpt_depth (me->xcpt_depth)
 
 static void where(uint32_t a, char *out, size_t n)
@@ -1238,7 +1238,7 @@ static void exception(int why)
     dispatch(num, np, p0, p1, addr);
 }
 
-/* ── file information ────────────────────────────────────────────────── */
+/* file information */
 static void fdatetime(time_t t, uint16_t *d, uint16_t *tm)
 {
     struct tm lt;
@@ -1296,7 +1296,7 @@ static void set_times(const char *path, int fd, uint32_t b)
     }
 }
 
-/* ── the calls: DOSCALLS ─────────────────────────────────────────────── */
+/* the calls: DOSCALLS */
 static uint32_t do_open(uint32_t pname, uint32_t phf, uint32_t pact, uint64_t size, uint32_t attr,
                         uint32_t oflags, uint32_t omode)
 {
@@ -2718,7 +2718,7 @@ static uint32_t api_DosPutMessage(void)
     return 0;
 }
 
-/* ── KBDCALLS, VIOCALLS: the 16-bit console calls, on this terminal ── */
+/* KBDCALLS, VIOCALLS: the 16-bit console calls, on this terminal */
 static uint16_t W(uint32_t o) { return g16(a16 + o); }
 static uint32_t FP(uint32_t o) { uint32_t v = g32(a16 + o); return ((v >> 19) << 16) + (v & 0xFFFF); }   /* 16:16 to flat */
 
@@ -3726,7 +3726,6 @@ static const api_t *api_find(int lib, uint32_t ord, const char *name)
     return 0;
 }
 
-/* ── main ────────────────────────────────────────────────────────────── */
 int main(int argc, char **argv)
 {
     if (argc < 2 || !strcmp(argv[1], "-h") || !strcmp(argv[1], "--help")) {

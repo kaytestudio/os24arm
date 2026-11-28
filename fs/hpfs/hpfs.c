@@ -486,7 +486,7 @@ static int load_spareblock(hpfs_mount_t *m)
     return b[8] & 1;
 }
 
-/* ══════════════════════════════════════════════════════════════════════
+/*
  *  Writing
  *
  *  Only on a read-write mount (hpfs_mount_op: writable device, version 2,
@@ -504,7 +504,7 @@ static int load_spareblock(hpfs_mount_t *m)
  *  Directories: an entry goes into its leaf dnode when it fits; when it
  *  doesn't (or a removal would leave an internal hole) the directory's
  *  dnode tree is rebuilt, balanced, from its sorted entries.
- * ══════════════════════════════════════════════════════════════════════ */
+ */
 
 #define BAND_SECTORS     16384
 #define MAX_EXTENTS      480

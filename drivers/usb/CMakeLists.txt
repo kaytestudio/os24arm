@@ -12,5 +12,3 @@ target_compile_options(usb PRIVATE
         -Wextra
         -Werror=implicit-function-declaration
 )
-
-message(STATUS "USB stack (USBD, USBXHCD, USBKBD) configured")

@@ -15,67 +15,14 @@ wlroots is a Linux userspace library, not a drop-in component. It needs:
 | `libwayland-server` (+ `libffi`), `pixman`, `libxkbcommon` | userspace libraries |
 | a backend: DRM/KMS output, libinput/evdev input, udev | kernel + libraries |
 
-This kernel has none of the kernel side (everything runs at EL1, one
-address space, no syscalls). The plan is therefore **Linux-ABI
+The kernel started with none of the kernel side (everything at EL1, one
+address space, no system calls), so the approach is **Linux-ABI
 compatibility**: the kernel runs unmodified AArch64 Linux ELF binaries
-(static, or dynamically linked against musl - `build-dynamic.sh`) at EL0 and implements Linux system calls itself. Then musl,
-libwayland, libffi, pixman, libxkbcommon and wlroots build unmodified with
-a standard `aarch64-linux-musl` cross toolchain (clang + lld + a musl
-sysroot built here), and only the parts that are genuinely hardware- or
-platform-specific are new code.
-
-
-7. **UNIXROOT packages, as RPMs** *(binutils installs, assembles and links)*.
-   UNIXROOT is the USB stick, D: (CONFIG.SYS `SET UNIXROOT=D:`): the Linux
-   layer maps /usr, /etc, /bin, /var, /home, /lib, /opt, /sbin, /emx and
-   kLIBC's /@unixroot/... onto it, so what's installed there stays.
-   - Packages are built by rpmbuild (Homebrew's rpm 6) from
-     `userland/rpm/<name>.spec`: `%prep` unpacks the release tarball and
-     applies the patches next to the spec, `%build` cross-compiles with
-     the system's toolchain (`%{os2_configure}`, `%{os2_cc}`, ... in
-     `userland/rpm/macros.os2warp`), `%install` into the buildroot.
-     `userland/build-rpms.sh [name]` downloads each Source once, checks it
-     against `userland/rpm/sources` (SHA-256, and the GNU signature), and
-     runs `rpmbuild -ba`: build/userland/rpms/*.rpm and SRPMS/*.src.rpm.
-     The macros make what busybox's rpm reads (format 4, xz payload,
-     linux/aarch64, the /usr layout, no Mac strip, debuginfo or automatic
-     dependencies, a neutral build host); make-stick.sh puts the RPMs in
-     \OS2\RPMS.
-   - `binutils.spec`: GNU binutils 2.44, static, native aarch64-linux-musl;
-     `binutils-2.44-os2warp-ld-base.patch` makes ld link at the kernel's
-     user window (0x60000000), so `as x.s -o x.o; ld x.o -o x` runs here.
-   - `make.spec`: GNU make 4.4.1 (no dynamic "load", no Guile); recipes
-     run through UNIXROOT's /bin/sh, a launcher for busybox's sh
-     (userland/apps/applet.c, put there by make-stick.sh).
-   - `musl-devel.spec`: musl 1.2.5 headers, libc.a and crt*.o for /usr.
-   - `tcc.spec`: tcc 0.9.27, a C compiler on the system: rpmbuild builds a
-     cross tcc for the Mac first (it makes libtcc1.a), then the tcc that
-     runs here. `tcc-0.9.27-os2warp.patch`: static programs by default at
-     0x60000000, the AArch64 relocations clang uses in libc.a, the GOT of
-     a static program filled in, libc after libtcc1.a. With musl-devel,
-     `tcc hello.c -o hello` on the system makes a program that runs.
-   - `llvm.spec`: LLVM 23.1.5 - clang (C, C++) and lld on the system.
-     rpmbuild builds the C++ runtimes for aarch64-linux-musl first
-     (compiler-rt builtins and crt objects, libunwind, libc++abi, libc++;
-     the `libcxx-devel` subpackage), then clang + lld against them as one
-     static multi-call `llvm` (78 MB, linked in the kernel's image area at
-     0x1_0000_0000 - too big for the user window) with Homebrew's tblgen
-     tools (the same version). `llvm-launcher.c` stands in for the
-     symlinks (clang, clang++, cc, c++, ld.lld, llvm-ar, ...);
-     `/etc/clang/aarch64-unknown-linux-musl.cfg` makes programs static at
-     0x60000000. With musl-devel (and libcxx-devel for C++), `clang hi.c
-     -o hi` and `clang++ -O2 x.cpp -o x` build programs that run here.
-   - On the system, `rpm` (userland/rootfs/rpm, busybox's rpm underneath,
-     a database in /var/lib/rpm): `rpm -i binutils` (a file, an http(s)://
-     address, or a name - from \OS2\RPMS, else from the repository), `-U`,
-     `-e`, `-q`, `-qa`, `-qi`, `-ql`, `-qp[il]`, `-qA` (what the repository
-     has). The repository: /etc/rpm.repo's address, else
-     http://10.0.2.2:8080/ - the host, where `userland/serve-rpms.sh`
-     serves build/userland/rpms with an index.txt. (In `sh`, `rpm` is
-     busybox's applet: busybox prefers its applets; /h/OS2/rpm is this one.)
-   - From the OS/2 prompt, arguments that are OS/2 paths (D:\x.s, src\x.c)
-     reach programs as the paths they can open; `#!` scripts run (an
-     interpreter that isn't there is busybox's applet of that name).
+(static, or dynamically linked against musl - `build-dynamic.sh`) at
+EL0 and implements Linux system calls itself. Then musl, libwayland,
+libffi, pixman, libxkbcommon and wlroots build unmodified with a standard
+`aarch64-linux-musl` cross toolchain (clang + lld + a musl sysroot built
+here), and only the hardware- and platform-specific parts are new code.
 
 ## Stages
 
@@ -89,8 +36,8 @@ platform-specific are new code.
 2. **Processes** *(done)*.
    Per-process address spaces (page frames from a pool at
    0x64000000-0x80000000, TTBR0 switch), per-process kernel stacks, up to
-   16 processes. `clone` as `fork` (address space copied, `MAP_SHARED`
-   pages shared) and as `CLONE_VM|CLONE_VFORK` (musl's `posix_spawn`),
+   16 processes and 48 threads. `clone` as `fork` (address space copied,
+   `MAP_SHARED` pages shared) and as `CLONE_VM|CLONE_VFORK` (musl's `posix_spawn`),
    `execve`, `exit` / zombies / `wait4`, `getpid`/`getppid`, shared
    open-file objects (fork and `dup` share offsets), close-on-exec,
    per-process `tpidr_el0`. Preemptive scheduling: the EL1 physical timer
@@ -207,9 +154,10 @@ platform-specific are new code.
    xkeyboard-config is missing, `tinywl -s` without a shell, cage without
    VT switching or XWayland - and `wlclient`, a small xdg-shell client.
    foot uses fcft, freetype and fontconfig (`build-libs.sh`) with DejaVu
-   Sans Mono, and busybox as its shell (the Workplace Shell uses DejaVu Sans). `userland/make-stick.sh` puts it
-   all on an HPFS stick image with `userland/rootfs/` (`env.sh`,
-   `desktop.sh`, `dwl.sh`, `wps.sh`, `help/`, `fonts.conf`, `foot.ini`, `fuzzel.ini`, and
+   Sans Mono, and busybox as its shell (the Workplace Shell uses DejaVu
+   Sans). `userland/make-stick.sh` puts it all on an HPFS stick image
+   with `userland/rootfs/` (`env.sh`, `desktop.sh`, `dwl.sh`, `wps.sh`,
+   `help/`, `fonts.conf`, `foot.ini`, `fuzzel.ini`, and
    `applications/*.desktop` - what the launcher offers).
 
    Try it: `scripts/run-vm.sh --wayland --hvf` (`--hvf`: native speed
@@ -220,8 +168,7 @@ platform-specific are new code.
    while it waits for the stick does too). By hand: `DESKTOP [layout
    [variant]]` (e.g. `pt`, `de nodeadkeys`; default `us`) - it mounts the
    stick at `\h` and starts the Workplace Shell (`wps.sh`; dwl, `dwl.sh`,
-   when the stick has no wps). The user
-   sees an OS/2 system: every terminal is an OS/2 Command Prompt (foot's
+   when the stick has no wps). The user sees an OS/2 system: every terminal is an OS/2 Command Prompt (foot's
    `shell=` is `/h/OS2/os2cmd`; Alt+Shift+Enter and Alt+O open one), Alt+P
    lists OS/2 Command Prompt, System Monitor and Text Editor, and the
    compositor's and terminals' own output goes to `/tmp/desktop.log`
@@ -475,9 +422,61 @@ platform-specific are new code.
    `XKB_DEFAULT_LAYOUT`, `XCOMPOSEFILE` in `desktop.sh`), so xkbcommon
    works as on Linux - the built-in keymap is only a fallback now.
 
-   Next: cursor themes, more applications. The
-   in-kernel compositor (`kernel/src/gui/wayland.c`, `GUI`) stays as the
+   Next: cursor themes, more applications. The in-kernel compositor (`kernel/src/gui/wayland.c`, `GUI`) stays as the
    fallback console GUI.
+
+7. **UNIXROOT packages, as RPMs** *(binutils installs, assembles and links)*.
+   UNIXROOT is the USB stick, D: (CONFIG.SYS `SET UNIXROOT=D:`): the Linux
+   layer maps /usr, /etc, /bin, /var, /home, /lib, /opt, /sbin, /emx and
+   kLIBC's /@unixroot/... onto it, so what's installed there stays.
+   - Packages are built by rpmbuild (Homebrew's rpm 6) from
+     `userland/rpm/<name>.spec`: `%prep` unpacks the release tarball and
+     applies the patches next to the spec, `%build` cross-compiles with
+     the system's toolchain (`%{os2_configure}`, `%{os2_cc}`, ... in
+     `userland/rpm/macros.os2warp`), `%install` into the buildroot.
+     `userland/build-rpms.sh [name]` downloads each Source once, checks it
+     against `userland/rpm/sources` (SHA-256, and the GNU signature), and
+     runs `rpmbuild -ba`: build/userland/rpms/*.rpm and SRPMS/*.src.rpm.
+     The macros make what busybox's rpm reads (format 4, xz payload,
+     linux/aarch64, the /usr layout, no Mac strip, debuginfo or automatic
+     dependencies, a neutral build host); make-stick.sh puts the RPMs in
+     \OS2\RPMS.
+   - `binutils.spec`: GNU binutils 2.44, static, native aarch64-linux-musl;
+     `binutils-2.44-os2warp-ld-base.patch` makes ld link at the kernel's
+     user window (0x60000000), so `as x.s -o x.o; ld x.o -o x` runs here.
+   - `make.spec`: GNU make 4.4.1 (no dynamic "load", no Guile); recipes
+     run through UNIXROOT's /bin/sh, a launcher for busybox's sh
+     (userland/apps/applet.c, put there by make-stick.sh).
+   - `musl-devel.spec`: musl 1.2.5 headers, libc.a and crt*.o for /usr.
+   - `tcc.spec`: tcc 0.9.27, a C compiler on the system: rpmbuild builds a
+     cross tcc for the Mac first (it makes libtcc1.a), then the tcc that
+     runs here. `tcc-0.9.27-os2warp.patch`: static programs by default at
+     0x60000000, the AArch64 relocations clang uses in libc.a, the GOT of
+     a static program filled in, libc after libtcc1.a. With musl-devel,
+     `tcc hello.c -o hello` on the system makes a program that runs.
+   - `llvm.spec`: LLVM 23.1.5 - clang (C, C++) and lld on the system.
+     rpmbuild builds the C++ runtimes for aarch64-linux-musl first
+     (compiler-rt builtins and crt objects, libunwind, libc++abi, libc++;
+     the `libcxx-devel` subpackage), then clang + lld against them as one
+     static multi-call `llvm` (78 MB, linked in the kernel's image area at
+     0x1_0000_0000 - too big for the user window) with Homebrew's tblgen
+     tools (the same version). `llvm-launcher.c` stands in for the
+     symlinks (clang, clang++, cc, c++, ld.lld, llvm-ar, ...);
+     `/etc/clang/aarch64-unknown-linux-musl.cfg` makes programs static at
+     0x60000000. With musl-devel (and libcxx-devel for C++), `clang hi.c
+     -o hi` and `clang++ -O2 x.cpp -o x` build programs that run here.
+   - On the system, `rpm` (userland/rootfs/rpm, busybox's rpm underneath,
+     a database in /var/lib/rpm): `rpm -i binutils` (a file, an http(s)://
+     address, or a name - from \OS2\RPMS, else from the repository), `-U`,
+     `-e`, `-q`, `-qa`, `-qi`, `-ql`, `-qp[il]`, `-qA` (what the repository
+     has). The repository: /etc/rpm.repo's address, else
+     http://10.0.2.2:8080/ - the host, where `userland/serve-rpms.sh`
+     serves build/userland/rpms with an index.txt. (In `sh`, `rpm` is
+     busybox's applet: busybox prefers its applets; /h/OS2/rpm is this one.)
+   - From the OS/2 prompt, arguments that are OS/2 paths (D:\x.s, src\x.c)
+     reach programs as the paths they can open; `#!` scripts run (an
+     interpreter that isn't there is busybox's applet of that name).
+
 
 ## Building the toolchain pieces
 

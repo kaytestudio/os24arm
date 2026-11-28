@@ -79,7 +79,7 @@ class Fsck:
                      self.upcase[c - 0x80] if (self.upcase and 0x80 <= c < 0xFF) else c
                      for c in name)
 
-    # ── fixed structures ────────────────────────────────────────────────
+    # fixed structures
     def check_fixed(self):
         sb = self.sec(16)
         if (self.u32(sb, 0), self.u32(sb, 4)) != SB_MAGIC:
@@ -150,7 +150,7 @@ class Fsck:
                         say(f"code page {self.u16(cp, off + 2)}")
         return True
 
-    # ── files and directories ───────────────────────────────────────────
+    # files and directories
     def extents(self, lsn, bt, cap_leaf, cap_int, depth, out, what):
         flags, n = bt[0], bt[5]
         if depth > 8:
@@ -295,7 +295,7 @@ class Fsck:
                             self.u32(d, off + 4), self.u32(d, off + 12)))
             off += ln
 
-    # ── bitmaps ─────────────────────────────────────────────────────────
+    # bitmaps
     def check_bitmaps(self):
         used_free = lost = 0
         for s in range(self.n):

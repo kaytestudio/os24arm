@@ -31,7 +31,7 @@ static int fails;
 
 static uint32_t pattern(int x, int y) { return 0xFF000000u | (uint32_t)(x * 4) << 16 | (uint32_t)(y * 4) << 8 | 0x80; }
 
-/* ── Server: a compositor that checks what it is given ─────────────────── */
+/* Server: a compositor that checks what it is given */
 static struct wl_display *display;
 static int server_done, server_ok;
 
@@ -105,7 +105,7 @@ static void comp_bind(struct wl_client *c, void *data, uint32_t version, uint32_
     printf("      server: client pid %d bound wl_compositor v%u\n", pid, version);
 }
 
-/* ── Client ─────────────────────────────────────────────────────────────── */
+/* Client */
 static struct wl_compositor *compositor;
 static struct wl_shm *shm;
 static int formats, released;
@@ -160,7 +160,7 @@ static int client(void)
     return released ? 0 : 1;
 }
 
-/* ── xkbcommon ──────────────────────────────────────────────────────────── */
+/* xkbcommon */
 static const char keymap_str[] =
     "xkb_keymap {\n"
     " xkb_keycodes \"t\" { minimum = 8; maximum = 255;\n"

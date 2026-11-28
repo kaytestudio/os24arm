@@ -174,7 +174,7 @@ hyp_vectors:
     bad_entry
     bad_entry
 
-/* ── Host -> EL2 ─────────────────────────────────────────────────────── */
+/* Host -> EL2 */
 
 hyp_host_trap:
     /* Only a synchronous hvc is expected from the host; an IRQ here
@@ -288,7 +288,7 @@ hyp_run_vcpu:
     ldp     x0, x1, [x0, #(CTX_X + 8 * 0)]
     eret
 
-/* ── Guest -> EL2 -> host ────────────────────────────────────────────── */
+/* Guest -> EL2 -> host */
 
 /* x0 = struct hyp_vcpu * (guest context at offset 0), x1 = HYP_EXIT_*,
  * guest x0/x1 on the EL2 stack. */
@@ -334,7 +334,7 @@ hyp_guest_exit:
     ldr     x1, [x1, #(CTX_X + 8 * 1)]
     eret
 
-/* ── Can't happen ────────────────────────────────────────────────────── */
+/* Can't happen */
 
 hyp_panic:
     adr     x0, hyp_panic_msg
@@ -350,7 +350,7 @@ hyp_panic_msg:
     .asciz  "\r\n*** EL2 (hypervisor) exception ***\r\n"
     .balign 4
 
-/* ── EL2 stack ───────────────────────────────────────────────────────── */
+/* EL2 stack */
 
 .section ".bss"
 .balign 16

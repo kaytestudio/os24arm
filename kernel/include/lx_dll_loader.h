@@ -7,18 +7,11 @@
  * embedded directly into the calling EXE's own image (see
  * os2api/doscalls_embed.S.in) - and resolves its exports by name.
  *
- * Same constraints as lx_loader.h: this project's flat address space has
- * no fixup/relocation processing, so a DLL is always copied verbatim to
- * the single fixed pair of addresses it was linked at (lx/lx_dll.ld) - it
- * can't be relocated to load at a caller-chosen address, and (today) only
- * one DLL can be resident at a time, since there's only one such fixed
- * pair.
- *
- * Like lx_loader.h's EXE loader, a DLL is two objects - code
- * (.text+.rodata, RX) at LX_DLL_LOAD_BASE and data (.data+.bss, RW+NX) at
- * LX_DLL_DATA_LOAD_BASE, split at a fixed 2MB boundary - so
- * kernel/src/mmu.c can give them real, different W^X permissions instead
- * of one flat RWX region.
+ * As with EXEs, there are no fixups: a DLL is copied as it is to the
+ * addresses it was linked at (lx/lx_dll.ld), so only one DLL can be
+ * loaded at a time. Its code (.text, .rodata) goes to LX_DLL_LOAD_BASE,
+ * mapped RX, and its data (.data, .bss) to LX_DLL_DATA_LOAD_BASE, 2MB on,
+ * mapped RW+NX.
  */
 
 #ifndef LX_DLL_LOADER_H
@@ -26,17 +19,10 @@
 
 #include "types.h"
 
-/* Fixed load addresses for LX DLLs built by this project's toolchain (see
- * lx/lx_dll.ld). Deliberately distinct from lx_loader.h's LX_LOAD_BASE
- * (0x48000000, +16MB) and CMD.EXE/KAYTEVM.EXE's own private heap
- * (0x49000000, +4MB) - an EXE loading a DLL is itself already resident
- * at LX_LOAD_BASE, so the DLL needs separate addresses to live at.
- *
- * LX_DLL_CODE_REGION_SIZE is the fixed split point the DLL's linker
- * script pads .text/.rodata up to before .data begins - generous
- * headroom for what this project's own toolchain produces (DOSCALLS.DLL
- * is under 80KB today), not a hard architectural limit; lx_dll.ld ASSERTs
- * at link time if a DLL ever outgrows it. */
+/* Where DLLs are linked (lx/lx_dll.ld): above the program that loads one
+ * (LX_LOAD_BASE, 0x48000000, 16MB) and its heap (0x49000000, 4MB).
+ * LX_DLL_CODE_REGION_SIZE is where data starts; lx_dll.ld fails the link
+ * if a DLL's code outgrows it. */
 #define LX_DLL_LOAD_BASE         0x4A000000UL
 #define LX_DLL_CODE_REGION_SIZE  (2u * 1024u * 1024u)
 #define LX_DLL_LOAD_MAX_SIZE     (4u * 1024u * 1024u)

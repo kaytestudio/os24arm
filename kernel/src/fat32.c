@@ -1,4 +1,4 @@
-/* ============================================================================
+/*
  * kernel/src/fat32.c  —  FAT16 / FAT32 filesystem driver
  *
  * The FAT variant is decided by cluster count, as the Microsoft FAT spec
@@ -29,7 +29,7 @@
  *   - mkdir, rmdir (unlink of an empty directory)
  *   - FAT32 FSInfo: marked unknown on the first change, recounted on
  *     unmount
- * ========================================================================== */
+ */
 
 #include "fat32.h"
 #include "vfs.h"
@@ -41,7 +41,7 @@ typedef unsigned long uint64_t;
 #endif
 
 
-/* ── Byte-order helpers (all FAT structures are little-endian) ────────────── */
+/* Byte-order helpers (all FAT structures are little-endian) */
 
 static uint16_t le16(const uint8_t *p) { return (uint16_t)(p[0] | (p[1]<<8)); }
 static uint32_t le32(const uint8_t *p) { return (uint32_t)(p[0]|(p[1]<<8)|(p[2]<<16)|(p[3]<<24)); }
@@ -70,7 +70,7 @@ static void put_le32(uint8_t *p, uint32_t v)
     p[0]=v&0xFF; p[1]=(v>>8)&0xFF; p[2]=(v>>16)&0xFF; p[3]=(v>>24)&0xFF;
 }
 
-/* ── Cluster / LBA helpers ────────────────────────────────────────────────── */
+/* Cluster / LBA helpers */
 
 static uint32_t cluster_to_lba(fat32_mount_t *m, uint32_t cluster)
 {
@@ -223,9 +223,9 @@ static uint32_t fat_nth(fat32_mount_t *m, uint32_t first, uint32_t n)
     return c;
 }
 
-/* ══════════════════════════════════════════════════════════════════════════
+/*
    MOUNT
-   ══════════════════════════════════════════════════════════════════════════ */
+   */
 
 int fat32_mount_init(fat32_mount_t *m, blkdev_t *dev)
 {
@@ -333,9 +333,9 @@ static void set_dirent_cluster(const fat32_mount_t *m, fat32_dirent_t *de, uint3
     put_le16((uint8_t *)&de->cluster_lo, (uint16_t)(cluster & 0xFFFF));
 }
 
-/* ══════════════════════════════════════════════════════════════════════════
+/*
    PATH / NAME HELPERS
-   ══════════════════════════════════════════════════════════════════════════ */
+   */
 
 /* Convert 8.3 directory entry name to normal string (e.g. "FILE    TXT" → "FILE.TXT") */
 static void fat32_name_to_str(const fat32_dirent_t *de, char *out)
@@ -372,9 +372,9 @@ static const char *path_split(const char *path, char *component)
     return path;
 }
 
-/* ══════════════════════════════════════════════════════════════════════════
+/*
    DIRECTORY TRAVERSAL
-   ══════════════════════════════════════════════════════════════════════════ */
+   */
 
 /* Locate directory entry (cluster, entry_idx) on disk: the sector's LBA
  * and the entry's byte offset in it. Cluster 0 on FAT16 is the fixed root
@@ -433,7 +433,7 @@ static int fat32_write_dirent(fat32_mount_t *m, uint32_t cluster,
     return write_sector(m, lba, buf);
 }
 
-/* ── VFAT long file names ─────────────────────────────────────────────────
+/* VFAT long file names
  * A long name is stored as up to 20 extra entries (attribute 0x0F) just
  * before its 8.3 entry, last part first: 13 UCS-2 characters each, a
  * sequence number (0x40 on the first one stored), and the checksum of
@@ -822,17 +822,17 @@ static int dir_remove(fat32_mount_t *m, uint32_t dc, uint32_t first, uint32_t at
     return VFS_OK;
 }
 
-/* ══════════════════════════════════════════════════════════════════════════
+/*
    VFS DRIVER OPS
-   ══════════════════════════════════════════════════════════════════════════ */
+   */
 
 static fat32_file_t open_files[FAT32_MAX_OPEN_FILES];
 static fat32_dir_t  open_dirs [FAT32_MAX_OPEN_DIRS];
 
 /* open_files/open_dirs are shared by every FAT volume; each entry
  * records its own volume (->mnt), so mounting another volume must not
- * touch them (it used to clear both tables, breaking the open files of
- * a volume already mounted). */
+ * touch them: that would break the open files of a volume already
+ * mounted. */
 static int fat32_vfs_mount(vfs_mount_t *mnt)
 {
     fat32_mount_t *m = (fat32_mount_t *)mnt->priv;
@@ -1260,7 +1260,7 @@ static int fat32_vfs_mkdir(vfs_mount_t *mnt, const char *path)
     return VFS_OK;
 }
 
-/* ── Directory iteration ──────────────────────────────────────────────────── */
+/* Directory iteration */
 
 static int fat32_vfs_opendir(vfs_mount_t *mnt, const char *path, void **dpriv)
 {
@@ -1339,7 +1339,7 @@ static int fat32_vfs_statfs(vfs_mount_t *mnt, vfs_statfs_t *st)
     return VFS_OK;
 }
 
-/* ── VFS driver struct ────────────────────────────────────────────────────── */
+/* VFS driver struct */
 
 vfs_fs_t vfs_fat32_fs = {
     .name     = "fat",
@@ -1360,7 +1360,7 @@ vfs_fs_t vfs_fat32_fs = {
     .statfs   = fat32_vfs_statfs,
 };
 
-/* ── Driver init ──────────────────────────────────────────────────────────── */
+/* Driver init */
 
 int fat32_init(const char *params)
 {

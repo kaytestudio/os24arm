@@ -13,15 +13,15 @@
 extern void *mem_alloc(size_t size);
 extern void mem_free(void *ptr);
 
-/* ── CRC32 (f2fs.c) - standard reflected CRC-32/ISO-HDLC table, seeded by
+/* CRC32 (f2fs.c) - standard reflected CRC-32/ISO-HDLC table, seeded by
  * the caller (checkpoint/superblock checks seed with F2FS_SUPER_MAGIC, per
- * the real driver's f2fs_crc32()) with no pre/post complement. ─────────── */
+ * the real driver's f2fs_crc32()) with no pre/post complement. */
 uint32_t f2fs_crc32(uint32_t seed, const void *data, uint32_t len);
 
-/* ── Block I/O (f2fs.c) ──────────────────────────────────────────────────── */
+/* Block I/O (f2fs.c) */
 int f2fs_read_block(f2fs_mount_t *mnt, uint32_t blkaddr, void *buf);
 
-/* ── NAT / node (f2fs.c) ─────────────────────────────────────────────────── */
+/* NAT / node (f2fs.c) */
 int f2fs_get_node_blkaddr(f2fs_mount_t *mnt, uint32_t nid, uint32_t *out_blkaddr);
 int f2fs_read_node(f2fs_mount_t *mnt, uint32_t nid, struct f2fs_node *out);
 int f2fs_read_inode(f2fs_mount_t *mnt, uint32_t ino, struct f2fs_inode *out);
@@ -29,11 +29,11 @@ int f2fs_map_block(f2fs_mount_t *mnt, struct f2fs_inode *inode, uint32_t logical
 int f2fs_get_file_block(f2fs_mount_t *mnt, struct f2fs_inode *inode, uint32_t logical_block, uint8_t *buf);
 uint64_t f2fs_inode_size(const struct f2fs_inode *inode);
 
-/* ── Path / directory (f2fs.c) ───────────────────────────────────────────── */
+/* Path / directory (f2fs.c) */
 int f2fs_resolve_path(f2fs_mount_t *mnt, const char *path, uint32_t *out_ino, struct f2fs_inode *out_inode);
 uint32_t f2fs_dir_lookup(f2fs_mount_t *mnt, struct f2fs_inode *dir_inode, const char *name, int name_len, uint8_t *out_type);
 
-/* ── Write engine (f2fs_write.c) ─────────────────────────────────────────── */
+/* Write engine (f2fs_write.c) */
 
 /* Called once at the end of a successful mount. Sets mnt->writable = 1
  * only if the image is within this driver's fixed parameters (4096-byte

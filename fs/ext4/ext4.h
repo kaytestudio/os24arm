@@ -1,6 +1,6 @@
 /**
  * @file ext4.h
- * @brief ext4 Filesystem Driver for OS/2 Warp ARM64
+ * @brief ext4 file system driver
  * @defgroup ext4 ext4 Filesystem
  * @ingroup filesystems
  */
@@ -12,8 +12,8 @@
 #include "vfs.h"
 #include "blkdev.h"
 
-/* ── Define uint64_t if not available ───────────────────────────────────── */
-/* Guards on UINT64_MAX (a macro, so actually visible to the preprocessor -
+/* Define uint64_t if not available */
+/* Guards on UINT64_MAX (a macro, so visible to the preprocessor -
  * unlike a bare `#ifndef uint64_t`, which can never detect an existing
  * typedef and would always fire) rather than assuming freestanding. Never
  * fires on the ARM64 cross build (-nostdinc, no real <stdint.h> ever
@@ -28,7 +28,7 @@
 typedef __UINT64_TYPE__ uint64_t;
 #endif
 
-/* ── ext4 Magic Numbers ──────────────────────────────────────────────────── */
+/* ext4 Magic Numbers */
 
 #define EXT4_SUPER_MAGIC      0xEF53
 #define EXT4_SUPER_OFFSET     1024
@@ -36,7 +36,7 @@ typedef __UINT64_TYPE__ uint64_t;
 #define EXT4_MAX_BLOCK_SIZE   65536
 #define EXT4_EXTENT_MAGIC     0xF30A
 
-/* ── ext4 Feature Flags ──────────────────────────────────────────────────── */
+/* ext4 Feature Flags */
 
 #define EXT4_FEATURE_INCOMPAT_FILETYPE  0x0002
 #define EXT4_FEATURE_INCOMPAT_EXTENTS   0x0040
@@ -49,11 +49,11 @@ typedef __UINT64_TYPE__ uint64_t;
 #define EXT4_FEATURE_RO_COMPAT_GDT_CSUM      0x0010  /* a.k.a. "uninit_bg" */
 #define EXT4_FEATURE_RO_COMPAT_METADATA_CSUM 0x0400
 
-/* ── ext4 Inode Flags ────────────────────────────────────────────────────── */
+/* ext4 Inode Flags */
 
 #define EXT4_EXTENTS_FL      0x00080000
 
-/* ── ext4 File Types ─────────────────────────────────────────────────────── */
+/* ext4 File Types */
 
 #define EXT4_FT_UNKNOWN   0
 #define EXT4_FT_REG_FILE  1
@@ -64,7 +64,7 @@ typedef __UINT64_TYPE__ uint64_t;
 #define EXT4_FT_SOCK      6
 #define EXT4_FT_SYMLINK   7
 
-/* ── ext4 Constants ──────────────────────────────────────────────────────── */
+/* ext4 Constants */
 
 #define EXT4_NAME_LEN         255
 #define EXT4_ROOT_INO         2
@@ -74,7 +74,7 @@ typedef __UINT64_TYPE__ uint64_t;
 #define EXT4_TIND_BLOCK      14
 #define EXT4_N_BLOCKS        15
 
-/* ── ext4 Inode Mode Bits ────────────────────────────────────────────────── */
+/* ext4 Inode Mode Bits */
 
 #define EXT4_S_IFMT    0xF000u
 #define EXT4_S_IFREG   0x8000u
@@ -82,14 +82,14 @@ typedef __UINT64_TYPE__ uint64_t;
 #define EXT4_DEFM_DIR  0x01EDu   /* 0755 */
 #define EXT4_DEFM_REG  0x01A4u   /* 0644 */
 
-/* ── ext4 Directory Entry Sizing ─────────────────────────────────────────── */
+/* ext4 Directory Entry Sizing */
 
 /* Fixed on-disk dirent header is 8 bytes (inode:4 + rec_len:2 + name_len:1 +
  * file_type:1); name follows, not NUL-terminated, padded to a 4-byte
  * boundary. */
 #define EXT4_DIR_REC_LEN(name_len)  ((8u + (uint32_t)(name_len) + 3u) & ~3u)
 
-/* ── ext4 Superblock ─────────────────────────────────────────────────────── */
+/* ext4 Superblock */
 
 typedef struct {
     uint32_t s_inodes_count;
@@ -161,7 +161,7 @@ typedef struct {
     uint32_t s_reserved[160];
 } __attribute__((packed)) ext4_superblock_t;
 
-/* ── ext4 Group Descriptor ───────────────────────────────────────────────── */
+/* ext4 Group Descriptor */
 
 typedef struct {
     uint32_t bg_block_bitmap_lo;
@@ -189,7 +189,7 @@ typedef struct {
     uint32_t bg_reserved;
 } __attribute__((packed)) ext4_group_desc_t;
 
-/* ── ext4 Inode ──────────────────────────────────────────────────────────── */
+/* ext4 Inode */
 
 typedef struct {
     uint16_t i_mode;
@@ -226,7 +226,7 @@ typedef struct {
     uint32_t i_projid;
 } __attribute__((packed)) ext4_inode_t;
 
-/* ── ext4 Extent Header ──────────────────────────────────────────────────── */
+/* ext4 Extent Header */
 
 typedef struct {
     uint16_t eh_magic;
@@ -236,7 +236,7 @@ typedef struct {
     uint32_t eh_generation;
 } __attribute__((packed)) ext4_extent_header_t;
 
-/* ── ext4 Extent ─────────────────────────────────────────────────────────── */
+/* ext4 Extent */
 
 typedef struct {
     uint32_t ee_block;
@@ -245,7 +245,7 @@ typedef struct {
     uint32_t ee_start_lo;
 } __attribute__((packed)) ext4_extent_t;
 
-/* ── ext4 Directory Entry ────────────────────────────────────────────────── */
+/* ext4 Directory Entry */
 
 typedef struct {
     uint32_t inode;
@@ -255,7 +255,7 @@ typedef struct {
     char     name[EXT4_NAME_LEN];
 } __attribute__((packed)) ext4_dirent_t;
 
-/* ── ext4 Mount Data ─────────────────────────────────────────────────────── */
+/* ext4 Mount Data */
 
 typedef struct {
     void              *dev;
@@ -277,7 +277,7 @@ typedef struct {
     int                writable;       /* set by ext4_write_init_allocators() */
 } ext4_mount_t;
 
-/* ── ext4 File Handle ────────────────────────────────────────────────────── */
+/* ext4 File Handle */
 
 typedef struct {
     ext4_mount_t *mnt;
@@ -287,7 +287,7 @@ typedef struct {
     int           flags;
 } ext4_file_t;
 
-/* ── ext4 Directory Handle ───────────────────────────────────────────────── */
+/* ext4 Directory Handle */
 
 typedef struct {
     ext4_mount_t *mnt;
@@ -295,7 +295,7 @@ typedef struct {
     uint32_t      pos;
 } ext4_dir_t;
 
-/* ── ext4 Public API ─────────────────────────────────────────────────────── */
+/* ext4 Public API */
 
 int ext4_init(const char *params);
 vfs_fs_t* ext4_get_fs(void);

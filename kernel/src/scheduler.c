@@ -1,11 +1,7 @@
-/**
-* @file scheduler.c
- * @brief Task Scheduler for OS/2 Warp ARM64
- */
-
 #include "types.h"
 
 void scheduler_init(void)
 {
-    // Scheduling is not wired up yet; the kernel currently runs one task.
+    /* Nothing to set up: the QEMU kernel schedules its threads in
+     * kernel/src/linux/linux.c, and the board kernels run one task. */
 }

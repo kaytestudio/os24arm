@@ -64,7 +64,7 @@ typedef unsigned long uint64_t;
  * superblock fields rather than assuming these values. */
 #define F2FS_RESERVED_NODE_NUM  3
 
-/* ── Superblock (byte offset 1024, two copies: blocks 0 and 1) ──────────── */
+/* Superblock (byte offset 1024, two copies: blocks 0 and 1) */
 
 struct f2fs_device {
     uint8_t  path[F2FS_MAX_PATH_LEN];
@@ -120,7 +120,7 @@ struct f2fs_super_block {
     uint32_t crc;
 } __attribute__((packed));
 
-/* ── Checkpoint ───────────────────────────────────────────────────────────
+/* Checkpoint
  * Fixed-size header only (192 bytes) - the trailing sit_nat_version_bitmap
  * is variable-length and this driver never interprets its content (see
  * f2fs_disk.h's header comment: no SIT/NAT journal, so there's never a
@@ -166,7 +166,7 @@ struct f2fs_checkpoint {
 #define CP_CHKSUM_OFFSET      (F2FS_BLKSIZE - sizeof(uint32_t))
 #define CP_MIN_CHKSUM_OFFSET  (sizeof(struct f2fs_checkpoint))
 
-/* ── Node structure (inode / direct / indirect, all one block) ──────────── */
+/* Node structure (inode / direct / indirect, all one block) */
 
 struct f2fs_extent {
     uint32_t fofs;
@@ -252,7 +252,7 @@ struct f2fs_node {
     struct node_footer footer;
 } __attribute__((packed));
 
-/* ── NAT (Node Address Table) ────────────────────────────────────────────── */
+/* NAT (Node Address Table) */
 
 struct f2fs_nat_entry {
     uint8_t  version;
@@ -266,7 +266,7 @@ struct f2fs_nat_block {
     struct f2fs_nat_entry entries[NAT_ENTRY_PER_BLOCK];
 } __attribute__((packed));
 
-/* ── SIT (Segment Information Table) ─────────────────────────────────────── */
+/* SIT (Segment Information Table) */
 
 #define SIT_VBLOCK_MAP_SIZE 64  /* fixed - covers exactly 512 blocks/segment */
 
@@ -282,7 +282,7 @@ struct f2fs_sit_block {
     struct f2fs_sit_entry entries[SIT_ENTRY_PER_BLOCK];
 } __attribute__((packed));
 
-/* ── Directory entries ───────────────────────────────────────────────────── */
+/* Directory entries */
 
 #define F2FS_SLOT_LEN            8
 #define SIZE_OF_DIR_ENTRY        11
@@ -317,7 +317,7 @@ struct f2fs_dentry_block {
 #define F2FS_DEF_DIR  0x41EDu  /* S_IFDIR | 0755 */
 #define F2FS_DEF_REG  0x81A4u  /* S_IFREG | 0644 */
 
-/* ── Segment summary area (SSA): one block a main segment, who owns each of its blocks ── */
+/* Segment summary area (SSA): one block a main segment, who owns each of its blocks */
 #define ENTRIES_IN_SUM    512
 #define SUMMARY_SIZE      7
 #define SUM_FOOTER_SIZE   5

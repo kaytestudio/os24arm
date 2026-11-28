@@ -1,8 +1,8 @@
-/* ============================================================================
+/*
  * kernel/include/vfs.h  —  Virtual File System Interface
  *
  * This header matches the actual vfs.c implementation
- * ========================================================================== */
+ */
 
 #ifndef VFS_H
 #define VFS_H
@@ -157,9 +157,6 @@ struct vfs_stat {
 #define VFS_ATTR_DIR        0x10
 #define VFS_ATTR_ARCHIVE    0x20
 
-/* VFS API */
-
-/* Initialize VFS */
 void vfs_init(void);
 
 /* Mount/unmount */
