@@ -4,9 +4,8 @@
  * @defgroup f2fs f2fs Filesystem
  * @ingroup filesystems
  *
- * See fs/f2fs/f2fs_disk.h for the on-disk format this driver understands
- * (a deliberately reduced subset of real f2fs) and fs/f2fs/f2fs_write.c
- * for exactly what write support does and does not maintain.
+ * fs/f2fs/f2fs_disk.h has the subset of the on-disk format it handles,
+ * and fs/f2fs/f2fs_write.c what writing keeps and leaves out.
  */
 
 #ifndef F2FS_H

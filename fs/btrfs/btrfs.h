@@ -2,10 +2,9 @@
  * @file btrfs.h
  * @brief btrfs file system driver (read/write)
  *
- * Write support (fs/btrfs/btrfs_write.c) maintains the chunk/root/fs trees
- * with real copy-on-write semantics, but deliberately does NOT maintain the
- * extent tree or checksum tree - see the header comment in btrfs_write.c
- * for why, and for the resulting real-world-interop caveat.
+ * Writes (btrfs_write.c) keep the chunk, root and fs trees copy-on-write
+ * but not the extent or checksum trees, so Linux can't use a volume
+ * written here.
  */
 
 #ifndef BTRFS_H
