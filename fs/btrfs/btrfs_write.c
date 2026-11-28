@@ -3,44 +3,29 @@
  * @brief btrfs copy-on-write B-tree engine + write-side filesystem
  *        operations (create/write/truncate/unlink/mkdir/rename).
  *
- * IMPORTANT - real-world interop caveat: this driver's leaf layout is
- * already a simplified, project-local dialect (see fs/btrfs/btrfs.c's
- * header comment and scripts/mkbtrfs_image.py: items are packed forward,
- * contiguously, not backward from the end of the leaf the way upstream
- * btrfs does). On top of that, this write path deliberately does NOT
- * maintain the extent tree (space accounting / back-references) or the
- * checksum tree (per-block data CRC32C, consulted by a real Linux mount
- * on every read). Both are large, self-referential subsystems (allocating
- * a block for the extent tree is itself an event the extent tree needs to
- * record) that this project has no way to validate here anyway - this Mac
- * has no btrfs-progs/mkfs.btrfs, and mkbtrfs_image.py's own test fixtures
- * don't model those trees either.
+ * Images written here are for this driver only; don't hand them to a
+ * Linux btrfs mount or btrfs-progs afterwards. The leaf layout is already
+ * project-local (items packed forward from the start of the leaf, not
+ * backward from the end; see btrfs.c and scripts/mkbtrfs_image.py), and
+ * the extent tree (space accounting, back-references) and checksum tree
+ * (per-block data CRC32C, which Linux checks on every read) aren't
+ * maintained. Both are self-referential (allocating a block for the extent
+ * tree is itself an extent-tree event) and there's nothing here to
+ * validate them against: no btrfs-progs on the build machine, and
+ * mkbtrfs_image.py's fixtures don't model them.
  *
- * So: images this driver writes to are readable and writable by *this*
- * driver, durably (checksummed nodes, generation-bumped, superblock
- * commit as the atomic finish line), but should be treated as owned by
- * this OS - not blindly re-mounted by a real Linux btrfs or btrfs-progs
- * afterward.
+ * What is maintained: the chunk, root and fs trees, with copy-on-write
+ * (path-tracking search, leaf and node splits, height growth, key-pointer
+ * fixup up the path), CRC32C on every node and the superblock, and the
+ * superblock commit as the atomic step. Space comes from a per-mount bump
+ * allocator rebuilt at mount by scanning the trees; space freed by deletes
+ * isn't reused until the next mount. Scratch buffers come from
+ * kernel/src/mem.c, whose mem_free() doesn't reclaim, so a long
+ * write-heavy session uses up heap.
  *
- * What IS maintained correctly: the chunk/root/fs trees, with a real
- * copy-on-write B-tree engine (path-tracking search, leaf/internal-node
- * splitting, tree-height growth, ancestor key-pointer fixup) and CRC32C
- * checksums on every node and the superblock. Space is handed out by a
- * simple per-mount bump allocator, recomputed at every mount by scanning
- * the existing trees (never persisted, never reclaims space freed by
- * deletes within a session) - the same "recompute, don't persist"
- * philosophy as kernel/src/mem.c's heap (whose mem_free() is a documented
- * no-op). That heap is where this file's own scratch buffers come from
- * too, which is worth knowing before running a long write-heavy session:
- * every mem_alloc() here is real, but mem_free() never reclaims, so
- * heavy write activity in a single boot burns heap - fine for testing
- * and moderate use, not for an unbounded workload.
- *
- * Writes are only supported sequentially/appending from the current end
- * of a file's data (fresh O_CREAT, O_TRUNC, append, or plain front-to-back
- * writes) - arbitrary random-access overwrite of already-written bytes is
- * out of scope (this driver doesn't even wire up .seek - see btrfs.c's
- * btrfs_fs_ops - and nothing in the DOS command set needs it).
+ * Writes only extend a file from its current end (O_CREAT, O_TRUNC,
+ * append, or front-to-back). Overwriting written bytes isn't supported;
+ * btrfs_fs_ops has no .seek and the DOS commands don't need one.
  */
 
 #include "btrfs_internal.h"

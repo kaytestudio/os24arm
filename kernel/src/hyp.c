@@ -10,7 +10,7 @@
  *   struct hyp_vcpu are cacheable like the host's (with EL2's MMU off they
  *   would be Device accesses, bypassing the data cache EL1 wrote through).
  *   Same layout as kernel/src/mmu.c, but stricter: the kernel's first 2MB
- *   (.text/.rodata, which includes hyp_entry.S) is genuinely read-only +
+ *   (.text/.rodata, which includes hyp_entry.S) is read-only +
  *   executable, everything else read-write + never-execute.
  *
  *   Stage 2 (s2_l1/s2_l2) - the guest's physical address space: one run of
@@ -57,7 +57,7 @@ _Static_assert(offsetof(struct vcpu, hv) == 0, "struct vcpu must start with hv")
 #define VM_RAM_MAX  (64UL * 1024 * 1024)
 #define VM_VMID     1UL
 
-/* ── hvc into hyp_entry.S ────────────────────────────────────────────── */
+/* hvc into hyp_entry.S */
 
 static uint64_t hyp_call(uint64_t fn, uint64_t a1, uint64_t a2, uint64_t a3)
 {
@@ -90,7 +90,7 @@ static uint64_t pa_range_field(void)
     return r > 6 ? 5 : r;
 }
 
-/* ── EL2 stage-1 translation (identity map) ──────────────────────────── */
+/* EL2 stage-1 translation (identity map) */
 
 #define S1_BLOCK     (1UL << 0)
 #define S1_TABLE     (3UL << 0)
@@ -126,7 +126,7 @@ static void hyp_build_el2_tables(void)
     __asm__ volatile("dsb ish" ::: "memory");
 }
 
-/* ── Stage-2 translation (guest IPA -> host PA) ──────────────────────── */
+/* Stage-2 translation (guest IPA -> host PA) */
 
 #define S2_BLOCK      (1UL << 0)
 #define S2_TABLE      (3UL << 0)
@@ -255,7 +255,7 @@ void vm_set_entry(struct vm *vm, uint64_t ipa)
     vm->vcpu.hv.guest.pc = ipa;
 }
 
-/* ── Trap handling ───────────────────────────────────────────────────── */
+/* Trap handling */
 
 #define ESR_EC(esr)       ((esr) >> 26)
 #define EC_WFX            0x01
@@ -447,7 +447,7 @@ void vcpu_run(struct vcpu *v)
     }
 }
 
-/* ── Bring-up ────────────────────────────────────────────────────────── */
+/* Bring-up */
 
 int hyp_init(void)
 {

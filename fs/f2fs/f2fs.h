@@ -1,6 +1,6 @@
 /**
  * @file f2fs.h
- * @brief f2fs Filesystem Driver for OS/2 Warp ARM64 - public interface
+ * @brief f2fs file system driver: public interface
  * @defgroup f2fs f2fs Filesystem
  * @ingroup filesystems
  *
@@ -17,7 +17,7 @@
 #include "blkdev.h"
 #include "f2fs_disk.h"
 
-/* ── Mount data ───────────────────────────────────────────────────────────── */
+/* Mount data */
 
 typedef struct {
     void                    *dev;
@@ -32,7 +32,7 @@ typedef struct {
     int                      writable;         /* set by f2fs_write_init_allocators() */
 } f2fs_mount_t;
 
-/* ── File / directory handles ────────────────────────────────────────────── */
+/* File / directory handles */
 
 typedef struct {
     f2fs_mount_t     *mnt;
@@ -48,7 +48,7 @@ typedef struct {
     uint32_t      pos;         /* byte offset into the directory's data */
 } f2fs_dir_t;
 
-/* ── Public API ───────────────────────────────────────────────────────────── */
+/* Public API */
 
 int       f2fs_init(const char *params);
 int       f2fs_probe(blkdev_t *dev);         /* 1: an f2fs superblock */

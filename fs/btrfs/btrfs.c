@@ -501,7 +501,6 @@ static int btrfs_mount_impl(vfs_mount_t *mnt)
     if (!mnt || !mnt->priv) return VFS_ERR_INVAL;
     blkdev_t *dev = (blkdev_t *)mnt->priv;
 
-    terminal_writestring("[BTRFS] Mounting filesystem...\n");
     if (dev->sector_size == 0) return VFS_ERR_INVAL;
 
     uint8_t sb_raw[4096];

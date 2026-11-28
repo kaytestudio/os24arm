@@ -1,4 +1,4 @@
-/* ============================================================================
+/*
  * os2api/os2_api_types.h  —  OS/2 DOS-call API: shared types and constants
  *
  * Split out of os2_api.h so a caller that wants os2_api_import.h's
@@ -7,14 +7,14 @@
  * types/constants those pointers are declared in terms of without also
  * pulling in os2_api.h's plain-function prototypes of the same names,
  * which would conflict.
- * ========================================================================== */
+ */
 
 #ifndef OS2_API_TYPES_H
 #define OS2_API_TYPES_H
 
 #include "types.h"
 
-/* ── VFS Constants ────────────────────────────────────────────────────── */
+/* VFS Constants */
 
 #ifndef VFS_PATH_MAX
 #define VFS_PATH_MAX        260     /* Maximum path length (DOS/OS2 compat) */
@@ -55,7 +55,7 @@
 #define SEEK_END            2
 #endif
 
-/* ── DOS-Style Command Codes ─────────────────────────────────────────── */
+/* DOS-Style Command Codes */
 
 #define DOS_CMD_DIR         0x01    /* Directory listing */
 #define DOS_CMD_COPY        0x02    /* Copy file */
@@ -70,7 +70,7 @@
 #define DOS_CMD_FORMAT      0x0B    /* Format disk */
 #define DOS_CMD_ATTRIB      0x0C    /* File attributes */
 
-/* ── OS/2 API Types ──────────────────────────────────────────────────── */
+/* OS/2 API Types */
 
 typedef uint32_t HFILE;             /* File handle */
 typedef uint32_t HDIR;              /* Directory search handle */
@@ -95,7 +95,7 @@ typedef uint32_t HDIR;              /* Directory search handle */
 #define ERROR_FILENAME_EXCED_RANGE  206
 #define ERROR_DIRECTORY             267
 
-/* ── OS/2 File Information Structures ───────────────────────────────── */
+/* OS/2 File Information Structures */
 
 /* File information level 1 (FIL_STANDARD) */
 typedef struct {

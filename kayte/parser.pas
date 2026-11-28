@@ -363,9 +363,7 @@ begin
   Result := FAssembler.PeekProgram.AddIntegerConstant(Value);
 end;
 
-//----------------------------------------------------------------------
 // Parsing Rules
-//----------------------------------------------------------------------
 
 function TParser.Statement: TStatementNode;
 begin

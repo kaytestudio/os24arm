@@ -5,10 +5,8 @@
  *        checkpoint-commit engine that sits alongside f2fs.c's read-only
  *        mount/read/lookup code.
  *
- * IMPORTANT - what this does and does not maintain, same honesty
- * convention as fs/ext4/ext4_write.c and fs/btrfs/btrfs_write.c's own
- * header comments, and see fs/f2fs/f2fs_disk.h's header comment for the
- * on-disk format subset this whole driver is restricted to:
+ * What this does and doesn't maintain (fs/f2fs/f2fs_disk.h describes the
+ * subset of the on-disk format the driver handles):
  *
  *   - **One active log per type, not six**: real f2fs keeps separate hot/
  *     warm/cold logs for node and data blocks as a flash placement
@@ -76,7 +74,7 @@
 #include "string.h"
 #include "blkdev.h"
 
-/* ── Block write ─────────────────────────────────────────────────────────── */
+/* Block write */
 
 static int f2fs_write_block(f2fs_mount_t *mnt, uint32_t blkaddr, const void *buf)
 {
@@ -87,7 +85,7 @@ static int f2fs_write_block(f2fs_mount_t *mnt, uint32_t blkaddr, const void *buf
     return (blk_write(dev, sector, sectors_per_block, buf) == 0) ? VFS_OK : VFS_ERR_IO;
 }
 
-/* ── SIT (segment validity) ──────────────────────────────────────────────── */
+/* SIT (segment validity) */
 
 static inline int bit_test(const uint8_t *bitmap, uint32_t bit) { return (bitmap[bit / 8] >> (bit % 8)) & 1; }
 static inline void bit_set(uint8_t *bitmap, uint32_t bit) { bitmap[bit / 8] |= (uint8_t)(1u << (bit % 8)); }
@@ -133,7 +131,7 @@ static int alloc_free_segment(f2fs_mount_t *mnt, uint32_t *out_segno)
     return VFS_ERR_NOSPACE;
 }
 
-/* ── LFS block allocation (node or data, single active log per type) ─────── */
+/* LFS block allocation (node or data, single active log per type) */
 
 static int alloc_block(f2fs_mount_t *mnt, int is_node, uint32_t owner, uint16_t ofs, uint32_t *out_blkaddr)
 {
@@ -198,7 +196,7 @@ static int invalidate_block(f2fs_mount_t *mnt, uint32_t blkaddr, int is_node)
     return VFS_OK;
 }
 
-/* ── NAT (nid allocation + entry write) ──────────────────────────────────── */
+/* NAT (nid allocation + entry write) */
 
 static int alloc_nid(f2fs_mount_t *mnt, uint32_t *out_nid)
 {
@@ -290,10 +288,10 @@ static int f2fs_grow_inode(f2fs_mount_t *mnt, uint32_t ino, struct f2fs_inode *i
     return VFS_OK;
 }
 
-/* ── Dentry hash (TEA, verbatim algorithm from the real driver's
+/* Dentry hash (TEA, verbatim algorithm from the real driver's
  * fs/f2fs/hash.c, itself copied from ext3) - stored for format fidelity;
  * this driver's own lookup/insert never consults it (linear name-compare
- * scan, see f2fs_dir_lookup() in f2fs.c). ─────────────────────────────── */
+ * scan, see f2fs_dir_lookup() in f2fs.c). */
 
 #define TEA_DELTA 0x9E3779B9u
 
@@ -346,7 +344,7 @@ static f2fs_hash_t f2fs_dentry_hash(const char *name, int len)
     return buf[0];
 }
 
-/* ── Directory entries (flat, single hash-bucket level) ──────────────────── */
+/* Directory entries (flat, single hash-bucket level) */
 
 #define GET_DENTRY_SLOTS(name_len) (((name_len) + F2FS_SLOT_LEN - 1) / F2FS_SLOT_LEN)
 
@@ -401,7 +399,7 @@ static int f2fs_dir_insert(f2fs_mount_t *mnt, uint32_t dir_ino, struct f2fs_inod
 
     /* No room anywhere - append a fresh, all-free dentry block. name_len
      * <= F2FS_NAME_LEN(255) => slots_needed <= 32, always <= NR_DENTRY_IN_BLOCK(214)...
-     * actually 255/8 rounds to 32 slots, well within 214, so this always fits. */
+     * 255/8 rounds to 32 slots, well within 214, so this always fits. */
     uint32_t phys;
     if (f2fs_grow_inode(mnt, dir_ino, dir_inode, num_blocks, &phys) != VFS_OK) return VFS_ERR_NOSPACE;
 
@@ -443,7 +441,7 @@ static int f2fs_dir_remove(f2fs_mount_t *mnt, struct f2fs_inode *dir_inode, cons
     return VFS_ERR_NOTFOUND;
 }
 
-/* ── Path splitting ──────────────────────────────────────────────────────── */
+/* Path splitting */
 
 static void split_path(const char *path, char *parent_out, uint32_t parent_out_size,
                         const char **base_out, int *base_len_out)
@@ -464,7 +462,7 @@ static void split_path(const char *path, char *parent_out, uint32_t parent_out_s
     }
 }
 
-/* ── Checkpoint commit ────────────────────────────────────────────────────── */
+/* Checkpoint commit */
 
 static int f2fs_commit_checkpoint(f2fs_mount_t *mnt)
 {
@@ -499,7 +497,7 @@ static int f2fs_commit_checkpoint(f2fs_mount_t *mnt)
     return VFS_OK;
 }
 
-/* ── Public entry points (f2fs_internal.h) ───────────────────────────────── */
+/* Public entry points (f2fs_internal.h) */
 
 void f2fs_write_init_allocators(f2fs_mount_t *mnt)
 {
@@ -509,7 +507,7 @@ void f2fs_write_init_allocators(f2fs_mount_t *mnt)
     mnt->writable = 1;
 }
 
-/* ── The cleaner: when free segments run low, the least-used segment's live blocks move to the logs (their owners -
+/* The cleaner: when free segments run low, the least-used segment's live blocks move to the logs (their owners
  * from the segment's summary - pointed at the new places), and the segment is free again. Run only at the start of
  * an operation (f2fs_gc_if_needed), before it has read any inode it holds on to. */
 #define GC_RESERVE (GC_KEEP + 2)                        /* below this many free segments: clean */

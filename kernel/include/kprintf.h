@@ -1,8 +1,3 @@
-/**
-* @file kprintf.h
- * @brief Kernel printf function
- */
-
 #ifndef KPRINTF_H
 #define KPRINTF_H
 

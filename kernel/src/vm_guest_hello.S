@@ -41,7 +41,7 @@
 vm_guest_hello_start:
     b       guest_main
 
-/* ── Vector table: only IRQ from the current EL (SPx) is expected ───── */
+/* Vector table: only IRQ from the current EL (SPx) is expected */
 .balign 2048
 guest_vectors:
     .rept 5
@@ -55,7 +55,7 @@ guest_vectors:
     b       .
     .endr
 
-/* ── Main ─────────────────────────────────────────────────────────────── */
+/* Main */
 .balign 128
 guest_main:
     movz    x20, #0x0900, lsl #16   /* PL011 */
@@ -141,7 +141,7 @@ guest_main:
 5:  wfi                             /* not reached */
     b       5b
 
-/* ── IRQ handler ──────────────────────────────────────────────────────── */
+/* IRQ handler */
 guest_irq:
     sub     sp, sp, #48
     stp     x0, x1, [sp]

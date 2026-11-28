@@ -30,9 +30,9 @@ static inline const struct lx_services *user_svc(void)
 const struct lx_services *uart_user_services(void) { return user_svc(); }
 #endif
 
-#define UART_BASE   0x09000000UL
-#define UART_DR     (*(volatile uint32_t *)(UART_BASE + 0x000))
-#define UART_FR     (*(volatile uint32_t *)(UART_BASE + 0x018))
+#define PL011_BASE   0x09000000UL
+#define UART_DR     (*(volatile uint32_t *)(PL011_BASE + 0x000))
+#define UART_FR     (*(volatile uint32_t *)(PL011_BASE + 0x018))
 #define UART_FR_RXFE (1u << 4)
 #define UART_FR_TXFF (1u << 5)
 

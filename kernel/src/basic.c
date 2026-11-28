@@ -1,4 +1,4 @@
-/* ============================================================================
+/*
  * kernel/src/basic.c  —  QuickBASIC-compatible interpreter
  *
  * Dialect: QB 4.5 subset (line-numbered + structured, direct mode)
@@ -49,7 +49,7 @@
  *
  * Multi-statement lines: colon (:) separator
  * Immediate mode: type without a line number
- * ========================================================================== */
+ */
 
 #include "basic.h"
 #include "kio.h"
@@ -157,9 +157,9 @@ static int cur_stmt = 0;   /* colon-stmt idx */
 
 static const char *gp;     /* global parse pointer */
 
-/* ══════════════════════════════════════════════════════════════════════════
+/*
    STRING UTILITIES  (bare-metal, no libc)
-   ══════════════════════════════════════════════════════════════════════════ */
+   */
 
 static int bstrlen(const char *s) { int i=0; while(s[i]) i++; return i; }
 
@@ -211,9 +211,9 @@ static void ansi_reset(void) { bputs("\x1b[0m"); }
 /* Forward declaration for input function */
 static void basic_getline(char *buf, int maxlen);
 
-/* ══════════════════════════════════════════════════════════════════════════
+/*
    PARSE HELPERS
-   ══════════════════════════════════════════════════════════════════════════ */
+   */
 
 static void skip_sp(void) { while(*gp==' '||*gp=='\t') gp++; }
 
@@ -239,19 +239,9 @@ static bool kw_any(const char *k)
     return true;
 }
 
-/* Skip statements */
-
-static void skip_to_colon(void)
-{
-    while(*gp && *gp!=':') {
-        if(*gp=='"') { gp++; while(*gp&&*gp!='"') gp++; if(*gp) gp++; }
-        else gp++;
-    }
-}
-
-/* ══════════════════════════════════════════════════════════════════════════
+/*
    EXPRESSION EVALUATOR  (integer + string)
-   ══════════════════════════════════════════════════════════════════════════ */
+   */
 
 static int32_t parse_expr(void);
 static void    parse_str_expr(char *out, int maxlen);
@@ -725,9 +715,9 @@ static int32_t parse_xor(void)
 
 static int32_t parse_expr(void) { return parse_xor(); }
 
-/* ══════════════════════════════════════════════════════════════════════════
+/*
    LINE MANAGEMENT
-   ══════════════════════════════════════════════════════════════════════════ */
+   */
 
 static int find_line_idx(int num)
 {
@@ -789,9 +779,9 @@ static void collect_data(void)
     }
 }
 
-/* ══════════════════════════════════════════════════════════════════════════
+/*
    STATEMENT EXECUTOR
-   ══════════════════════════════════════════════════════════════════════════ */
+   */
 
 /* Split a line into colon-separated statements.
    Returns pointer to stmt #n within line text (skip line number first). */
@@ -1486,9 +1476,9 @@ static void exec_sleep(void)
     while(n--) __asm__ volatile("nop");
 }
 
-/* ═══════════════════════════════════════════════════════════════════════════
+/*
    MAIN STATEMENT DISPATCHER
-   ═══════════════════════════════════════════════════════════════════════════ */
+   */
 
 static void exec_one_stmt(const char *text)
 {
@@ -1591,9 +1581,9 @@ static void exec_one_stmt(const char *text)
     kprintf("?Syntax error: %s\n", text);
 }
 
-/* ═══════════════════════════════════════════════════════════════════════════
+/*
    RUN LOOP
-   ═══════════════════════════════════════════════════════════════════════════ */
+   */
 
 static void run_program(void)
 {
@@ -1626,9 +1616,9 @@ static void run_program(void)
     }
 }
 
-/* ═══════════════════════════════════════════════════════════════════════════
+/*
    DIRECT MODE COMMANDS
-   ═══════════════════════════════════════════════════════════════════════════ */
+   */
 
 static void cmd_list(const char *arg)
 {
@@ -1707,13 +1697,10 @@ static void cmd_renum(const char *arg)
     kprintf("Ok\n");
 }
 
-/* ═══════════════════════════════════════════════════════════════════════════
+/*
    BANNER & REPL
-   ═══════════════════════════════════════════════════════════════════════════ */
+   */
 
-/**
- * @brief Simple UART line input for BASIC interpreter
- */
 static void basic_getline(char *buf, int maxlen)
 {
     int pos = 0;

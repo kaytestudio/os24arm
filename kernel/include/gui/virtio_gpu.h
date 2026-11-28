@@ -4,7 +4,7 @@
  *
  * Unlike drivers/video/virtiofb.c's old virtio_gpu_init() - which only
  * does the MMIO status-register handshake and then relies entirely on
- * gui/ramfb.h to actually reach the display - this speaks the real
+ * gui/ramfb.h to reach the display - this speaks the real
  * virtio-gpu command protocol: GET_DISPLAY_INFO, RESOURCE_CREATE_2D,
  * RESOURCE_ATTACH_BACKING, SET_SCANOUT, TRANSFER_TO_HOST_2D,
  * RESOURCE_FLUSH. ramfb already works and needs none of this for plain

@@ -1,4 +1,4 @@
-/* ============================================================================
+/*
  * kernel/include/unixroot.h  —  EMX-style UNIXROOT directory tree
  *
  * Real OS/2's EMX runtime maps Unix-shaped paths ("/bin/sh") onto a real
@@ -8,7 +8,7 @@
  * which mounts the boot disk at "/") - so UNIXROOT is tracked here purely
  * as the drive name CONFIG.SYS and callers see, while directory creation
  * below writes straight to the VFS root that drive already refers to.
- * ========================================================================== */
+ */
 
 #ifndef UNIXROOT_H
 #define UNIXROOT_H

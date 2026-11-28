@@ -1,5 +1,5 @@
-/* ============================================================================
- * rexx/orexx_parser.c  —  Object REXX Parser Extension
+/*
+ * rexx/orexx_runtime.c  —  Object REXX parser extension (not built)
  *
  * Extends the REXX parser to recognize Object REXX syntax:
  *   - ::CLASS name [SUBCLASS parent]
@@ -7,12 +7,12 @@
  *   - EXPOSE variable-list
  *   - .ClassName~new()
  *   - object~method(args)
- * ========================================================================== */
+ */
 
 #include "rexx.h"
 #include "orexx.h"
 
-/* ── Token Types for Object REXX ─────────────────────────────────────────── */
+/* Token Types for Object REXX */
 
 typedef enum {
     OREXX_TOK_DIRECTIVE,      /* :: */
@@ -31,7 +31,7 @@ typedef enum {
     OREXX_TOK_EOF
 } ORexxTokenType;
 
-/* ── AST Node Types for Object REXX ──────────────────────────────────────── */
+/* AST Node Types for Object REXX */
 
 typedef enum {
     OREXX_AST_CLASS_DEF,      /* Class definition */
@@ -42,7 +42,7 @@ typedef enum {
     OREXX_AST_NEW_INSTANCE    /* .Class~new() */
 } ORexxASTType;
 
-/* ── Extended AST Nodes ──────────────────────────────────────────────────── */
+/* Extended AST Nodes */
 
 typedef struct ORexxClassDef {
     char         *name;           /* Class name */
@@ -67,7 +67,7 @@ typedef struct ORexxMessageSend {
     uint32_t      arg_count;      /* Number of arguments */
 } ORexxMessageSend;
 
-/* ── Parser State Extensions ─────────────────────────────────────────────── */
+/* Parser State Extensions */
 
 typedef struct ORexxParserState {
     Parser       *base_parser;    /* Original REXX parser */
@@ -77,7 +77,7 @@ typedef struct ORexxParserState {
     char         *current_class;  /* Name of class being defined */
 } ORexxParserState;
 
-/* ── Keyword matching ───────────────────────────────────────────────────── */
+/* Keyword matching */
 
 static int orexx_match_keyword(const char **src, const char *keyword)
 {
@@ -110,7 +110,7 @@ static int orexx_match_keyword(const char **src, const char *keyword)
     return 1;
 }
 
-/* ── Helper: Parse identifier ────────────────────────────────────────────── */
+/* Helper: Parse identifier */
 
 static char* orexx_parse_identifier(const char **src)
 {

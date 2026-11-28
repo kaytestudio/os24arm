@@ -1,14 +1,14 @@
-/* ============================================================================
+/*
  * rexx/orexx.c  —  Object REXX Core Implementation
  *
  * Implementation of Object REXX object model, classes, and message passing.
- * ========================================================================== */
+ */
 
 #include "orexx.h"
 #include "rexx.h"
 #include <stddef.h>
 
-/* ── Built-in Classes (initialized in orexx_init) ───────────────────────── */
+/* Built-in Classes (initialized in orexx_init) */
 
 ORexxClass *orexx_class_Object    = NULL;
 ORexxClass *orexx_class_Class     = NULL;
@@ -17,7 +17,7 @@ ORexxClass *orexx_class_Array     = NULL;
 ORexxClass *orexx_class_Directory = NULL;
 ORexxClass *orexx_class_Method    = NULL;
 
-/* ── Runtime allocation ─────────────────────────────────────────────────── */
+/* Runtime allocation */
 
 static void* orexx_malloc(size_t size)
 {
@@ -39,7 +39,7 @@ static void orexx_free(void *ptr)
     (void)ptr;
 }
 
-/* ── String Utilities ────────────────────────────────────────────────────── */
+/* String Utilities */
 
 static char* orexx_strdup(const char *str)
 {
@@ -221,9 +221,9 @@ ORexxObject* orexx_get_instance_var(ORexxObject *obj, const char *name)
     return NULL;
 }
 
-/* ══════════════════════════════════════════════════════════════════════════
+/*
    TYPE CHECKING
-   ══════════════════════════════════════════════════════════════════════════ */
+   */
 
 int orexx_is_instance_of(ORexxObject *obj, ORexxClass *class)
 {

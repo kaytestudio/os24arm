@@ -9,7 +9,7 @@ re * @file ext4.c
  * Write support (mkdir/create/write/truncate/unlink/rename) lives in
  * ext4_write.c, sharing this file's mount state and a few helpers via
  * ext4_internal.h - see that file's header comment for what it does and
- * does not maintain. Whether a given mounted image is actually writable
+ * does not maintain. Whether a given mounted image is writable
  * (ext4_mnt->writable) is decided once, at mount time, by
  * ext4_write_init_allocators(); every write entry point below falls back to
  * VFS_ERR_ROFS when it isn't.
@@ -21,9 +21,6 @@ re * @file ext4.c
 #include "terminal.h"
 #include "uart.h"
 #include "blkdev.h"
-
-/* Configuration */
-static uint32_t cache_size_kb = 1024;
 
 /* Forward declarations */
 static int ext4_mount_impl(vfs_mount_t *mnt);
@@ -67,7 +64,7 @@ typedef struct {
     uint16_t ei_unused;
 } __attribute__((packed)) ext4_extent_idx_t;
 
-/* ── Block I/O ───────────────────────────────────────────────────────────── */
+/* Block I/O */
 
 static int ext4_read_block_raw(blkdev_t *dev, uint32_t block_size, uint64_t block_num, void *buf)
 {
@@ -82,7 +79,7 @@ int ext4_read_block(ext4_mount_t *mnt, uint64_t block_num, void *buf)
     return ext4_read_block_raw((blkdev_t *)mnt->dev, mnt->block_size, block_num, buf);
 }
 
-/* ── Inode I/O ───────────────────────────────────────────────────────────── */
+/* Inode I/O */
 
 int ext4_read_inode(ext4_mount_t *mnt, uint32_t ino, ext4_inode_t *out)
 {
@@ -107,7 +104,7 @@ int ext4_read_inode(ext4_mount_t *mnt, uint32_t ino, ext4_inode_t *out)
     return VFS_OK;
 }
 
-/* ── Logical -> physical block mapping ──────────────────────────────────── */
+/* Logical -> physical block mapping */
 
 /* Walk the inode's extent tree for the physical block backing logical_block.
  * *out_phys is set to 0 for a hole (sparse region with no allocated block). */
@@ -231,7 +228,7 @@ uint64_t ext4_inode_size(const ext4_inode_t *inode)
     return ((uint64_t)inode->i_size_high << 32) | inode->i_size_lo;
 }
 
-/* ── File data read ──────────────────────────────────────────────────────── */
+/* File data read */
 
 static int ext4_inode_pread(ext4_mount_t *mnt, ext4_inode_t *inode, uint64_t offset,
                              void *buf, uint32_t len, uint32_t *out_actual)
@@ -263,7 +260,7 @@ static int ext4_inode_pread(ext4_mount_t *mnt, ext4_inode_t *inode, uint64_t off
     return VFS_OK;
 }
 
-/* ── Directory lookup / iteration ───────────────────────────────────────── */
+/* Directory lookup / iteration */
 
 uint32_t ext4_dir_lookup(ext4_mount_t *mnt, ext4_inode_t *dir_inode, const char *name, int name_len)
 {
@@ -287,7 +284,7 @@ uint32_t ext4_dir_lookup(ext4_mount_t *mnt, ext4_inode_t *dir_inode, const char 
     return 0;
 }
 
-/* ── Path resolution ─────────────────────────────────────────────────────── */
+/* Path resolution */
 
 int ext4_resolve_path(ext4_mount_t *mnt, const char *path, uint32_t *out_ino, ext4_inode_t *out_inode)
 {
@@ -320,14 +317,13 @@ int ext4_resolve_path(ext4_mount_t *mnt, const char *path, uint32_t *out_ino, ex
     return VFS_OK;
 }
 
-/* ── Mount / unmount ─────────────────────────────────────────────────────── */
+/* Mount / unmount */
 
 static int ext4_mount_impl(vfs_mount_t *mnt)
 {
     if (!mnt || !mnt->priv) return VFS_ERR_INVAL;
     blkdev_t *dev = (blkdev_t *)mnt->priv;
 
-    terminal_writestring("[EXT4] Mounting filesystem...\n");
 
     if (dev->sector_size == 0) return VFS_ERR_INVAL;
 
@@ -439,7 +435,7 @@ static int ext4_unmount_impl(vfs_mount_t *mnt)
     return VFS_OK;
 }
 
-/* ── File operations ─────────────────────────────────────────────────────── */
+/* File operations */
 
 static int ext4_open(vfs_mount_t *mnt, const char *path, int flags, void **fpriv)
 {
@@ -508,7 +504,7 @@ static int ext4_write(vfs_mount_t *mnt, void *fpriv, const void *buf, uint32_t l
     return ext4_write_data(f, buf, len, actual);
 }
 
-/* ── Directory operations ────────────────────────────────────────────────── */
+/* Directory operations */
 
 static int ext4_opendir(vfs_mount_t *mnt, const char *path, void **dpriv)
 {
@@ -587,7 +583,7 @@ static int ext4_closedir(vfs_mount_t *mnt, void *dpriv)
     return VFS_OK;
 }
 
-/* ── Metadata ─────────────────────────────────────────────────────────────── */
+/* Metadata */
 
 static int ext4_stat(vfs_mount_t *mnt, const char *path, vfs_stat_t *st)
 {
@@ -636,33 +632,7 @@ static int ext4_rename(vfs_mount_t *mnt, const char *old, const char *nw)
     return ext4_do_rename(ext4_mnt, old, nw);
 }
 
-/* ── Driver init / VFS wiring ────────────────────────────────────────────── */
-
-/* Minimal substring search (string.h has no strstr in this freestanding build) */
-static const char *find_substr(const char *hay, const char *needle)
-{
-    size_t nlen = strlen(needle);
-    if (nlen == 0) return hay;
-    for (const char *p = hay; *p; p++) {
-        if (strncmp(p, needle, nlen) == 0) return p;
-    }
-    return NULL;
-}
-
-/* Parse a decimal "/CACHE:NNNN" option from IFS parameters. Missing or
- * malformed values leave the default cache size unchanged. */
-static void parse_cache_option(const char *params)
-{
-    const char *p = find_substr(params, "/CACHE:");
-    if (!p) return;
-    p += 7;
-    uint32_t val = 0;
-    while (*p >= '0' && *p <= '9') {
-        val = val * 10 + (uint32_t)(*p - '0');
-        p++;
-    }
-    if (val > 0) cache_size_kb = val;
-}
+/* Driver init / VFS wiring */
 
 /* Returns nonzero if dev carries an ext2/3/4 superblock magic. */
 int ext4_probe(blkdev_t *dev)
@@ -680,10 +650,7 @@ int ext4_probe(blkdev_t *dev)
 
 int ext4_init(const char *params)
 {
-
-    if (params && params[0]) {
-        parse_cache_option(params);
-    }
+    (void)params;
 
     /* A GPT-partitioned disk (see gpt.c) has a FAT "BOOT" partition
      * (mounted at "/BOOT" by fat32_init()) and the main "/" drive on

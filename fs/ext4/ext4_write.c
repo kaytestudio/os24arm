@@ -4,33 +4,26 @@
  *        truncate/unlink/rename) - the bitmap-allocator engine that sits
  *        alongside ext4.c's read-only mount/read/lookup code.
  *
- * IMPORTANT - what this does and doesn't maintain, same spirit as
- * fs/btrfs/btrfs_write.c's own header comment:
+ * The mount falls back to read-only when the volume has
+ * EXT4_FEATURE_RO_COMPAT_GDT_CSUM ("uninit_bg"),
+ * EXT4_FEATURE_RO_COMPAT_METADATA_CSUM or EXT4_FEATURE_INCOMPAT_META_BG
+ * (see ext4_write_init_allocators()). The first two need CRC16/CRC32C
+ * checksums kept over every group descriptor and bitmap, and with
+ * metadata_csum every inode, on every change; META_BG moves the group
+ * descriptor table. Make writable images with
+ * `mkfs.ext4 -O ^64bit,^metadata_csum,^uninit_bg`.
  *
- * Write support is refused (the mount falls back to read-only, exactly
- * like any other "this layout isn't supported for writing" case) whenever
- * the on-disk feature flags include EXT4_FEATURE_RO_COMPAT_GDT_CSUM
- * ("uninit_bg"), EXT4_FEATURE_RO_COMPAT_METADATA_CSUM, or
- * EXT4_FEATURE_INCOMPAT_META_BG - see ext4_write_init_allocators() below.
- * The first two would require maintaining CRC16/CRC32C checksums over
- * every group descriptor, block/inode bitmap, and (metadata_csum only)
- * every inode on every mutation; META_BG changes where the group-
- * descriptor table itself lives. This driver therefore writes only images
- * without these features
- * (e.g. `mkfs.ext4 -O ^64bit,^metadata_csum,^uninit_bg`).
+ * What is maintained: per-group block and inode bitmap allocation
+ * (first-fit, near the parent's group), the primary superblock's and the
+ * group descriptors' free and used-directory counts, extent mapping for
+ * every inode this driver creates, and "."/".." entries with the right
+ * link counts.
  *
- * Within that gate, what IS maintained correctly: real per-group block/
- * inode bitmap allocation (first-fit, group-local, with parent-group
- * locality), the primary superblock and group descriptors' free-space/
- * used-directory counts, proper extent-tree data-block mapping for every
- * inode this driver creates, and standard "."/".." directory bootstrapping
- * with correct link-count bookkeeping.
- *
- * Explicit, documented cuts:
- *   - Writes are sequential/append-only (mirrors btrfs_write.c exactly -
- *     `if (f->pos != inode_size) return VFS_ERR_INVAL` - the VFS layer
- *     never wires up .seek for a writable fd in this project either).
- *   - No hardlinks: every regular file this driver creates has
+ * Not supported:
+ *   - Writes anywhere but the end of the file (`if (f->pos != inode_size)
+ *     return VFS_ERR_INVAL`, as in btrfs_write.c; the VFS has no .seek
+ *     for a writable fd).
+ *   - Hardlinks: every regular file this driver creates has
  *     links_count == 1, so unlink always frees its inode immediately.
  *   - Every inode this driver creates uses an inline (depth-0, in the
  *     60-byte i_block root) extent tree, capped at 4 extents - no index-
@@ -61,7 +54,7 @@
  * 12-byte extent entries - see the header comment above. */
 #define EXT4_ROOT_EXTENT_MAX 4
 
-/* ── Bit helpers ─────────────────────────────────────────────────────────── */
+/* Bit helpers */
 
 static inline int bit_test(const uint8_t *bitmap, uint32_t bit)
 {
@@ -78,7 +71,7 @@ static inline void bit_clear(uint8_t *bitmap, uint32_t bit)
     bitmap[bit / 8] &= (uint8_t)~(1u << (bit % 8));
 }
 
-/* ── lo/hi field accessors ───────────────────────────────────────────────── */
+/* lo/hi field accessors */
 
 static uint32_t gd_free_blocks(const ext4_group_desc_t *gd)
 {
@@ -117,7 +110,7 @@ static void sb_set_free_blocks(ext4_superblock_t *sb, uint64_t v)
     sb->s_free_blocks_count_hi = (uint32_t)(v >> 32);
 }
 
-/* Blocks/inodes actually backed by group g's bitmap - the last group can be
+/* Blocks/inodes backed by group g's bitmap - the last group can be
  * short of a full blocks_per_group/inodes_per_group. */
 static uint32_t group_block_count(ext4_mount_t *mnt, uint32_t g)
 {
@@ -135,7 +128,7 @@ static uint32_t group_inode_count(ext4_mount_t *mnt, uint32_t g)
     return (remain < mnt->inodes_per_group) ? remain : mnt->inodes_per_group;
 }
 
-/* ── Raw block / superblock / group-descriptor write-back ───────────────── */
+/* Raw block / superblock / group-descriptor write-back */
 
 static int ext4_write_block(ext4_mount_t *mnt, uint64_t block_num, const void *buf)
 {
@@ -183,7 +176,7 @@ static int ext4_write_group_desc(ext4_mount_t *mnt, uint32_t group)
     return ext4_write_block(mnt, blk, mnt->bitmap_buffer);
 }
 
-/* ── Bitmap allocators ───────────────────────────────────────────────────── */
+/* Bitmap allocators */
 
 static int ext4_alloc_block(ext4_mount_t *mnt, uint32_t pref_group, uint64_t *out_block)
 {
@@ -306,7 +299,7 @@ static int ext4_free_inode(ext4_mount_t *mnt, uint32_t ino, int was_dir)
     return ext4_write_superblock(mnt);
 }
 
-/* ── Extent tree (inline root only - see header comment) ─────────────────── */
+/* Extent tree (inline root only - see header comment) */
 
 static void extent_root_init(ext4_inode_t *inode)
 {
@@ -362,7 +355,7 @@ static int ext4_inode_append_block(ext4_inode_t *inode, uint32_t logical_block, 
     return VFS_OK;
 }
 
-/* ── Inode create / write-back ───────────────────────────────────────────── */
+/* Inode create / write-back */
 
 static void build_new_inode(ext4_inode_t *out, uint32_t mode, uint16_t links, uint64_t size)
 {
@@ -398,7 +391,7 @@ static int ext4_write_inode(ext4_mount_t *mnt, uint32_t ino, const ext4_inode_t 
  * i_blocks_lo) at inode's next_lb logical position - purely in-memory on
  * inode past the allocation itself; callers finish updating i_size and
  * persist with one final ext4_write_inode() once they know how many bytes
- * of the new block they actually used.
+ * of the new block they used.
  *
  * next_lb is an explicit caller-supplied parameter rather than derived
  * from ext4_inode_size(inode) here: a caller appending several blocks in
@@ -421,7 +414,7 @@ static int ext4_grow_inode(ext4_mount_t *mnt, ext4_inode_t *inode, uint32_t next
     return VFS_OK;
 }
 
-/* ── Directory entries ───────────────────────────────────────────────────── */
+/* Directory entries */
 
 static void put_dirent(uint8_t *block, uint32_t offset, uint32_t ino, uint16_t rec_len,
                         const char *name, int name_len, uint8_t file_type)
@@ -544,7 +537,7 @@ static int ext4_dir_remove(ext4_mount_t *mnt, ext4_inode_t *dir_inode, const cha
     return VFS_ERR_NOTFOUND;
 }
 
-/* ── Path splitting ──────────────────────────────────────────────────────── */
+/* Path splitting */
 
 static void split_path(const char *path, char *parent_out, uint32_t parent_out_size,
                         const char **base_out, int *base_len_out)
@@ -565,7 +558,7 @@ static void split_path(const char *path, char *parent_out, uint32_t parent_out_s
     }
 }
 
-/* ── Freeing an inode's data blocks (unlink/truncate) ────────────────────── */
+/* Freeing an inode's data blocks (unlink/truncate) */
 
 static int ext4_free_inode_blocks(ext4_mount_t *mnt, ext4_inode_t *inode)
 {
@@ -596,7 +589,7 @@ static int ext4_free_inode_blocks(ext4_mount_t *mnt, ext4_inode_t *inode)
     return VFS_OK;
 }
 
-/* ── Public entry points (ext4_internal.h) ───────────────────────────────── */
+/* Public entry points (ext4_internal.h) */
 
 void ext4_write_init_allocators(ext4_mount_t *mnt)
 {
@@ -749,7 +742,7 @@ int ext4_do_mkdir(ext4_mount_t *mnt, const char *path)
      * derives the next logical block to append from the inode's CURRENT
      * size, so pre-setting it to the final size would make it append at
      * logical block 1 instead of 0, leaving block 0 unmapped. Size is set
-     * to its real value (mnt->block_size) once the block is actually
+     * to its real value (mnt->block_size) once the block is
      * allocated. */
     build_new_inode(&new_inode, EXT4_S_IFDIR | EXT4_DEFM_DIR, 2, 0);
 

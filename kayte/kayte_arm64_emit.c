@@ -1,6 +1,5 @@
 /*
  * kayte_arm64_emit.c
- * ------------------
  * Direct ARM64 (AArch64) machine code emitter for Kayte Lang.
  * Zero external dependencies — emits raw Mach-O binaries on macOS Silicon.
  *
@@ -28,16 +27,14 @@
 #include <stdio.h>
 #include <sys/stat.h>   /* chmod */
 
-/* ================================================================== */
-/* 1. ARM64 INSTRUCTION ENCODING                                      */
-/* ================================================================== */
+/* 1. ARM64 INSTRUCTION ENCODING */
 
 /*
  * ARM64 instructions are fixed 32-bit width.
  * We build them as uint32_t and write to the code buffer.
  */
 
-/* --- Arithmetic (register) ---------------------------------------- */
+/* Arithmetic (register) */
 
 static inline uint32_t arm64_add_reg(uint8_t rd, uint8_t rn, uint8_t rm)
 {
@@ -58,7 +55,7 @@ static inline uint32_t arm64_mul_reg(uint8_t rd, uint8_t rn, uint8_t rm)
     return 0x9b007c00 | ((uint32_t)rm << 16) | (31 << 10) | ((uint32_t)rn << 5) | rd;
 }
 
-/* --- Arithmetic (immediate) --------------------------------------- */
+/* Arithmetic (immediate) */
 
 static inline uint32_t arm64_add_imm(uint8_t rd, uint8_t rn, uint16_t imm12)
 {
@@ -72,7 +69,7 @@ static inline uint32_t arm64_sub_imm(uint8_t rd, uint8_t rn, uint16_t imm12)
     return 0xd1000000 | ((uint32_t)(imm12 & 0xfff) << 10) | ((uint32_t)rn << 5) | rd;
 }
 
-/* --- Load/Store --------------------------------------------------- */
+/* Load/Store */
 
 static inline uint32_t arm64_ldr_imm(uint8_t rt, uint8_t rn, uint16_t offset)
 {
@@ -104,7 +101,7 @@ static inline uint32_t arm64_ldp_post(uint8_t rt1, uint8_t rt2, uint8_t rn, int1
          | ((uint32_t)rt2 << 10) | ((uint32_t)rn << 5) | rt1;
 }
 
-/* --- Move / Load immediate ---------------------------------------- */
+/* Move / Load immediate */
 
 static inline uint32_t arm64_movz(uint8_t rd, uint16_t imm16, uint8_t shift)
 {
@@ -124,7 +121,7 @@ static inline uint32_t arm64_mov_reg(uint8_t rd, uint8_t rm)
     return 0xaa0003e0 | ((uint32_t)rm << 16) | rd;
 }
 
-/* --- Branch / Call ------------------------------------------------ */
+/* Branch / Call */
 
 static inline uint32_t arm64_b(int32_t offset_words)
 {
@@ -162,7 +159,7 @@ static inline uint32_t arm64_cbnz(uint8_t rt, int32_t offset_words)
     return 0xb5000000 | (1 << 31) | ((uint32_t)(offset_words & 0x7ffff) << 5) | rt;
 }
 
-/* --- Compare ------------------------------------------------------ */
+/* Compare */
 
 static inline uint32_t arm64_cmp_reg(uint8_t rn, uint8_t rm)
 {
@@ -176,7 +173,7 @@ static inline uint32_t arm64_cmp_imm(uint8_t rn, uint16_t imm12)
     return 0xf100001f | ((uint32_t)(imm12 & 0xfff) << 10) | ((uint32_t)rn << 5);
 }
 
-/* --- Conditional select ------------------------------------------- */
+/* Conditional select */
 
 static inline uint32_t arm64_csel(uint8_t rd, uint8_t rn, uint8_t rm, uint8_t cond)
 {
@@ -193,7 +190,7 @@ static inline uint32_t arm64_csel(uint8_t rd, uint8_t rn, uint8_t rm, uint8_t co
 #define ARM64_COND_GE  0xa   /* signed greater or equal */
 #define ARM64_COND_LE  0xd   /* signed less or equal */
 
-/* --- System / Utility --------------------------------------------- */
+/* System / Utility */
 
 static inline uint32_t arm64_nop(void)
 {
@@ -206,9 +203,7 @@ static inline uint32_t arm64_brk(uint16_t imm16)
     return 0xd4200000 | ((uint32_t)imm16 << 5);
 }
 
-/* ================================================================== */
-/* 2. CODE BUFFER — where we write ARM64 instructions                */
-/* ================================================================== */
+/* 2. CODE BUFFER — where we write ARM64 instructions */
 
 typedef struct {
     uint32_t *code;        /* array of 32-bit ARM64 instructions */
@@ -254,9 +249,7 @@ static void arm64_buf_patch(arm64_buffer_t *buf, size_t offset, uint32_t insn)
     if (offset < buf->size) buf->code[offset] = insn;
 }
 
-/* ================================================================== */
-/* 3. KAYTE BYTECODE → ARM64 TRANSLATOR                               */
-/* ================================================================== */
+/* 3. KAYTE BYTECODE → ARM64 TRANSLATOR */
 
 /*
  * Opcodes supported by this translator. Add entries as bytecode support grows.
@@ -359,9 +352,7 @@ static uint8_t kc_stack_reg(int depth)
     return 0; /* error / spill needed */
 }
 
-/* ================================================================== */
-/* 4. BYTECODE → ARM64 COMPILER (instruction-by-instruction)          */
-/* ================================================================== */
+/* 4. BYTECODE → ARM64 COMPILER (instruction-by-instruction) */
 
 static void kc_compile_insn(kayte_compiler_t *kc, const kayte_insn_t *insn)
 {
@@ -370,7 +361,7 @@ static void kc_compile_insn(kayte_compiler_t *kc, const kayte_insn_t *insn)
 
     switch (insn->op) {
 
-    /* ---- HALT ---------------------------------------------------- */
+    /* HALT */
     case OP_HALT:
         /* Exit the process with status 0. */
         arm64_buf_emit(buf, arm64_movz(0, 0, 0));      /* x0 = 0       */
@@ -378,12 +369,12 @@ static void kc_compile_insn(kayte_compiler_t *kc, const kayte_insn_t *insn)
         arm64_buf_emit(buf, 0xd4000001);               /* SVC #0       */
         break;
 
-    /* ---- NOP ----------------------------------------------------- */
+    /* NOP */
     case OP_NOP:
         arm64_buf_emit(buf, arm64_nop());
         break;
 
-    /* ---- PUSH_INT <imm> ------------------------------------------ */
+    /* PUSH_INT <imm> */
     case OP_PUSH_INT:
         r0 = kc_stack_reg(kc->stack_depth);
         /* Load 64-bit immediate into r0 (4 instructions) */
@@ -394,12 +385,12 @@ static void kc_compile_insn(kayte_compiler_t *kc, const kayte_insn_t *insn)
         kc_push(kc);
         break;
 
-    /* ---- POP ----------------------------------------------------- */
+    /* POP */
     case OP_POP:
         kc_pop(kc);
         break;
 
-    /* ---- DUP ----------------------------------------------------- */
+    /* DUP */
     case OP_DUP:
         r0 = kc_stack_reg(kc->stack_depth - 1);  /* current top      */
         r1 = kc_stack_reg(kc->stack_depth);      /* new top          */
@@ -407,7 +398,7 @@ static void kc_compile_insn(kayte_compiler_t *kc, const kayte_insn_t *insn)
         kc_push(kc);
         break;
 
-    /* ---- ADD ----------------------------------------------------- */
+    /* ADD */
     case OP_ADD:
         r1 = kc_stack_reg(kc->stack_depth - 2);  /* a = stack[1]     */
         r0 = kc_stack_reg(kc->stack_depth - 1);  /* b = stack[0]     */
@@ -415,7 +406,7 @@ static void kc_compile_insn(kayte_compiler_t *kc, const kayte_insn_t *insn)
         kc_pop(kc);  /* result in stack[1], pop stack[0] */
         break;
 
-    /* ---- SUB ----------------------------------------------------- */
+    /* SUB */
     case OP_SUB:
         r1 = kc_stack_reg(kc->stack_depth - 2);
         r0 = kc_stack_reg(kc->stack_depth - 1);
@@ -423,7 +414,7 @@ static void kc_compile_insn(kayte_compiler_t *kc, const kayte_insn_t *insn)
         kc_pop(kc);
         break;
 
-    /* ---- MUL ----------------------------------------------------- */
+    /* MUL */
     case OP_MUL:
         r1 = kc_stack_reg(kc->stack_depth - 2);
         r0 = kc_stack_reg(kc->stack_depth - 1);
@@ -431,7 +422,7 @@ static void kc_compile_insn(kayte_compiler_t *kc, const kayte_insn_t *insn)
         kc_pop(kc);
         break;
 
-    /* ---- CMP_EQ -------------------------------------------------- */
+    /* CMP_EQ */
     case OP_CMP_EQ:
         r1 = kc_stack_reg(kc->stack_depth - 2);
         r0 = kc_stack_reg(kc->stack_depth - 1);
@@ -443,7 +434,7 @@ static void kc_compile_insn(kayte_compiler_t *kc, const kayte_insn_t *insn)
         kc_pop(kc);
         break;
 
-    /* ---- CMP_LT -------------------------------------------------- */
+    /* CMP_LT */
     case OP_CMP_LT:
         r1 = kc_stack_reg(kc->stack_depth - 2);
         r0 = kc_stack_reg(kc->stack_depth - 1);
@@ -454,7 +445,7 @@ static void kc_compile_insn(kayte_compiler_t *kc, const kayte_insn_t *insn)
         kc_pop(kc);
         break;
 
-    /* ---- JMP <offset> -------------------------------------------- */
+    /* JMP <offset> */
     case OP_JMP:
         /* Unconditional branch.  offset is in bytecode instructions;
            convert to ARM64 instruction offset. */
@@ -466,7 +457,7 @@ static void kc_compile_insn(kayte_compiler_t *kc, const kayte_insn_t *insn)
         }
         break;
 
-    /* ---- JZ <offset> --------------------------------------------- */
+    /* JZ <offset> */
     case OP_JZ:
         r0 = kc_stack_reg(kc->stack_depth - 1);
         {
@@ -478,7 +469,7 @@ static void kc_compile_insn(kayte_compiler_t *kc, const kayte_insn_t *insn)
         kc_pop(kc);
         break;
 
-    /* ---- JNZ <offset> -------------------------------------------- */
+    /* JNZ <offset> */
     case OP_JNZ:
         r0 = kc_stack_reg(kc->stack_depth - 1);
         {
@@ -490,20 +481,20 @@ static void kc_compile_insn(kayte_compiler_t *kc, const kayte_insn_t *insn)
         kc_pop(kc);
         break;
 
-    /* ---- RET ----------------------------------------------------- */
+    /* RET */
     case OP_RET:
         /* Standard epilogue: restore x29, x30, return */
         arm64_buf_emit(buf, arm64_ldp_post(29, 30, 31, 16));  /* sp += 16 */
         arm64_buf_emit(buf, arm64_ret(30));
         break;
 
-    /* ---- CALL_NATIVE <index> ------------------------------------- */
+    /* CALL_NATIVE <index> */
     case OP_CALL_NATIVE:
         /* TODO: Call kayte_ffi_call once native calls are wired up. */
         arm64_buf_emit(buf, arm64_brk((uint16_t)insn->arg));
         break;
 
-    /* ---- PRINT (debug helper) ------------------------------------ */
+    /* PRINT (debug helper) */
     case OP_PRINT:
         /* TODO: Print the popped value through the runtime. */
         kc_pop(kc);
@@ -538,9 +529,7 @@ static void kc_compile(kayte_compiler_t *kc,
     }
 }
 
-/* ================================================================== */
-/* 5. MACH-O EXECUTABLE GENERATOR (macOS Silicon)                     */
-/* ================================================================== */
+/* 5. MACH-O EXECUTABLE GENERATOR (macOS Silicon) */
 
 /*
  * Mach-O structures (minimal subset for a working executable).
@@ -670,13 +659,10 @@ static void write_macho(const char *filename, const arm64_buffer_t *code)
 #endif
 }
 
-/* ================================================================== */
-/* 6. PUBLIC API — called from Pascal or tests                        */
-/* ================================================================== */
+/* 6. PUBLIC API — called from Pascal or tests */
 
 /*
  * kayte_compile_to_macho
- * ----------------------
  * Takes Kayte bytecode, translates to ARM64, writes Mach-O executable.
  *
  * Returns 0 on success, non-zero on error.
@@ -698,9 +684,7 @@ int kayte_compile_to_macho(const kayte_insn_t *bytecode,
     return 0;
 }
 
-/* ================================================================== */
-/* 7. STANDALONE TEST / DEMO                                          */
-/* ================================================================== */
+/* 7. STANDALONE TEST / DEMO */
 
 #ifdef KAYTE_ARM64_TEST_MAIN
 

@@ -1,6 +1,6 @@
 /**
  * @file virtiofb.c
- * @brief VirtIO GPU Framebuffer Driver for OS/2 Warp ARM64
+ * @brief virtio-gpu framebuffer
  * 
  * Provides a simple framebuffer interface for QEMU virt machine: 32-bit
  * XRGB, double buffering, at the size the host's display has (QEMU:
@@ -25,7 +25,7 @@ extern void mem_free(void *ptr);
  * map it (/dev/fb0, kernel/src/linux/linux.c). */
 extern void *mmu_frames_alloc(unsigned long n) __attribute__((weak));
 
-/* ── Framebuffer Configuration ────────────────────────────────────────────── */
+/* Framebuffer Configuration */
 #define FB_WIDTH        1024    /* without a size from the host (ramfb, ...) */
 #define FB_HEIGHT       768
 #define FB_MAX_W        2560    /* the most there's memory for (16 MB) */
@@ -36,7 +36,7 @@ extern void *mmu_frames_alloc(unsigned long n) __attribute__((weak));
 #define FB_STRIDE       (FB_WIDTH * (FB_BPP / 8))
 #define FB_SIZE         (FB_MAX_W * FB_MAX_H * (FB_BPP / 8))
 
-/* ── Framebuffer State ────────────────────────────────────────────────────── */
+/* Framebuffer State */
 typedef struct {
     int cap_w, cap_h;       /* what the memory has room for */
     uint32_t *pixels;       /* Front buffer (displayed) */
@@ -75,7 +75,6 @@ bool fb_init_driver(void)
         return true;
     }
 
-    uart_puts("[FB] Initializing framebuffer...\r\n");
 
     /* Front buffer: page frames (room for the largest size), else the
      * heap (1024x768 then) */
@@ -120,10 +119,6 @@ bool fb_init_driver(void)
 
     kprintf("[FB] Framebuffer ready: %dx%d @ %d-bit (room for %dx%d)\r\n",
             fb.width, fb.height, FB_BPP, fb.cap_w, fb.cap_h);
-    kprintf("[FB] Front buffer: 0x%p\r\n", fb.pixels);
-    kprintf("[FB] Back buffer:  0x%p\r\n", fb.backbuffer);
-    kprintf("[FB] Double buffering: %s\r\n",
-            fb.double_buffer ? "enabled" : "disabled");
 
     /* Prefer a real virtio-gpu 2D scanout - it's the only path that can
      * later negotiate VIRTIO_GPU_F_VIRGL for 3D (see gui/virtio_gpu.h).
@@ -140,9 +135,6 @@ bool fb_init_driver(void)
     return true;
 }
 
-/**
- * @brief Get framebuffer info
- */
 void fb_get_info(int *width, int *height, int *bpp)
 {
     if (width) *width = fb.width;
@@ -184,9 +176,6 @@ void fb_flush(int x, int y, int w, int h)
     if (w > 0 && h > 0) virtio_gpu_flush(x, y, w, h);
 }
 
-/**
- * @brief Get back buffer for drawing
- */
 uint32_t *fb_get_buffer(void)
 {
     return fb.backbuffer;
@@ -214,27 +203,18 @@ void fb_present(void)
     virtio_gpu_flush(0, 0, fb.width, fb.height);
 }
 
-/**
- * @brief Set pixel in back buffer
- */
 void fb_set_pixel(int x, int y, uint32_t color)
 {
     if (x < 0 || x >= fb.width || y < 0 || y >= fb.height) return;
     fb.backbuffer[y * fb.width + x] = color;
 }
 
-/**
- * @brief Get pixel from back buffer
- */
 uint32_t fb_get_pixel(int x, int y)
 {
     if (x < 0 || x >= fb.width || y < 0 || y >= fb.height) return 0;
     return fb.backbuffer[y * fb.width + x];
 }
 
-/**
- * @brief Fill rectangle
- */
 void fb_fill_rect(int x, int y, int w, int h, uint32_t color)
 {
     for (int dy = 0; dy < h; dy++) {
@@ -244,17 +224,11 @@ void fb_fill_rect(int x, int y, int w, int h, uint32_t color)
     }
 }
 
-/**
- * @brief Clear screen
- */
 void fb_clear_screen(uint32_t color)
 {
     fb_fill_rect(0, 0, fb.width, fb.height, color);
 }
 
-/**
- * @brief Draw horizontal line
- */
 void fb_draw_hline(int x, int y, int w, uint32_t color)
 {
     for (int i = 0; i < w; i++) {
@@ -262,9 +236,6 @@ void fb_draw_hline(int x, int y, int w, uint32_t color)
     }
 }
 
-/**
- * @brief Draw vertical line
- */
 void fb_draw_vline(int x, int y, int h, uint32_t color)
 {
     for (int i = 0; i < h; i++) {
@@ -272,9 +243,6 @@ void fb_draw_vline(int x, int y, int h, uint32_t color)
     }
 }
 
-/**
- * @brief Draw rectangle outline
- */
 void fb_draw_rect(int x, int y, int w, int h, uint32_t color)
 {
     fb_draw_hline(x, y, w, color);              /* Top */
@@ -283,9 +251,7 @@ void fb_draw_rect(int x, int y, int w, int h, uint32_t color)
     fb_draw_vline(x + w - 1, y, h, color);      /* Right */
 }
 
-/**
- * @brief Draw line (Bresenham's algorithm)
- */
+/* Bresenham */
 void fb_draw_line(int x0, int y0, int x1, int y1, uint32_t color)
 {
     int dx = x1 - x0;
@@ -309,9 +275,6 @@ void fb_draw_line(int x0, int y0, int x1, int y1, uint32_t color)
     }
 }
 
-/**
- * @brief Blit (copy) image data to framebuffer
- */
 void fb_blit(int x, int y, int w, int h, const uint32_t *data)
 {
     for (int dy = 0; dy < h; dy++) {
@@ -321,17 +284,11 @@ void fb_blit(int x, int y, int w, int h, const uint32_t *data)
     }
 }
 
-/**
- * @brief Get framebuffer width
- */
 int fb_width(void)
 {
     return fb.width;
 }
 
-/**
- * @brief Get framebuffer height
- */
 int fb_height(void)
 {
     return fb.height;

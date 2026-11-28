@@ -39,10 +39,8 @@ static int run_desktop_at_boot = 1;
 /* Memory heap configuration */
 extern uint8_t _bss_end;
 #define HEAP_START  ((uintptr_t)&_bss_end + 0x1000u)
-/* 8MB used to be enough, but the 1024x768 front+back framebuffers alone
- * now take 6MB, leaving too little for the GUI's window surface buffers
- * (each xdg_toplevel gets its own - see gui/wayland.c) once there's more
- * than one or two windows, e.g. across multiple workplaces. */
+/* The 1024x768 front and back framebuffers take 6MB, and each GUI window
+ * has its own surface buffer (gui/wayland.c). */
 #define HEAP_SIZE   (32u * 1024u * 1024u)
 
 extern void mem_init(uintptr_t start, size_t size);
@@ -50,9 +48,9 @@ extern void scheduler_init(void);
 
 /* UART */
 
-#define UART_BASE    ((volatile ULONG *)0x09000000UL)
-#define UART_DR      (UART_BASE + 0x00)
-#define UART_FR      (UART_BASE + 0x06)
+#define PL011_BASE    ((volatile ULONG *)0x09000000UL)
+#define UART_DR      (PL011_BASE + 0x00)
+#define UART_FR      (PL011_BASE + 0x06)
 #define UART_FR_TXFF (1u << 5)
 #define UART_FR_RXFE (1u << 4)
 
@@ -92,45 +90,6 @@ static int my_strcmp(const char *s1, const char *s2)
     }
     return *(unsigned char*)s1 - *(unsigned char*)s2;
 }
-
-static int my_strlen(const char *s)
-{
-    int len = 0;
-    while (*s++)
-        len++;
-    return len;
-}
-
-static char* my_strcpy(char *dst, const char *src)
-{
-    char *ret = dst;
-    while ((*dst++ = *src++));
-    return ret;
-}
-
-static int my_atoi(const char *str)
-{
-    int result = 0;
-    int sign = 1;
-
-    while (*str == ' ' || *str == '\t')
-        str++;
-
-    if (*str == '-') {
-        sign = -1;
-        str++;
-    } else if (*str == '+') {
-        str++;
-    }
-
-    while (*str >= '0' && *str <= '9') {
-        result = result * 10 + (*str - '0');
-        str++;
-    }
-
-    return sign * result;
-}
-
 
 /* Live framebuffer test-pattern renderer, defined in gui/gui_demo.c */
 extern void draw_framebuffer_content(wl_surface_t *surface, fb_rect_t damage);
@@ -302,7 +261,6 @@ static void cmd_help(void)
     uart_puts("\r\n");
 }
 
-static int ramfs_ifs_init(const char *params) { (void)params; return 0; }
 
 /* MEM: the kernel heap (a bump allocator) and the page-frame pool that
  * Linux programs, the RAM disk and kernel stacks allocate from. */
@@ -328,8 +286,6 @@ static void cmd_mem(void)
 
 static void cmd_ifs(void)
 {
-    uart_puts("\r\n");
-    uart_puts("Loaded IFS drivers:\r\n");
     uart_puts("\r\n");
     ifs_list_drivers();
     uart_puts("\r\n");
@@ -470,7 +426,7 @@ static void check_report(const char *dev, const hpfs_check_t *c, int problems)
         kprintf("It stays read-only (marked as not shut down cleanly).\n");
 }
 
-/* AUTOCHECK (CONFIG.SYS IFS=...HPFS.IFS /AUTOCHECK:*): an HPFS volume left
+/* Like OS/2's HPFS.IFS /AUTOCHECK (always on here): an HPFS volume left
  * dirty by an unclean shutdown is checked as it's mounted; when it's
  * sound it's marked clean and mounted read-write. */
 static void autocheck(hpfs_mount_t *m)
@@ -786,7 +742,7 @@ static void execute_command(char *cmdline)
     else {
         uart_puts("\r\nBad command or file name: ");
         uart_puts(argv[0]);
-        uart_puts("\r\nType HELP for list of commands\r\n");
+        uart_puts("\r\nType HELP for the commands.\r\n");
         dos_cmd_rc = 1041;                             /* (SYS1041, as CMD.EXE) */
     }
 }
@@ -896,11 +852,7 @@ static void print_banner(void)
     uart_puts("| |_| |___) / /  / __/   |__   _|  __/>  <    \r\n");
     uart_puts(" \\___/|____/_/  |_____|     |_|  \\___/_/\\_\\  \r\n");
     uart_puts("\r\n");
-    uart_puts("  OS/2 Warp 4.52  -  ARM64 Bare-Metal Kernel\r\n");
-    uart_puts("  Target : QEMU virt  |  CPU : Cortex-A72\r\n");
-    uart_puts("  UART   : PL011 @ ");
-    uart_puthex(0x09000000UL);
-    uart_puts("\r\n\r\n");
+    uart_puts("  OS/2 Warp 4.52 for ARM64, QEMU virt\r\n\r\n");
 }
 
 /* Cmd+Escape (from the display window, not this serial console - see
@@ -989,13 +941,7 @@ static void kernel_shell(void)
     char buffer[256];
 
     uart_puts("\r\n");
-    uart_puts("OS/2 Command Prompt\r\n");
-    uart_puts("Type HELP for available commands\r\n");
-    uart_puts("Type IFS to list loaded filesystem drivers\r\n");
-    uart_puts("Type BASIC to start BASIC interpreter\r\n");
-    uart_puts("Type DESKTOP to start the graphical desktop\r\n");
-    uart_puts("Type DOSKEY to enable command history/macros (see HELP)\r\n");
-    uart_puts("\r\n");
+    uart_puts("Type HELP for the commands, DESKTOP for the desktop.\r\n\r\n");
 
     desktop_at_boot();
 
@@ -1027,13 +973,8 @@ void kernel_main(void)
 
     print_banner();
 
-    uart_puts("[KERNEL] Subsystems initializing...\r\n");
-
     mem_init(HEAP_START, HEAP_SIZE);
-    uart_puts("[MEM]    Allocator    : initialized\r\n");
-
     scheduler_init();
-    uart_puts("[SCHED]  Scheduler    : initialized\r\n");
 
     if (hyp_init() == 0)
         uart_puts("[HYP]    EL2 hypervisor : ready (type VM TEST)\r\n");
@@ -1043,77 +984,37 @@ void kernel_main(void)
     smp_init();                                    /* the other CPUs (kernel/src/smp.c) */
     kprintf("[SMP]    CPUs         : %d\n", smp_ncpus);
 
-    uart_puts("[IPC]    Semaphores   : stub\r\n");
-
-    uart_puts("[VFS]    Initializing VFS and filesystem drivers...\r\n");
     vfs_init();
-
-    uart_puts("[BLK]    Initializing block devices...\r\n");
     blk_init();
 
 
- /* IFS Loader Integration */
-    uart_puts("[IFS]    Initializing IFS loader...\r\n");
-    ifs_loader_init();
-
-    /* Register built-in filesystem drivers */
-    uart_puts("[IFS]    Registering ext4 driver...\r\n");
-    if (ifs_register_builtin("EXT4", ext4_init, ext4_get_fs()) == 0) {
-        uart_puts("[IFS]    ext4 driver registered successfully\r\n");
-    } else {
-        uart_puts("[IFS]    ERROR: Failed to register ext4 driver\r\n");
-    }
-
-    uart_puts("[IFS]    Registering FAT driver...\r\n");
-    if (ifs_register_builtin("FAT", fat32_init, &vfs_fat32_fs) == 0) {
-        uart_puts("[IFS]    FAT driver registered successfully\r\n");
-    } else {
-        uart_puts("[IFS]    ERROR: Failed to register FAT driver\r\n");
-    }
-
-    uart_puts("[IFS]    Registering HPFS driver...\r\n");
-    if (ifs_register_builtin("HPFS", hpfs_init, &vfs_hpfs_fs) == 0) {
-        uart_puts("[IFS]    HPFS driver registered successfully\r\n");
-    } else {
-        uart_puts("[IFS]    ERROR: Failed to register HPFS driver\r\n");
-    }
-
-    uart_puts("[IFS]    Registering btrfs driver...\r\n");
-    if (ifs_register_builtin("BTRFS", btrfs_init, btrfs_get_fs()) == 0) {
-        uart_puts("[IFS]    btrfs driver registered successfully\r\n");
-    } else {
-        uart_puts("[IFS]    ERROR: Failed to register btrfs driver\r\n");
-    }
-    if (ifs_register_builtin("F2FS", f2fs_init, f2fs_get_fs()) != 0)
-        uart_puts("[IFS]    ERROR: Failed to register f2fs driver\r\n");
-
-    /* RAMFS has nothing to probe: Linux programs get it on /tmp. */
-    if (ifs_register_builtin("RAMFS", ramfs_ifs_init, &vfs_ramfs) != 0)
-        uart_puts("[IFS]    ERROR: Failed to register RAMFS driver\r\n");
+    /* For the IFS command: the drivers are all built in. */
+    ifs_register_builtin("EXT4", ext4_get_fs());
+    ifs_register_builtin("FAT", &vfs_fat32_fs);
+    ifs_register_builtin("HPFS", &vfs_hpfs_fs);
+    ifs_register_builtin("BTRFS", btrfs_get_fs());
+    ifs_register_builtin("F2FS", f2fs_get_fs());
+    ifs_register_builtin("RAMFS", &vfs_ramfs);   /* nothing to probe: Linux programs get it on /tmp */
 
     /* Probe available devices with default settings. FAT mounts BOOT at
      * /BOOT; ext4 and btrfs try C: at /. Only the matching driver mounts. */
-    uart_puts("[IFS]    Loading drivers with default parameters...\r\n");
     fat32_init(NULL);
-    ext4_init("/CACHE:1024");
+    ext4_init(NULL);
     {                                   /* (C: may be f2fs: then btrfs needn't try) */
         blkdev_t *c = blkdev_get_by_name("disk0p2");
         if (!c) c = blkdev_get_by_name("C");
         if (c && f2fs_probe(c)) f2fs_init(NULL);
         else btrfs_init(NULL);
     }
-    hpfs_init("/CACHE:1024");   /* any HPFS volume -> /HPFS */
+    hpfs_init(NULL);            /* any HPFS volume -> /HPFS */
 
     /* CONFIG.SYS / UNIXROOT.
-     * Root is now mounted at "/" (see ext4_init/btrfs_init above - that
-     * mount IS drive C:, per unixroot.h). Load CONFIG.SYS from it if
-     * present, so "SET UNIXROOT=..." / "SET USER=..." there can steer the
-     * Unix-style directory tree unixroot_create_tree() lays down. */
+     * "/" (mounted above) is drive C: (unixroot.h). Its CONFIG.SYS, if
+     * any, sets UNIXROOT and USER for unixroot_create_tree(). */
     {
         extern void *mem_alloc(size_t size);
         extern void mem_free(void *ptr);
 
-        uart_puts("[CFG]    Loading CONFIG.SYS...\r\n");
 
         vfs_stat_t cfg_st;
         /* ext4/btrfs names are case-sensitive; try the OS/2 spelling first */
@@ -1168,11 +1069,6 @@ void kernel_main(void)
 
     /* The network: a virtio-net card, lwIP, an address from DHCP */
     net_init();
-
-    uart_puts("\r\n[KERNEL] Boot complete.\r\n");
-    uart_puts("[VFS]    Filesystem ready for mounting\r\n");
-    uart_puts("[IFS]    Type 'IFS' command to list loaded drivers\r\n");
-    uart_puts("\r\n");
 
     kbd_init();
 

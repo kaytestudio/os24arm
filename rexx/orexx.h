@@ -1,16 +1,16 @@
-/* ============================================================================
+/*
  * rexx/orexx.h  —  Object REXX Extensions
  *
  * Object-oriented extensions for REXX including classes, methods, and
  * message passing.
- * ========================================================================== */
+ */
 
 #ifndef OREXX_H
 #define OREXX_H
 
 #include "types.h"
 
-/* ── Object Model ────────────────────────────────────────────────────────── */
+/* Object Model */
 
 typedef struct ORexxObject   ORexxObject;
 typedef struct ORexxClass    ORexxClass;
@@ -51,19 +51,19 @@ struct ORexxMessage {
     uint32_t     arg_count;       /* Number of arguments */
 };
 
-/* ── Object Flags ────────────────────────────────────────────────────────── */
+/* Object Flags */
 
 #define OREXX_FLAG_IMMUTABLE  0x0001  /* Cannot modify object */
 #define OREXX_FLAG_FINALIZING 0x0002  /* Object being destroyed */
 
-/* ── Method Visibility ───────────────────────────────────────────────────── */
+/* Method Visibility */
 
 #define OREXX_METHOD_PUBLIC    0x0001
 #define OREXX_METHOD_PRIVATE   0x0002
 #define OREXX_METHOD_PROTECTED 0x0004
 #define OREXX_METHOD_ATTRIBUTE 0x0008  /* Auto-generated getter/setter */
 
-/* ── Core Object System API ──────────────────────────────────────────────── */
+/* Core Object System API */
 
 /* Object lifecycle */
 ORexxObject* orexx_object_new(ORexxClass *class);
@@ -91,7 +91,7 @@ ORexxObject* orexx_get_instance_var(ORexxObject *obj, const char *name);
 int          orexx_is_instance_of(ORexxObject *obj, ORexxClass *class);
 int          orexx_is_kind_of(ORexxObject *obj, ORexxClass *class);
 
-/* ── Built-in Classes ────────────────────────────────────────────────────── */
+/* Built-in Classes */
 
 extern ORexxClass *orexx_class_Object;
 extern ORexxClass *orexx_class_Class;
@@ -100,7 +100,7 @@ extern ORexxClass *orexx_class_Array;
 extern ORexxClass *orexx_class_Directory;
 extern ORexxClass *orexx_class_Method;
 
-/* ── Object REXX Runtime ─────────────────────────────────────────────────── */
+/* Object REXX Runtime */
 
 void orexx_init(void);           /* Initialize Object REXX subsystem */
 void orexx_shutdown(void);       /* Cleanup Object REXX subsystem */

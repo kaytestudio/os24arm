@@ -1,8 +1,8 @@
-/* ============================================================================
- * tools/makeexe.c  —  Simple EXE Builder
+/*
+ * lx/makeexe.c - an LX EXE from separate code and data binaries
  *
  * Usage: makeexe code.bin data.bin output.exe entry_offset
- * ========================================================================== */
+ */
 
 #include "lxformat.h"
 #include <stdio.h>
@@ -67,23 +67,17 @@ int main(int argc, char **argv)
     uint8_t *data = read_file(data_path, &data_size);
     if (!data) { free(code); return 1; }
 
-    printf("Creating executable...\n");
-    printf("  Code:   %s (%ld bytes)\n", code_path, code_size);
-    printf("  Data:   %s (%ld bytes)\n", data_path, data_size);
-    printf("  Output: %s\n", output);
-    printf("  Entry:  0x%X\n", entry_offset);
-
     int result = lx_create_exe(output, code, (uint32_t)code_size, data, (uint32_t)data_size,
                                 entry_offset, 0x10000);
 
     free(code);
     free(data);
 
-    if (result == 0) {
-        printf("Successfully created %s\n", output);
-    } else {
-        printf("Failed to create executable\n");
-    }
+    if (result == 0)
+        printf("%s: %ld bytes code, %ld bytes data, entry 0x%X\n",
+               output, code_size, data_size, entry_offset);
+    else
+        fprintf(stderr, "can't create %s\n", output);
 
     return result;
 }

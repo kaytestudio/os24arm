@@ -1,8 +1,8 @@
-/* ============================================================================
- * tools/lxbuild.c  —  LX Executable Builder Command-Line Tool
+/*
+ * lx/lxbuild.c - the general LX builder (lxbuild -h)
  *
  * Usage: lxbuild [options] -o output.exe input.bin
- * ========================================================================== */
+ */
 
 #include "lxformat.h"
 #include <stdio.h>
@@ -12,7 +12,6 @@
 
 static void print_usage(const char *prog)
 {
-    printf("LX Executable Builder for OS/2 Warp ARM64\n\n");
     printf("Usage: %s [options] -o output input.bin\n\n", prog);
     printf("Options:\n");
     printf("  -o, --output FILE       Output file (required)\n");
@@ -284,11 +283,10 @@ int main(int argc, char **argv)
     if (data) free(data);
     
     if (result == 0) {
-        if (verbose) {
-            printf("\nSuccessfully created %s\n", output);
-        }
+        if (verbose)
+            printf("wrote %s\n", output);
     } else {
-        fprintf(stderr, "\nFailed to create %s\n", output);
+        fprintf(stderr, "can't create %s\n", output);
     }
     
     return result;

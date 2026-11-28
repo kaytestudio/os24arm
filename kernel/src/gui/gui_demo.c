@@ -1,8 +1,3 @@
-/**
- * @file gui_demo.c
- * @brief GUI Demo for OS/2 Warp ARM64
- */
-
 #include "gui/framebuffer.h"
 #include "gui/wayland.h"
 #include "uart.h"
@@ -60,9 +55,6 @@ static void draw_desktop_icons(void)
     fb_drawstring(50, 320, "Network", WPS_TEXT_WHITE, WPS_DESKTOP_BG);
 }
 
-/**
- * @brief Convert a non-negative integer to a decimal string (no libc)
- */
 static char *itoa_dec(int value, char *out)
 {
     if (value == 0) {
@@ -150,9 +142,6 @@ static void draw_flat_background(wl_surface_t *surface, fb_rect_t damage)
     wl_buf_fillrect(surface, 0, 0, surface->width, surface->height, WPS_WINDOW_BG);
 }
 
-/**
- * @brief Draw the mouse cursor.
- */
 static void draw_cursor(void)
 {
     /* Simple 11x16 arrow cursor using uint16_t for proper bit width */
@@ -191,16 +180,9 @@ static void draw_cursor(void)
     }
 }
 
-/**
- * @brief Main GUI demo
- */
 void gui_demo_run(void)
 {
-    kprintf("\r\n");
-    kprintf("═══════════════════════════════════════════════════════════\r\n");
-    kprintf(" OS/2 Warp ARM64 - GUI Demo\r\n");
-    kprintf("═══════════════════════════════════════════════════════════\r\n");
-    kprintf("\r\n");
+    kprintf("\r\nOS/2 Warp ARM64 - GUI demo\r\n\r\n");
 
     fb_init();
 
