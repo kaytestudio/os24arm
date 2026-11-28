@@ -475,13 +475,6 @@ static int unixroot_folder(const char *vfs_path)
     if (vfs_path[0] != '/') return 0;
     if (root[1]) {                                     /* UNIXROOT on another drive */
         int k = under(vfs_path, root);
-#ifdef OS2_API_SKIP_LAZY_INIT                          /* (the kernel's own VFS: its JOINs) */
-        const char *mp, *fs;
-        for (int i = 0; k <= 0 && vfs_mount_info(i, &mp, &fs) == VFS_OK; i++) {
-            const char *t = vfs_mount_join_target(i);  /* or a JOIN of that drive */
-            if (t && strcmp(t, root) == 0) k = under(vfs_path, mp);
-        }
-#endif
         if (k <= 0) return 0;
         vfs_path += k;
         if (vfs_path[0] != '/') return 0;
@@ -491,6 +484,20 @@ static int unixroot_folder(const char *vfs_path)
         while (*b && (*a | 0x20) == *b) { a++; b++; }
         if (!*b && !*a) return 1;
     }
+    return 0;
+}
+
+/* Is vfs_path inside a JOIN (JOIN D: C:\D)? Nothing is hidden there:
+ * it's for seeing what's on the drive. */
+static int in_join(const char *vfs_path)
+{
+#ifdef OS2_API_SKIP_LAZY_INIT                          /* (the kernel's own VFS) */
+    const char *mp, *fs;
+    for (int i = 0; vfs_mount_info(i, &mp, &fs) == VFS_OK; i++)
+        if (vfs_mount_join_target(i) && under(vfs_path, mp) > 0) return 1;
+#else
+    (void)vfs_path;
+#endif
     return 0;
 }
 
@@ -548,7 +555,8 @@ static APIRET find_next_locked(find_state_t *fs, FILEFINDBUF *buffer, uint32_t *
         if (vfs_stat(full, &st) != VFS_OK) continue;
 
         fill_findbuf(buffer, &st, ent.name);
-        if (unixroot_folder(full)) buffer->attributes |= VFS_ATTR_HIDDEN | VFS_ATTR_SYSTEM;
+        if (in_join(full)) buffer->attributes &= ~(VFS_ATTR_HIDDEN | VFS_ATTR_SYSTEM);
+        else if (unixroot_folder(full)) buffer->attributes |= VFS_ATTR_HIDDEN | VFS_ATTR_SYSTEM;
         if (count) *count = 1;
         return NO_ERROR;
     }
@@ -622,7 +630,8 @@ APIRET DosQueryPathInfo(const char *filename, uint32_t info_level, FILESTATUS *i
     info->file_size = st.size;
     info->alloc_size = st.size;
     info->attributes = vfs_to_os2_attrs(st.attrs);
-    if (unixroot_folder(resolved)) info->attributes |= VFS_ATTR_HIDDEN | VFS_ATTR_SYSTEM;
+    if (in_join(resolved)) info->attributes &= ~(VFS_ATTR_HIDDEN | VFS_ATTR_SYSTEM);
+    else if (unixroot_folder(resolved)) info->attributes |= VFS_ATTR_HIDDEN | VFS_ATTR_SYSTEM;
     return NO_ERROR;
 }
 
