@@ -23,10 +23,12 @@ The kernel links the whole set as the `hidpi_display` library
 into physical, through the driver's blitter and glyph renderer - the
 compositor's surfaces, cursor and decorations all go through them, so
 everything scales together. The scale comes from the computed metrics at
-`fb_init` (96 DPI fallback: 1, what QEMU's virtio-gpu and ramfb land on;
-a real panel's EDID scales up), or `GUI <n>` (1-8) pins it for the
-desktop command. `fb_get_width_logical`/`fb_get_height_logical` give the
-screen size in those logical coordinates.
+`fb_init`: the panel's size is the real EDID when the display has one
+(virtio-gpu's GET_EDID, `kernel/src/gui/virtio_gpu.c`, checksummed
+through `edid_parse_base`), else the 96 DPI fallback, which QEMU's
+virtio-gpu and ramfb land on (scale 1). `GUI <n>` (1-8) pins the scale
+for the desktop command. `fb_get_width_logical`/`fb_get_height_logical`
+give the screen size in those logical coordinates.
 
 ## Scaling
 
@@ -47,7 +49,10 @@ them: the kernel's entry code (`kernel/src/boot.S`) drops the registers
 it is entered with, so a boot stub's handoff pointer (UEFI or DTB) has
 to be parked in a fixed symbol before the drop to EL1. After that,
 `gop_hook_install()` + `gop_hook_mode()` or `simplefb_from_fdt()` do the
-rest, and the EDID block a stub found rides along.
+rest, and the EDID block a stub found rides along. A third, already
+running path: virtio-gpu's `VIRTIO_GPU_CMD_GET_EDID`
+(`virtio_gpu_get_edid`), negotiated as `VIRTIO_GPU_F_EDID`, feeds the
+display's EDID straight into the metrics at `fb_init`.
 
 ## MAIR and the framebuffer mapping
 

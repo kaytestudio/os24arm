@@ -14,6 +14,7 @@
 #include "types.h"
 #include "uart.h"
 #include "kprintf.h"
+#include "string.h"
 #include "gui/ramfb.h"
 #include "gui/virtio_gpu.h"
 #include "fb_blit.h"
@@ -50,6 +51,19 @@ typedef struct {
 } framebuffer_t;
 
 static framebuffer_t fb = {0};
+
+/* The display's EDID base block, captured at fb_init_driver (see above). */
+static uint8_t g_edid[128];
+static bool g_edid_valid;
+
+/* The EDID fb_init consumes, if the display had one. */
+bool fb_get_edid(uint8_t out[128])
+{
+    if (!g_edid_valid || !out)
+        return false;
+    memcpy(out, g_edid, sizeof(g_edid));
+    return true;
+}
 
 /* A size the memory has room for, and no smaller than usable */
 static void fit_size(uint32_t *w, uint32_t *h)
@@ -109,6 +123,12 @@ bool fb_init_driver(void)
     fb.height = (int)hh;
     fb.stride = fb.width * 4;
     fb.initialized = true;
+
+    /* The display's EDID (virtio-gpu's GET_EDID, when the device offers
+     * the feature): gui/framebuffer.c's fb_init reads the panel's mm
+     * size from it for the HiDPI metrics. ramfb has none, and those
+     * fall back to 96 DPI then. */
+    g_edid_valid = virtio_gpu_get_edid(g_edid);
 
     /* Clear screen to black */
     for (int i = 0; i < fb.cap_w * fb.cap_h; i++) {

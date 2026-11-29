@@ -35,6 +35,7 @@ typedef unsigned long uint64_t;
 #define VIRTIO_MMIO_MAGIC_VALUE         0x000
 #define VIRTIO_MMIO_VERSION             0x004
 #define VIRTIO_MMIO_DEVICE_ID           0x008
+#define VIRTIO_MMIO_DEVICE_FEATURES     0x010
 #define VIRTIO_MMIO_DEVICE_FEATURES_SEL 0x014
 #define VIRTIO_MMIO_DRIVER_FEATURES     0x020
 #define VIRTIO_MMIO_DRIVER_FEATURES_SEL 0x024
@@ -68,7 +69,10 @@ typedef unsigned long uint64_t;
  * timer, but it prevents a missing or misconfigured GPU from hanging boot. */
 #define GPU_CTRLQ_TIMEOUT  100000000UL
 
-/* virtio-gpu control queue command types (include/uapi/linux/virtio_gpu.h) */
+/* virtio-gpu control queue command types (include/uapi/linux/virtio_gpu.h).
+ * GET_CAPSET_INFO (0x0108), GET_CAPSET (0x0109) and GET_EDID (0x010A)
+ * sit between the ones here that matter; only GET_EDID is used, for the
+ * display's EDID (VIRTIO_GPU_F_EDID, feature bit 1 of word 0). */
 #define VIRTIO_GPU_CMD_GET_DISPLAY_INFO         0x0100
 #define VIRTIO_GPU_CMD_RESOURCE_CREATE_2D       0x0101
 #define VIRTIO_GPU_CMD_RESOURCE_UNREF           0x0102
@@ -76,9 +80,15 @@ typedef unsigned long uint64_t;
 #define VIRTIO_GPU_CMD_RESOURCE_FLUSH           0x0104
 #define VIRTIO_GPU_CMD_TRANSFER_TO_HOST_2D      0x0105
 #define VIRTIO_GPU_CMD_RESOURCE_ATTACH_BACKING  0x0106
+#define VIRTIO_GPU_CMD_GET_EDID                 0x010A
 
 #define VIRTIO_GPU_RESP_OK_NODATA        0x1100
 #define VIRTIO_GPU_RESP_OK_DISPLAY_INFO  0x1101
+#define VIRTIO_GPU_RESP_OK_EDID          0x1104
+
+/* Feature bit 1 of word 0: the device serves GET_EDID. Offered only when
+ * the device advertises it; otherwise the command would error. */
+#define VIRTIO_GPU_F_EDID                1
 
 /* Memory byte order B,G,R,X (X = ignored padding, not real alpha) -
  * matches FB_COLOR()'s 0xAARRGGBB value stored little-endian, and what
@@ -188,6 +198,21 @@ typedef struct {
     uint32_t              resource_id;
     uint32_t              padding;
 } virtio_gpu_resource_flush_t;
+
+/* GET_EDID for scanout 0; the response's first 128 bytes are the EDID
+ * base block (driving the HiDPI metrics, see drivers/display/edid.h). */
+typedef struct {
+    virtio_gpu_ctrl_hdr_t hdr;
+    uint32_t              scanout;
+    uint32_t              padding;
+} virtio_gpu_cmd_get_edid_t;
+
+typedef struct {
+    virtio_gpu_ctrl_hdr_t hdr;
+    uint32_t              size;
+    uint32_t              padding;
+    uint8_t               edid[1024];
+} virtio_gpu_resp_edid_t;
 #pragma pack(pop)
 
 typedef struct {
@@ -201,6 +226,7 @@ typedef struct {
 
 static vgpu_dev_t g_gpu;
 static bool     g_available = false;
+static bool     g_edid_ok   = false;
 static uint32_t g_stride    = 0;
 static uint32_t g_res       = GPU_RESOURCE_ID;   /* the resource on the scanout now */
 
@@ -328,12 +354,14 @@ bool virtio_gpu_probe(void)
     mmio_write(base, VIRTIO_MMIO_STATUS, VIRTIO_CONFIG_S_ACKNOWLEDGE);
     mmio_write(base, VIRTIO_MMIO_STATUS, VIRTIO_CONFIG_S_ACKNOWLEDGE | VIRTIO_CONFIG_S_DRIVER);
 
-    /* Negotiate only VIRTIO_F_VERSION_1 (feature bit 32 = word 1, bit 0) -
-     * in particular no VIRTIO_GPU_F_VIRGL (bit 0 of word 0) yet, and no
+    /* Negotiate VIRTIO_F_VERSION_1 (feature bit 32 = word 1, bit 0), and
+     * VIRTIO_GPU_F_EDID (word 0, bit 1) when the device offers it - in
+     * particular no VIRTIO_GPU_F_VIRGL (bit 0 of word 0) yet, and no
      * EVENT_IDX/PACKED, keeping the plain split-ring layout above valid. */
     mmio_write(base, VIRTIO_MMIO_DEVICE_FEATURES_SEL, 0);
+    g_edid_ok = !!(mmio_read(base, VIRTIO_MMIO_DEVICE_FEATURES) & (1u << VIRTIO_GPU_F_EDID));
     mmio_write(base, VIRTIO_MMIO_DRIVER_FEATURES_SEL, 0);
-    mmio_write(base, VIRTIO_MMIO_DRIVER_FEATURES, 0);
+    mmio_write(base, VIRTIO_MMIO_DRIVER_FEATURES, g_edid_ok ? (1u << VIRTIO_GPU_F_EDID) : 0);
     mmio_write(base, VIRTIO_MMIO_DRIVER_FEATURES_SEL, 1);
     mmio_write(base, VIRTIO_MMIO_DRIVER_FEATURES, 1); /* bit 0 of word 1 */
 
@@ -388,6 +416,29 @@ bool virtio_gpu_host_size(uint32_t *w, uint32_t *h)
         return false;
     *w = di.pmodes[0].r.width;
     *h = di.pmodes[0].r.height;
+    return true;
+}
+
+/* The display's EDID base block (scanout 0, VIRTIO_GPU_CMD_GET_EDID):
+ * 128 bytes out, checksum-valid data as the monitor presented it, for
+ * the HiDPI metrics' panel size. False when the device has no EDID
+ * feature (ramfb, old QEMU), the command failed, or the block is short. */
+bool virtio_gpu_get_edid(uint8_t out[VIRTIO_GPU_EDID_SIZE])
+{
+    if (!g_gpu.ready || !g_edid_ok || !out) return false;
+
+    static virtio_gpu_cmd_get_edid_t cmd;
+    static virtio_gpu_resp_edid_t resp;
+    memset(&cmd, 0, sizeof(cmd));
+    memset(&resp, 0, sizeof(resp));
+    cmd.scanout = GPU_SCANOUT_ID;
+
+    if (!gpu_ctrlq_submit(&cmd, sizeof(cmd), &resp, sizeof(resp)) ||
+        resp.hdr.type != VIRTIO_GPU_RESP_OK_EDID || resp.size < VIRTIO_GPU_EDID_SIZE) {
+        uart_puts("[GPU] GET_EDID failed or short\r\n");
+        return false;
+    }
+    memcpy(out, resp.edid, VIRTIO_GPU_EDID_SIZE);
     return true;
 }
 

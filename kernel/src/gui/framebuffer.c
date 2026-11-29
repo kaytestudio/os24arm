@@ -1,5 +1,6 @@
 #include "gui/framebuffer.h"
 #include "hidpi_display.h"
+#include "edid.h"
 #include "fb_blit.h"
 #include "fb_glyph.h"
 #include "kprintf.h"
@@ -7,6 +8,7 @@
 
 /* Forward declare from virtiofb.c */
 extern bool fb_init_driver(void);
+extern bool fb_get_edid(uint8_t out[EDID_BLOCK_SIZE]);
 extern void fb_fill_rect(int x, int y, int w, int h, uint32_t color);
 extern void fb_clear_screen(uint32_t color);
 extern int fb_width(void);
@@ -115,17 +117,28 @@ void fb_init(void)
     fb_init_driver();
     kprintf("[FB] Framebuffer initialized: %dx%d\r\n", fb_get_width(), fb_get_height());
 
-    /* The display driver's HiDPI metrics (drivers/display): virtio-gpu
-     * and ramfb report no EDID or panel size, so the 96 DPI fallback
-     * applies and the metrics land on scale 1; a real panel's EDID
-     * would scale up. GUI <n> pins the scale instead (fb_set_gui_scale
-     * before fb_init). */
+    /* The display driver's HiDPI metrics (drivers/display): the panel's
+     * size comes from the display's EDID (virtio-gpu's GET_EDID, parsed
+     * and checksummed by edid_parse_base); without one (ramfb, old QEMU)
+     * the 96 DPI fallback applies and the scale lands on 1. GUI <n>
+     * pins the scale instead (fb_set_gui_scale before fb_init). */
     display_mode_t mode = { 0 };
     hidpi_metrics_t metrics;
     mode.width_px = (uint32_t)fb_get_width();
     mode.height_px = (uint32_t)fb_get_height();
     mode.stride_bytes = mode.width_px * 4U;
-    hidpi_96dpi_fallback(&mode);
+
+    const char *mm_source = "96 DPI fallback";
+    uint8_t edid[EDID_BLOCK_SIZE];
+    edid_info_t edid_info;
+    if (fb_get_edid(edid) && edid_parse_base(edid, &edid_info) &&
+        edid_info.width_mm && edid_info.height_mm) {
+        mode.width_mm = edid_info.width_mm;
+        mode.height_mm = edid_info.height_mm;
+        mm_source = "EDID";
+    }
+    if (!mode.width_mm || !mode.height_mm)
+        hidpi_96dpi_fallback(&mode);
 
     gui_scale = 1;
     if (hidpi_compute_metrics(&mode, &metrics))
@@ -138,8 +151,8 @@ void fb_init(void)
     if (gui_scale < 1U)
         gui_scale = 1U;
 
-    kprintf("[FB] HiDPI: scale x%u, logical %dx%d\r\n",
-            gui_scale, fb_get_width_logical(), fb_get_height_logical());
+    kprintf("[FB] HiDPI: scale x%u (from %s), logical %dx%d\r\n",
+            gui_scale, mm_source, fb_get_width_logical(), fb_get_height_logical());
 }
 
 void fb_clear(fb_color_t color)
