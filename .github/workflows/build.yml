@@ -116,6 +116,15 @@ jobs:
       - name: Install build dependencies
         run: ci/scripts/install-deps-linux.sh
 
+      # The os2x86-arm64 suite: zig (pip) builds the emulator for
+      # aarch64-linux-musl - what the OS ships - and qemu-user-static
+      # runs OS2TEST.EXE under it.
+      - name: Install zig and qemu-user
+        run: |
+          sudo apt-get install -y --no-install-recommends qemu-user-static
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          PIP_BREAK_SYSTEM_PACKAGES=1 pip3 install --user ziglang
+
       - name: Run the host test suites
         # tee + pipefail: the step keeps its exit code, and the full
         # output lands in a log file the next step can upload when

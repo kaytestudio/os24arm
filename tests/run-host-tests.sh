@@ -9,7 +9,7 @@
 # tests/README.md indexes those.
 #
 # Usage: tests/run-host-tests.sh [suite ...]
-#   no arguments: every suite (display ext4 f2fs os2x86 a64)
+#   no arguments: every suite (display ext4 f2fs os2x86 os2x86-arm64 a64)
 
 set -u
 
@@ -45,8 +45,10 @@ llvm_tools_ok() {
 PASS=0 FAIL=0 SKIP=0
 FAILED=""
 
+# Exit 2 = the suite skipped itself and printed the reason (the
+# os2x86-arm64 suite builds anyway and only skips its qemu run).
 run_suite() {
-    local name="$1" skip="$2"; shift 2
+    local name="$1" skip="$2" rc; shift 2
     echo
     echo "=== $name ==="
     if [ -n "$skip" ]; then
@@ -55,13 +57,18 @@ run_suite() {
     elif "$@"; then
         PASS=$((PASS + 1))
     else
-        FAIL=$((FAIL + 1))
-        FAILED="$FAILED $name"
-        echo "FAILED: $name"
+        rc=$?
+        if [ $rc -eq 2 ]; then
+            SKIP=$((SKIP + 1))
+        else
+            FAIL=$((FAIL + 1))
+            FAILED="$FAILED $name"
+            echo "FAILED: $name"
+        fi
     fi
 }
 
-ALL="display ext4 f2fs os2x86 a64"
+ALL="display ext4 f2fs os2x86 os2x86-arm64 a64"
 WANT="$*"
 [ $# -eq 0 ] && WANT="$ALL"
 
@@ -82,7 +89,7 @@ fi
 
 if suite_wanted ext4; then
     R=""
-    clang_ok || R="no clang (PATH or \$CC, e.g. CC=clang-17)"
+    cc_ok || R="no C compiler (clang, cc or gcc)"
     [ -z "$R" ] && { e2fsprogs_ok || R="e2fsprogs (mkfs.ext4) not found"; }
     run_suite "ext4: driver against mke2fs and e2fsck" "$R" \
         scripts/test_ext4_driver.sh
@@ -90,7 +97,7 @@ fi
 
 if suite_wanted f2fs; then
     R=""
-    clang_ok || R="no clang (PATH or \$CC, e.g. CC=clang-17)"
+    cc_ok || R="no C compiler (clang, cc or gcc)"
     run_suite "f2fs: driver self-consistency" "$R" \
         scripts/test_f2fs_driver.sh
 fi
@@ -102,6 +109,15 @@ if suite_wanted os2x86; then
     [ -z "$R" ] && { have python3 || R="python3 not found"; }
     run_suite "os2x86: emulator test program" "$R" \
         userland/os2x86/test/run-tests.sh
+fi
+
+if suite_wanted os2x86-arm64; then
+    # The suite builds the aarch64 emulator unconditionally and skips (rc 2)
+    # only its qemu run when no qemu-aarch64 is installed.
+    R=""
+    have python3 || R="python3 not found"
+    run_suite "os2x86-arm64: the emulator built for aarch64, run under qemu" "$R" \
+        scripts/test_os2x86_arm64.sh
 fi
 
 if suite_wanted a64; then
