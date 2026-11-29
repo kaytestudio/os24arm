@@ -121,6 +121,7 @@ lldb build/os2warp_kernel -o "gdb-remote 1234"
 
 | | |
 |---|---|
+| `tests/run-host-tests.sh` | the host-side suites below in one command, each skipped with the reason when its tools are missing |
 | `userland/build-tests.sh` | builds the Linux-ABI test programs (`userland/tests`: processes, threads, signals, IPC, ptys, `/proc`, demand paging, Wayland, wlroots); run them with `RUNELF \h\name` |
 | `userland/os2x86/test/run-tests.sh` | the x86 emulator on the build machine: a freestanding test program, and with OpenWatcom (`WATCOM`, or unpacked in `build/os2x86-test/ow`) real C, C++, conio, DLL, mouse and 12 headless Presentation Manager programs, scripted and their output checked |
 | `scripts/test_ext4_driver.sh` | the ext4 write path against `mke2fs`/`e2fsck`/`debugfs` |
@@ -169,6 +170,7 @@ os24arm/
 │   ├── rpm/               package specs, patches, macros, source checksums
 │   └── tests/             Linux-ABI test programs
 ├── scripts/               desktop.sh, run-vm.sh, disk and stick image builders, checkers
+├── tests/                 the host-side test suites in one command (tests/README.md indexes all of them)
 ├── rexx/                  an early REXX experiment (linked, unused: userland/apps/rexx.c is the REXX)
 ├── tools/kcc/             the Kayte C Compiler (an alternative cross-compiler, -DUSE_KCC=ON)
 ├── kayte/                 the Kayte language toolchain (Free Pascal, separate)

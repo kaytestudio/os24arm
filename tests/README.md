@@ -1,0 +1,26 @@
+# Tests
+
+`run-host-tests.sh` here runs every host-side suite in one command,
+skipping (with the reason) the ones whose toolchain isn't installed.
+docs/building.md's Tests section covers the same ground from the build's
+point of view.
+
+## Host suites
+
+| Suite | Checks | Needs |
+|---|---|---|
+| `display` | drivers/display unit tests: HiDPI metrics and the 96 DPI fallback, EDID/CTA-861 parsing, the DDC bit-bang against a simulated open-drain bus, GOP and device-tree handoffs, blitter clipping, fractional-scale seams, damage tracking, glyphs | any C compiler |
+| `ext4` | fs/ext4 read/write against an image made by mke2fs, then `e2fsck -f` as the independent oracle | clang, e2fsprogs |
+| `f2fs` | fs/f2fs formats its own image, writes, remounts and re-reads (self-consistency; no fsck.f2fs oracle exists) | clang |
+| `os2x86` | the x86 emulator runs OS2TEST.EXE; real OpenWatcom C, C++, DLL and PM programs when OpenWatcom is there | cc, clang, python3 |
+| `a64` | DEBUG's U and A against llvm-objdump/llvm-mc: the kernel's every instruction, FP/SIMD included, plus 150000 random encodings | cc, LLVM tools, python3 |
+
+Pick suites by name: `tests/run-host-tests.sh ext4 f2fs`.
+
+## Kernel-side (needs QEMU)
+
+- `scripts/run-vm.sh --test` boots the kernel and checks the hypervisor's `VM TEST` output.
+- The userland tests (processes, threads, signals, IPC, ptys, /proc, demand paging, Wayland) build with `userland/build-tests.sh` onto the C: test disk and run with `RUNELF \h\name` at the console.
+- The desktop, shell and DEBUG commands are exercised on the serial console and the GUI run targets (`make run`, `run-gui`, `run-vm`).
+
+CI (`.github/workflows/build.yml`) builds the QEMU image and ISO on every push.

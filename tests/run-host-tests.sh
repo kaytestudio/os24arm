@@ -1,0 +1,109 @@
+#!/bin/bash
+# tests/run-host-tests.sh - runs every test suite that works on the build
+# machine, in one command. A suite whose toolchain is missing is skipped
+# with the reason instead of failing, so this is safe on a fresh machine:
+# whatever can run, runs, and the summary says what didn't. Exit status:
+# nonzero when a run suite failed.
+#
+# The kernel-side tests (VM TEST, the RUNELF programs) need the QEMU run;
+# tests/README.md indexes those.
+#
+# Usage: tests/run-host-tests.sh [suite ...]
+#   no arguments: every suite (display ext4 f2fs os2x86 a64)
+
+set -u
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+
+have() { command -v "$1" >/dev/null 2>&1; }
+
+cc_ok()    { have clang || have cc || have gcc; }
+# The ext4 and f2fs harness scripts compile with clang directly.
+clang_ok() { have clang; }
+e2fsprogs_ok() {
+    have mkfs.ext4 ||
+    [ -x /opt/homebrew/opt/e2fsprogs/sbin/mkfs.ext4 ] ||
+    [ -x /usr/local/opt/e2fsprogs/sbin/mkfs.ext4 ]
+}
+llvm_tools_ok() {
+    local L
+    L="$(brew --prefix llvm 2>/dev/null || echo /usr)/bin"
+    [ -x "$L/llvm-objdump" ] && [ -x "$L/llvm-mc" ]
+}
+
+PASS=0 FAIL=0 SKIP=0
+FAILED=""
+
+run_suite() {
+    local name="$1" skip="$2"; shift 2
+    echo
+    echo "=== $name ==="
+    if [ -n "$skip" ]; then
+        echo "SKIP: $skip"
+        SKIP=$((SKIP + 1))
+    elif "$@"; then
+        PASS=$((PASS + 1))
+    else
+        FAIL=$((FAIL + 1))
+        FAILED="$FAILED $name"
+        echo "FAILED: $name"
+    fi
+}
+
+ALL="display ext4 f2fs os2x86 a64"
+WANT="$*"
+[ $# -eq 0 ] && WANT="$ALL"
+
+suite_wanted() {
+    local w
+    for w in $WANT; do
+        [ "$w" = "$1" ] && return 0
+    done
+    return 1
+}
+
+if suite_wanted display; then
+    R=""
+    cc_ok || R="no C compiler (clang, cc or gcc)"
+    run_suite "display: HiDPI display driver unit tests" "$R" \
+        scripts/test_display_driver.sh
+fi
+
+if suite_wanted ext4; then
+    R=""
+    clang_ok || R="clang not found"
+    [ -z "$R" ] && { e2fsprogs_ok || R="e2fsprogs (mkfs.ext4) not found"; }
+    run_suite "ext4: driver against mke2fs and e2fsck" "$R" \
+        scripts/test_ext4_driver.sh
+fi
+
+if suite_wanted f2fs; then
+    R=""
+    clang_ok || R="clang not found"
+    run_suite "f2fs: driver self-consistency" "$R" \
+        scripts/test_f2fs_driver.sh
+fi
+
+if suite_wanted os2x86; then
+    R=""
+    cc_ok || R="no C compiler"
+    [ -z "$R" ] && { clang_ok || R="clang not found (cross-compiles the i386 test program)"; }
+    [ -z "$R" ] && { have python3 || R="python3 not found"; }
+    run_suite "os2x86: emulator test program" "$R" \
+        userland/os2x86/test/run-tests.sh
+fi
+
+if suite_wanted a64; then
+    R=""
+    cc_ok || R="no C compiler"
+    [ -z "$R" ] && { llvm_tools_ok || R="LLVM tools (llvm-objdump, llvm-mc) not found"; }
+    [ -z "$R" ] && { have python3 || R="python3 not found"; }
+    run_suite "a64: DEBUG's U and A against LLVM" "$R" \
+        dos/tests/test_a64.sh
+fi
+
+echo
+echo "=== Host suites: $PASS passed, $FAIL failed, $SKIP skipped ==="
+[ -n "$FAILED" ] && echo "failed:$FAILED"
+[ $FAIL -eq 0 ]
