@@ -13,7 +13,9 @@
 #        scanout; fwfb - boot with a DTB that carries a simple-
 #        framebuffer node (scripts/mk-fwfb-dtb.sh), the stand-in for a
 #        UEFI stub handoff: fb_init must adopt that buffer and leave
-#        the device untouched.
+#        the device untouched; fwfb-nogpu - the same handoff with NO
+#        virtio-gpu device at all, the real UEFI-boot shape: the
+#        adopted buffer is the only display there is.
 
 set -u
 
@@ -26,12 +28,19 @@ command -v qemu-system-aarch64 >/dev/null 2>&1 || {
     echo "qemu-system-aarch64 not found (Debian: apt install qemu-system-arm)" >&2; exit 1; }
 
 DTB=
-[ "$MODE" = fwfb ] && {
-    DTB="$BUILD/firmware-fb.dtb"
-    [ -f "$DTB" ] || { echo "$DTB missing - make it (scripts/mk-fwfb-dtb.sh)" >&2; exit 1; }
-}
-[ "$MODE" = virtio ] || [ "$MODE" = fwfb ] || {
-    echo "unknown mode: $MODE (virtio|fwfb)" >&2; exit 1; }
+case "$MODE" in
+    fwfb|fwfb-nogpu)
+        DTB="$BUILD/firmware-fb.dtb"
+        [ -f "$DTB" ] || { echo "$DTB missing - make it (scripts/mk-fwfb-dtb.sh)" >&2; exit 1; } ;;
+    virtio) ;;
+    *) echo "unknown mode: $MODE (virtio|fwfb|fwfb-nogpu)" >&2; exit 1 ;;
+esac
+
+# fwfb-nogpu: no virtio-gpu device at all - the adopted firmware buffer
+# is the only display. (The ${var@+"$var"} expansion keeps bash 3.2
+# happy about empty arrays under set -u.)
+GPU_OPT=(-device virtio-gpu-device)
+[ "$MODE" = fwfb-nogpu ] && GPU_OPT=()
 
 TMP="$(mktemp -d)"
 LOG="$TMP/console-$MODE.log"
@@ -114,7 +123,8 @@ qemu-system-aarch64 \
     -kernel "$KERNEL" \
     ${DTB:+-dtb "$DTB"} \
     -global virtio-mmio.force-legacy=false \
-    -device virtio-gpu-device -display none \
+    ${GPU_OPT[@]+"${GPU_OPT[@]}"} \
+    -display none \
     -serial mon:stdio \
     < "$TMP/in" > "$LOG" 2>&1 &
 QEMU_PID=$!
@@ -152,21 +162,23 @@ check "[FB] Framebuffer initialized"
 check "[FB] HiDPI"
 check "[WL] Compositor ready"
 check "Display this help"
-if [ "$MODE" = fwfb ]; then
-    # The firmware handoff: the node's mode was found, the buffer was
-    # adopted, and the device was left alone (the firmware owns the
-    # scanout - no scanout line of ours, no EDID query). An adopted
-    # display is a real display, so the desktop auto-start gate passes.
-    check "[FB] firmware framebuffer from DT: 1280x800"
-    check "[FB] adopting firmware framebuffer"
-    check "Starting the desktop"
-    check_not "[GPU] virtio-gpu 2D scanout ready"
-else
-    # The virtio-gpu device on CI's QEMU advertises EDID; if the capture
-    # stops working again, the HiDPI metrics silently drop to the 96 DPI
-    # fallback - so this one is worth a hard check.
-    check "[GPU] EDID captured"
-fi
+case "$MODE" in
+    fwfb|fwfb-nogpu)
+        # The firmware handoff: the node's mode was found, the buffer
+        # was adopted, and the device was left alone (the firmware
+        # owns the scanout). An adopted display is a real display, so
+        # the desktop auto-start gate passes.
+        check "[FB] firmware framebuffer from DT: 1280x800"
+        check "[FB] adopting firmware framebuffer"
+        check "Starting the desktop"
+        check_not "[GPU] virtio-gpu 2D scanout ready"
+        [ "$MODE" = fwfb ] || check_not "[GPU] virtio-gpu control queue ready" ;;
+    *)
+        # The virtio-gpu device on CI's QEMU advertises EDID; if the
+        # capture stops working again, the HiDPI metrics silently drop
+        # to the 96 DPI fallback - so this one is worth a hard check.
+        check "[GPU] EDID captured" ;;
+esac
 
 kill "$QEMU_PID" 2>/dev/null || true
 QEMU_PID=

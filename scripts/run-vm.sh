@@ -14,6 +14,11 @@
 #                the output, exit 0/1 (log kept in build/run-vm-test.log)
 #   --gdb        wait for a debugger on :1234
 #   --usb        add an xHCI controller + USB keyboard (drivers/usb/xhci.c)
+#   --fwfb       the firmware handoff instead of a device: a DTB with a
+#                simple-framebuffer node (scripts/mk-fwfb-dtb.sh makes it
+#                into build/) and no virtio-gpu - the kernel adopts the
+#                stub's buffer as the display, the real UEFI-boot shape.
+#                The desktop auto-starts on it; not with --wayland
 #   --wayland    a display window (virtio-gpu), USB keyboard + tablet, and a
 #                USB stick (HPFS, build/userland/stick.img, (re)made by
 #                userland/make-stick.sh when the programs change) with the
@@ -52,6 +57,7 @@ TEST_MODE=0
 GDB_OPT=()
 USB_OPT=()
 WAYLAND=0
+FWFB=0
 HVF=0
 
 while [ $# -gt 0 ]; do
@@ -61,10 +67,11 @@ while [ $# -gt 0 ]; do
         --test)     TEST_MODE=1 ;;
         --gdb)      GDB_OPT=(-s -S) ;;
         --usb)      USB_OPT=(-device qemu-xhci -device usb-kbd) ;;
+        --fwfb)     FWFB=1 ;;
         --wayland)  WAYLAND=1 ;;
         --hvf)      HVF=1 ;;
         --smp)      SMP="$2"; shift ;;
-        -h|--help)  sed -n '2,33p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h|--help)  sed -n '2,38p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "Unknown option: $1 (see --help)" >&2; exit 1 ;;
     esac
     shift
@@ -94,6 +101,20 @@ fi
 
 KERNEL="$BUILD/os2warp.img"
 [ -f "$KERNEL" ] || { echo "$KERNEL missing - run without --no-build" >&2; exit 1; }
+
+# The firmware handoff: a DTB whose simple-framebuffer node stands in
+# for the UEFI stub's (mk-fwfb-dtb.sh dumps QEMU's own tree and patches
+# it). No virtio-gpu is attached in this mode, so the adopted buffer is
+# the only display - what a real UEFI boot looks like to the kernel.
+FWFB_OPT=()
+if [ "$FWFB" = 1 ]; then
+    [ "$WAYLAND" = 0 ] || { echo "--fwfb and --wayland are two different displays; pick one" >&2; exit 1; }
+    command -v dtc >/dev/null 2>&1 || {
+        echo "--fwfb needs dtc (Debian: apt install device-tree-compiler)" >&2; exit 1; }
+    DTB="$BUILD/firmware-fb.dtb"
+    "$ROOT/scripts/mk-fwfb-dtb.sh" "$DTB" >/dev/null
+    FWFB_OPT=(-dtb "$DTB")
+fi
 DISK_OPT=()
 if [ "$USE_DISK" = 1 ] && [ -f "$BUILD/testdisk.img" ]; then
     DISK_OPT=(-drive "if=none,id=cdisk,file=$BUILD/testdisk.img,format=raw" -device virtio-blk-device,drive=cdisk)   # (C:: a real disk - its writes kept)
@@ -133,6 +154,7 @@ QEMU=(qemu-system-aarch64
       -m 2G
       -smp "${SMP:-4}"
       -kernel "$KERNEL"
+      "${FWFB_OPT[@]}"
       "${DISK_OPT[@]}"
       -serial mon:stdio
       -global virtio-mmio.force-legacy=false
