@@ -20,6 +20,10 @@
 extern const uint8_t vm_guest_hello_start[];
 extern const uint8_t vm_guest_hello_end[];
 
+/* Built-in fault-attribution guest (vm_guest_fault.S) */
+extern const uint8_t vm_guest_fault_start[];
+extern const uint8_t vm_guest_fault_end[];
+
 #define TEST_RAM_IPA   0x40000000UL
 #define TEST_RAM_SIZE  (2UL * 1024 * 1024)
 #define GUEST_UART     0x09000000UL   /* same spot as on the virt board */
@@ -130,6 +134,27 @@ static void cmd_vm_test(void)
     vm_loop(vm, &test_uart);
 }
 
+/* The fault-attribution guest: it announces the address of a store to
+ * unmapped IPA space before making it, and the host's stop line names
+ * the same IPA and PC. The smoke compares the two lines, so the
+ * stage-2 abort's attribution is checked, not trusted. */
+static void cmd_vm_fault(void)
+{
+    struct vm *vm = &test_vm;
+    size_t len = (size_t)(vm_guest_fault_end - vm_guest_fault_start);
+
+    if (vm_create(vm, TEST_RAM_IPA, TEST_RAM_SIZE) != 0 ||
+        vm_load(vm, TEST_RAM_IPA, vm_guest_fault_start, len) != 0) {
+        uart_puts("[VM] could not set up the fault guest\r\n");
+        return;
+    }
+    vm_set_entry(vm, TEST_RAM_IPA);
+    vm_pl011_init(&test_uart, vm, GUEST_UART, VGIC_IRQ_UART);
+
+    uart_puts("[VM] fault guest: a store to unmapped IPA; the stop line must name its address and PC\r\n");
+    vm_loop(vm, &test_uart);
+}
+
 void vm_print_status(void)
 {
     uart_puts("Hypervisor: ");
@@ -159,8 +184,15 @@ void cmd_vm(int argc, char **argv)
             return;
         }
         cmd_vm_test();
+    } else if (strcmp(argv[1], "FAULT") == 0) {
+        if (!hyp_available()) {
+            vm_print_status();
+            return;
+        }
+        cmd_vm_fault();
     } else {
         uart_puts("Usage: VM [STATUS]  - show hypervisor state\r\n");
         uart_puts("       VM TEST      - boot the built-in test guest (Ctrl-] stops it)\r\n");
+        uart_puts("       VM FAULT     - boot a guest that touches unmapped memory\r\n");
     }
 }
