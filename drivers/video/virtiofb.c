@@ -16,6 +16,7 @@
 #include "kprintf.h"
 #include "gui/ramfb.h"
 #include "gui/virtio_gpu.h"
+#include "fb_blit.h"
 
 /* Forward declare memory functions */
 extern void *mem_alloc(size_t size);
@@ -217,11 +218,15 @@ uint32_t fb_get_pixel(int x, int y)
 
 void fb_fill_rect(int x, int y, int w, int h, uint32_t color)
 {
-    for (int dy = 0; dy < h; dy++) {
-        for (int dx = 0; dx < w; dx++) {
-            fb_set_pixel(x + dx, y + dy, color);
-        }
-    }
+    /* Through the display driver's clipped blitter: row fills instead of
+     * a bounds-checked store per pixel (fb_clear walks this path every
+     * frame). Colors are already packed XRGB, which blit_pack passes
+     * through unchanged. */
+    if (!fb.initialized || w <= 0 || h <= 0)
+        return;
+    blit_surface_t s = { fb.backbuffer, (uint32_t)fb.width, (uint32_t)fb.height,
+                         (uint32_t)fb.stride, BLIT_FMT_XRGB8888 };
+    blit_fill_rect(&s, (blit_rect_px_t){ x, y, (uint32_t)w, (uint32_t)h }, color);
 }
 
 void fb_clear_screen(uint32_t color)

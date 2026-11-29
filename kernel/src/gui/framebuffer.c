@@ -1,15 +1,17 @@
 #include "gui/framebuffer.h"
 #include "hidpi_display.h"
+#include "fb_blit.h"
+#include "fb_glyph.h"
 #include "kprintf.h"
 #include "string.h"
 
 /* Forward declare from virtiofb.c */
 extern bool fb_init_driver(void);
-extern void fb_set_pixel(int x, int y, uint32_t color);
 extern void fb_fill_rect(int x, int y, int w, int h, uint32_t color);
 extern void fb_clear_screen(uint32_t color);
 extern int fb_width(void);
 extern int fb_height(void);
+extern uint32_t *fb_get_buffer(void);
 
 /* 8x8 Font */
 static const uint8_t font_8x8[128][8] = {
@@ -69,6 +71,45 @@ static const uint8_t font_8x8[128][8] = {
     [','] = {0x00, 0x00, 0x00, 0x00, 0x00, 0x18, 0x18, 0x30},
 };
 
+/* The HiDPI scale the GUI primitives draw at, and the requested override
+ * (0 = follow the metrics; set before fb_init). */
+static uint32_t gui_scale_request;
+static uint32_t gui_scale = 1;
+
+void fb_set_gui_scale(uint32_t scale)
+{
+    gui_scale_request = scale;
+}
+
+uint32_t fb_gui_scale(void)
+{
+    return gui_scale;
+}
+
+int fb_get_width_logical(void)
+{
+    return fb_get_width() / (int)gui_scale;
+}
+
+int fb_get_height_logical(void)
+{
+    return fb_get_height() / (int)gui_scale;
+}
+
+/* The drawing buffer (virtiofb's back buffer) as a surface for the
+ * display driver's blitter (drivers/display/fb_blit.h). Every GUI
+ * primitive below draws through it: coordinates arrive in logical
+ * pixels and leave as scale-times-larger physical ones. */
+static bool gui_surface(blit_surface_t *s)
+{
+    s->base_virt = fb_get_buffer();
+    s->width_px = (uint32_t)fb_get_width();
+    s->height_px = (uint32_t)fb_get_height();
+    s->stride_bytes = s->width_px * 4U;
+    s->format = BLIT_FMT_XRGB8888;
+    return s->base_virt != 0 && s->width_px > 0U && s->height_px > 0U;
+}
+
 void fb_init(void)
 {
     fb_init_driver();
@@ -76,17 +117,29 @@ void fb_init(void)
 
     /* The display driver's HiDPI metrics (drivers/display): virtio-gpu
      * and ramfb report no EDID or panel size, so the 96 DPI fallback
-     * applies and the scale stays 1. Rendering switches on this once the
-     * GUI scales its widgets. */
+     * applies and the metrics land on scale 1; a real panel's EDID
+     * would scale up. GUI <n> pins the scale instead (fb_set_gui_scale
+     * before fb_init). */
     display_mode_t mode = { 0 };
     hidpi_metrics_t metrics;
     mode.width_px = (uint32_t)fb_get_width();
     mode.height_px = (uint32_t)fb_get_height();
     mode.stride_bytes = mode.width_px * 4U;
     hidpi_96dpi_fallback(&mode);
+
+    gui_scale = 1;
     if (hidpi_compute_metrics(&mode, &metrics))
-        kprintf("[FB] HiDPI: scale x%u, logical %ux%u\r\n",
-                metrics.integer_scale, metrics.logical_width, metrics.logical_height);
+        gui_scale = metrics.integer_scale;
+    if (gui_scale_request) {
+        gui_scale = gui_scale_request;
+        if (gui_scale > FB_GUI_SCALE_MAX)
+            gui_scale = FB_GUI_SCALE_MAX;
+    }
+    if (gui_scale < 1U)
+        gui_scale = 1U;
+
+    kprintf("[FB] HiDPI: scale x%u, logical %dx%d\r\n",
+            gui_scale, fb_get_width_logical(), fb_get_height_logical());
 }
 
 void fb_clear(fb_color_t color)
@@ -96,12 +149,26 @@ void fb_clear(fb_color_t color)
 
 void fb_putpixel(int x, int y, fb_color_t color)
 {
-    fb_set_pixel(x, y, color);
+    blit_surface_t s;
+    if (!gui_surface(&s))
+        return;
+    /* One logical pixel is a scale x scale block, bounded by the same
+     * edge rounding as rects (blit_logical_to_px). */
+    blit_rect_px_t r = blit_logical_to_px(
+        (blit_rect_logical_t){ (double)x, (double)y, 1.0, 1.0 }, (double)gui_scale);
+    blit_fill_rect(&s, r, color);
 }
 
 void fb_fillrect(const fb_rect_t *rect, fb_color_t color)
 {
-    fb_fill_rect(rect->x, rect->y, rect->width, rect->height, color);
+    blit_surface_t s;
+    if (!gui_surface(&s) || !rect || rect->width <= 0 || rect->height <= 0)
+        return;
+    blit_rect_px_t r = blit_logical_to_px(
+        (blit_rect_logical_t){ (double)rect->x, (double)rect->y,
+                               (double)rect->width, (double)rect->height },
+        (double)gui_scale);
+    blit_fill_rect(&s, r, color);
 }
 
 /**
@@ -119,24 +186,18 @@ const uint8_t *fb_get_glyph(char c)
 
 void fb_drawstring(int x, int y, const char *str, fb_color_t fg, fb_color_t bg)
 {
-    int cx = x;
-    int cy = y;
+    blit_surface_t s;
+    if (!gui_surface(&s))
+        return;
 
+    /* Each 8x8 cell scales whole (integer scale: exact, no seams), the
+     * cell background painted so text on a panel replaces it. Runs of
+     * same-color bits batch into one fill per span, not one per pixel. */
+    int cx = x;
     while (*str) {
         const uint8_t *glyph = font_8x8[(unsigned char)*str];
-
-        /* Draw character */
-        for (int row = 0; row < 8; row++) {
-            uint8_t bits = glyph[row];
-            for (int col = 0; col < 8; col++) {
-                if (bits & (1 << (7 - col))) {
-                    fb_set_pixel(cx + col, cy + row, fg);
-                } else {
-                    fb_set_pixel(cx + col, cy + row, bg);
-                }
-            }
-        }
-
+        fb_glyph_blit(&s, cx * (int)gui_scale, y * (int)gui_scale,
+                      glyph, 8, 8, 1, fg, bg, true, gui_scale);
         cx += 8;
         str++;
     }
@@ -156,14 +217,15 @@ void fb_draw_button(const fb_rect_t *rect, const char *text, bool pressed)
     fb_color_t top_left = pressed ? dark : light;
     fb_color_t bottom_right = pressed ? light : dark;
 
-    /* Draw borders */
+    /* Draw borders (one logical pixel thick, so they thicken with the
+     * scale like everything else) */
     for (int i = 0; i < rect->width; i++) {
-        fb_set_pixel(rect->x + i, rect->y, top_left);
-        fb_set_pixel(rect->x + i, rect->y + rect->height - 1, bottom_right);
+        fb_putpixel(rect->x + i, rect->y, top_left);
+        fb_putpixel(rect->x + i, rect->y + rect->height - 1, bottom_right);
     }
     for (int i = 0; i < rect->height; i++) {
-        fb_set_pixel(rect->x, rect->y + i, top_left);
-        fb_set_pixel(rect->x + rect->width - 1, rect->y + i, bottom_right);
+        fb_putpixel(rect->x, rect->y + i, top_left);
+        fb_putpixel(rect->x + rect->width - 1, rect->y + i, bottom_right);
     }
 
     /* Center text */

@@ -17,9 +17,16 @@ use only what it has.
 | Blitter and damage | `fb_blit.h/.c`, `fb_damage.h/.c`, `fb_glyph.h/.c` | Clipped XRGB8888/XBGR8888/RGB565 fills and copies, scaled 1-bit glyphs, dirty bounding boxes |
 
 The kernel links the whole set as the `hidpi_display` library
-(`kernel/CMakeLists.txt`) and reports the computed scale when the
-framebuffer comes up (`kernel/src/gui/framebuffer.c`). The GUI itself
-still draws at scale 1.
+(`kernel/CMakeLists.txt`). The in-kernel GUI draws in logical
+(scale-1) coordinates: `fb_putpixel`, `fb_fillrect` and `fb_drawstring`
+(`kernel/src/gui/framebuffer.c`) are the one seam where logical turns
+into physical, through the driver's blitter and glyph renderer - the
+compositor's surfaces, cursor and decorations all go through them, so
+everything scales together. The scale comes from the computed metrics at
+`fb_init` (96 DPI fallback: 1, what QEMU's virtio-gpu and ramfb land on;
+a real panel's EDID scales up), or `GUI <n>` (1-8) pins it for the
+desktop command. `fb_get_width_logical`/`fb_get_height_logical` give the
+screen size in those logical coordinates.
 
 ## Scaling
 
@@ -29,7 +36,9 @@ virtio-gpu and ramfb) gets `hidpi_96dpi_fallback()` and lands on a
 scale of exactly 1. The fractional scale snaps to 0.25 steps, and
 rectangle edges round at both ends (`blit_logical_to_px`), so adjacent
 logical panels at 1.25x or 1.5x share their boundary pixel: no 1-pixel
-gaps, no overlaps.
+gaps, no overlaps. The GUI's own scale is the metrics' integer one
+(glyph cells must scale whole); fractional scales still drive the
+rect math, and are what a real panel would get.
 
 ## Firmware handoff
 

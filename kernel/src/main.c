@@ -122,11 +122,31 @@ static void cmd_gui_wp4_background(wl_surface_t *surface, fb_rect_t damage)
     wl_buf_fillrect(surface, 0, 0, surface->width, surface->height, FB_COLOR(60, 60, 180));
 }
 
-static void cmd_gui(void)
+static void cmd_gui(int argc, char **argv)
 {
     uart_puts("\r\nStarting OS/2 Workplace Shell...\r\n");
+    /* GUI <n>: pin the HiDPI scale at n (1-8) instead of what the
+     * display metrics pick; plain GUI resets to the metrics. Window and
+     * cursor coordinates stay in logical pixels either way - the fb
+     * primitives scale them onto the screen. */
+    if (argc > 1) {
+        const char *a = argv[1];
+        int i = 0;
+        unsigned long n = 0;
+        while (a[i] >= '0' && a[i] <= '9') {
+            n = n * 10 + (unsigned long)(a[i] - '0');
+            i++;
+        }
+        if (i == 0 || a[i] != '\0' || n < 1 || n > FB_GUI_SCALE_MAX) {
+            uart_puts("Usage: GUI [scale 1-8]\r\n");
+            return;
+        }
+        fb_set_gui_scale((uint32_t)n);
+    } else {
+        fb_set_gui_scale(0);
+    }
     fb_init();
-    wl_compositor_init(fb_get_width(), fb_get_height());
+    wl_compositor_init(fb_get_width_logical(), fb_get_height_logical());
 
     /* Real key events from the display window (Cmd+Escape) - separate
      * from this UART shell's own input; safely a no-op if the VM wasn't
@@ -825,7 +845,7 @@ static void execute_command(char *cmdline)
         ai_run(argc, argv);
     }
     else if (my_strcmp(argv[0], "GUI") == 0) {
-        cmd_gui();
+        cmd_gui(argc, argv);
     }
     else if (my_strcmp(argv[0], "VM") == 0) {
         if (argc > 1)
