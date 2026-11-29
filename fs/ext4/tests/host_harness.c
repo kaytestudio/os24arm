@@ -17,6 +17,12 @@
  * is self-consistent with what it wrote.
  */
 
+/* pread/pwrite need POSIX declarations when -std=c11 sets __STRICT_ANSI__
+ * (glibc hides them otherwise), and intptr_t comes from stdint.h - on
+ * macOS both leak in by default, on Linux the strict mode must ask. */
+#define _POSIX_C_SOURCE 200809L
+
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
