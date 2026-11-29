@@ -149,6 +149,7 @@ os24arm/
 │       ├── basic.c, ai.c, unixroot.c
 │       └── beagle_main.c, bbb_boot.S, beaglev_boot.S, ns16550.c, sdhci.c, qemu_pci.c
 ├── drivers/usb/           xHCI, USB core, keyboard, mouse/tablet, mass storage
+├── drivers/display/       HiDPI display driver: scaling, EDID/DDC, firmware handoff, blitter, damage
 ├── drivers/video/         the framebuffer on virtio-gpu or ramfb
 ├── drivers/virtio/        Linux's virtio drivers, for reference (not built)
 ├── fs/                    hpfs, ext4, btrfs, f2fs

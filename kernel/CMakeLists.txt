@@ -149,6 +149,7 @@ if(TARGET_ARCH STREQUAL "aarch64")
             f2fs
             hpfs
             usb             # USB stack: USBD + USBXHCD + USBKBD
+            hidpi_display   # HiDPI display driver (drivers/display)
     )
     target_compile_definitions(os2warp_kernel PRIVATE HAVE_USB)
 else()

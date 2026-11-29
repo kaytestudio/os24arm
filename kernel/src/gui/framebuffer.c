@@ -1,4 +1,5 @@
 #include "gui/framebuffer.h"
+#include "hidpi_display.h"
 #include "kprintf.h"
 #include "string.h"
 
@@ -72,6 +73,20 @@ void fb_init(void)
 {
     fb_init_driver();
     kprintf("[FB] Framebuffer initialized: %dx%d\r\n", fb_get_width(), fb_get_height());
+
+    /* The display driver's HiDPI metrics (drivers/display): virtio-gpu
+     * and ramfb report no EDID or panel size, so the 96 DPI fallback
+     * applies and the scale stays 1. Rendering switches on this once the
+     * GUI scales its widgets. */
+    display_mode_t mode = { 0 };
+    hidpi_metrics_t metrics;
+    mode.width_px = (uint32_t)fb_get_width();
+    mode.height_px = (uint32_t)fb_get_height();
+    mode.stride_bytes = mode.width_px * 4U;
+    hidpi_96dpi_fallback(&mode);
+    if (hidpi_compute_metrics(&mode, &metrics))
+        kprintf("[FB] HiDPI: scale x%u, logical %ux%u\r\n",
+                metrics.integer_scale, metrics.logical_width, metrics.logical_height);
 }
 
 void fb_clear(fb_color_t color)
