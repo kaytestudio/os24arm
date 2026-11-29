@@ -126,6 +126,7 @@ lldb build/os2warp_kernel -o "gdb-remote 1234"
 | `userland/os2x86/test/run-tests.sh` | the x86 emulator on the build machine: a freestanding test program, and with OpenWatcom (`WATCOM`, or unpacked in `build/os2x86-test/ow`) real C, C++, conio, DLL, mouse and 12 headless Presentation Manager programs, scripted and their output checked |
 | `scripts/test_ext4_driver.sh` | the ext4 write path against `mke2fs`/`e2fsck`/`debugfs` |
 | `scripts/test_f2fs_driver.sh` | the f2fs driver against itself |
+| `scripts/test_os2x86_arm64.sh` | the x86 emulator built for aarch64-linux-musl (what the OS ships), running OS2TEST.EXE under qemu-aarch64 |
 | `scripts/check_btrfs_image.py`, `scripts/hpfsck.py` | independent checkers for btrfs and HPFS images |
 | `scripts/run-vm.sh --test` | boots QEMU and checks the hypervisor's guest |
 
