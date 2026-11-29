@@ -50,6 +50,19 @@ text = open(src).read()
 # UEFI stub convention.
 chosen = re.search(r'\n(\t+)chosen\s*\{', text)
 if chosen:
+    # The node goes at the END of /chosen's body: dts properties must
+    # precede subnodes, and /chosen has its own (stdout-path...).
+    # Brace-match to its closing brace; the dump has no strings with
+    # braces in them (dtc would have quoted them anyway).
+    depth, i = 1, chosen.end()
+    while depth and i < len(text):
+        if text[i] == '{':
+            depth += 1
+        elif text[i] == '}':
+            depth -= 1
+        i += 1
+    if depth:
+        sys.exit('unbalanced braces around /chosen in the dumped DTB')
     pad = chosen.group(1) + '\t'
     lines = pad + 'framebuffer@60000000 {\n'
     body = ['compatible = "simple-framebuffer";',
@@ -59,9 +72,9 @@ if chosen:
             'stride = <5120>;',
             'format = "x8r8g8b8";']
     lines += ''.join(pad + '\t' + b + '\n' for b in body)
-    lines += pad + '};\n'
-    pos = chosen.end()
-    text = text[:pos] + '\n' + lines + text[pos:]
+    lines += pad + '};'
+    close = text.rfind('\n', 0, i - 1)   # start of /chosen's closing line
+    text = text[:close] + '\n' + lines + text[close:]
 else:
     root_end = re.search(r'\n\};\s*$', text)
     if not root_end:
