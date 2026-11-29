@@ -907,10 +907,10 @@ static void build_qemu_style_fdt(uint8_t *buf, size_t cap)
     fdtb_prop(&b, "#address-cells", two_be, 4);
     fdtb_prop(&b, "#size-cells", two_be, 4);
     fdtb_begin_node(&b, "chosen");
-    fdtb_begin_node(&b, "framebuffer@60000000");
+    fdtb_begin_node(&b, "framebuffer@5f000000");
     fdtb_prop(&b, "compatible", "simple-framebuffer", 19);
     fdtb_be32(reg, 0);
-    fdtb_be32(reg + 4, 0x60000000U);
+    fdtb_be32(reg + 4, 0x5f000000U);
     fdtb_be32(reg + 8, 0);
     fdtb_be32(reg + 12, 0x800000U);
     fdtb_prop(&b, "reg", reg, 16);
@@ -1016,11 +1016,11 @@ static void test_simplefb(void)
 
     /* The QEMU-style tree the CI boot hands over (2/2 root cells, the
      * node under /chosen): parses to the mode the DTB-maker script
-     * describes, 1280x800 at 0x60000000. */
+     * describes, 1280x800 at 0x5f000000. */
     build_qemu_style_fdt(fdt2, sizeof(fdt2));
     CHECK(simplefb_from_fdt(fdt2, &mode, &fmt));
     CHECK(mode.width_px == 1280 && mode.height_px == 800);
-    CHECK(mode.stride_bytes == 5120 && mode.framebuffer_addr == 0x60000000U);
+    CHECK(mode.stride_bytes == 5120 && mode.framebuffer_addr == 0x5f000000U);
     CHECK(fmt == BLIT_FMT_XRGB8888);
 
     CHECK(!simplefb_from_fdt(0, &mode, &fmt));

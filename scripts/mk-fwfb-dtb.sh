@@ -7,9 +7,10 @@
 # fb_init finds the node and adopts the buffer instead of programming
 # a device.
 #
-# The buffer sits at 0x60000000: QEMU virt RAM, below the kernel's
-# frame pool (mmu.h: MMU_POOL_BASE 0x64000000) and well above the
-# kernel image - 8 MB of room for a 1280x800 x8r8g8b8 framebuffer.
+# The buffer sits at 0x5f000000: QEMU virt RAM, below the kernel's
+# user window (mmu.h: MMU_USER_BASE 0x60000000, unmapped in the kernel's
+# own tables) and outside the frame pool - 8 MB of room for a
+# 1280x800 x8r8g8b8 framebuffer.
 #
 # Usage: scripts/mk-fwfb-dtb.sh <out.dtb>   (needs dtc: apt install
 # device-tree-compiler)
@@ -64,9 +65,9 @@ if chosen:
     if depth:
         sys.exit('unbalanced braces around /chosen in the dumped DTB')
     pad = chosen.group(1) + '\t'
-    lines = pad + 'framebuffer@60000000 {\n'
+    lines = pad + 'framebuffer@5f000000 {\n'
     body = ['compatible = "simple-framebuffer";',
-            'reg = <0x0 0x60000000 0x0 0x800000>;',
+            'reg = <0x0 0x5f000000 0x0 0x800000>;',
             'width = <1280>;',
             'height = <800>;',
             'stride = <5120>;',
@@ -79,9 +80,9 @@ else:
     root_end = re.search(r'\n\};\s*$', text)
     if not root_end:
         sys.exit('no /chosen node and no root closing brace in the dumped DTB')
-    lines = '\tframebuffer@60000000 {\n'
+    lines = '\tframebuffer@5f000000 {\n'
     body = ['compatible = "simple-framebuffer";',
-            'reg = <0x0 0x60000000 0x0 0x800000>;',
+            'reg = <0x0 0x5f000000 0x0 0x800000>;',
             'width = <1280>;',
             'height = <800>;',
             'stride = <5120>;',

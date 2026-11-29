@@ -60,6 +60,23 @@ static framebuffer_t fb = {0};
 static uint8_t g_edid[128];
 static bool g_edid_valid;
 
+/* Where the kernel may write directly (the constants are mmu.h's, not
+ * included here because mmu.h declares mmu_frames_alloc non-weak and
+ * this file needs it weak): RAM below the user window and the frame
+ * pool are identity-mapped RW; the user window itself is unmapped in
+ * the kernel's own tables, so a firmware buffer there would fault on
+ * the first draw. */
+#define FB_FW_RAM_BASE   0x40000000UL
+#define FB_FW_USER_WIN   0x60000000UL   /* MMU_USER_BASE */
+#define FB_FW_POOL_BASE  0x64000000UL   /* MMU_POOL_BASE */
+#define FB_FW_POOL_END   0x80000000UL   /* MMU_POOL_END */
+
+static bool fw_addr_writable(display_u64_t addr, display_u64_t size)
+{
+    return (addr >= FB_FW_RAM_BASE && addr + size <= FB_FW_USER_WIN) ||
+           (addr >= FB_FW_POOL_BASE && addr + size <= FB_FW_POOL_END);
+}
+
 /* What changed in the back buffer since the last fb_present: every draw
  * primitive notes its (physical) rectangle here, and the present copies
  * just the merged bounds instead of the whole screen. */
@@ -129,13 +146,14 @@ bool fb_init_driver_mode(const display_mode_t *firmware)
         firmware->width_px && firmware->height_px &&
         firmware->stride_bytes >= firmware->width_px * 4U &&
         firmware->stride_bytes % 4U == 0U &&
-        firmware->stride_bytes / 4U * firmware->height_px <= FB_MAX_W * FB_MAX_H) {
+        firmware->stride_bytes / 4U * firmware->height_px <= FB_MAX_W * FB_MAX_H &&
+        fw_addr_writable(firmware->framebuffer_addr,
+                         (display_u64_t)firmware->stride_bytes * firmware->height_px)) {
         /* The firmware's buffer IS what the display scans: no buffer of
          * ours, no device programming, no resizing (fb_check_resize and
-         * fb_flush both no-op without a device). The buffer sits in RAM
-         * the kernel otherwise never touches (QEMU virt: below the
-         * 0x64000000 frame pool, above the kernel image), which is what
-         * lets drawing into it be this simple. */
+         * fb_flush both no-op without a device). The reachability guard
+         * keeps us in identity-mapped RAM, which is what lets drawing
+         * into it be this simple. */
         fb.pixels = (uint32_t *)(uintptr_t)firmware->framebuffer_addr;
         fb.backbuffer = fb.pixels;
         fb.cap_w = (int)firmware->width_px;
