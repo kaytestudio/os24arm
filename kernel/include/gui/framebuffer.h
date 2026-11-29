@@ -7,6 +7,7 @@
 #define FRAMEBUFFER_H
 
 #include "types.h"
+#include "hidpi_display.h"   /* display_mode_t (fb_firmware_framebuffer) */
 
 #define FB_WIDTH    1024
 #define FB_HEIGHT   768
@@ -54,6 +55,13 @@ int fb_get_height_logical(void);
  * freely between presents. */
 void fb_blitsurface(const fb_color_t *pixels, int src_w, int src_h,
                     int dst_x, int dst_y);
+
+/* The display a UEFI stub set up before the kernel (the boot DTB's
+ * simple-framebuffer node), if there was one: fill the mode from it and
+ * return true. Recorded at fb_init (boot.h's DTB pointer);
+ * fb_firmware_framebuffer hands the mode to whoever adopts it as a
+ * scanout. */
+bool fb_firmware_framebuffer(display_mode_t *out);
 
 
 /* Copy the back buffer (what fb_set_pixel, fb_fill_rect, ... draw into)

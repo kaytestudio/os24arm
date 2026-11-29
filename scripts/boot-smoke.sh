@@ -1,0 +1,99 @@
+#!/bin/bash
+# scripts/boot-smoke.sh - boots the QEMU kernel headless and checks the
+# serial console: the banner, a command's reply, and - with a virtio-gpu
+# attached - the GUI's framebuffer init (fb_init, the HiDPI metrics, the
+# compositor) on the real boot path. This is the lighter cousin of
+# run-vm.sh --test: no EL2, no disk, no guest program, just "the kernel
+# comes up and its display stack initializes".
+#
+# Usage: scripts/boot-smoke.sh [build-dir]     (default: build/ - the
+# image must exist; ci/scripts/build-qemu.sh makes it)
+
+set -u
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+BUILD="${1:-$ROOT/build}"
+KERNEL="$BUILD/os2warp.img"
+[ -f "$KERNEL" ] || { echo "$KERNEL missing - build it (ci/scripts/build-qemu.sh)" >&2; exit 1; }
+command -v qemu-system-aarch64 >/dev/null 2>&1 || {
+    echo "qemu-system-aarch64 not found (Debian: apt install qemu-system-arm)" >&2; exit 1; }
+
+TMP="$(mktemp -d)"
+LOG="$TMP/console.log"
+QEMU_PID=
+cleanup() {
+    exec 3>&- 2>/dev/null || true
+    [ -n "$QEMU_PID" ] && kill "$QEMU_PID" 2>/dev/null || true
+    rm -rf "$TMP"
+}
+trap cleanup EXIT
+
+mkfifo "$TMP/in"
+: > "$LOG"
+qemu-system-aarch64 \
+    -machine virt,gic-version=3 -cpu cortex-a72 -accel tcg \
+    -m 1G -smp 2 \
+    -kernel "$KERNEL" \
+    -global virtio-mmio.force-legacy=false \
+    -device virtio-gpu-device -display none \
+    -serial mon:stdio \
+    < "$TMP/in" > "$LOG" 2>&1 &
+QEMU_PID=$!
+exec 3> "$TMP/in"
+
+# wait_for <fixed string> <seconds>
+wait_for() {
+    local i=0 limit=$(( $2 * 5 ))
+    while ! grep -qF -- "$1" "$LOG"; do
+        if ! kill -0 "$QEMU_PID" 2>/dev/null; then
+            echo "FAIL: QEMU exited while waiting for: $1" >&2
+            tail -40 "$LOG"
+            return 1
+        fi
+        i=$(( i + 1 ))
+        if [ "$i" -ge "$limit" ]; then
+            echo "FAIL: timed out after $2s waiting for: $1" >&2
+            tail -40 "$LOG"
+            return 1
+        fi
+        sleep 0.2
+    done
+}
+
+STATUS=0
+check() {
+    if grep -qF -- "$1" "$LOG"; then
+        echo "  ok   $1"
+    else
+        echo "  FAIL $1"; STATUS=1
+    fi
+}
+fail() {
+    echo
+    echo "---- last 40 lines of the console ----"
+    tail -40 "$LOG"
+    exit 1
+}
+
+echo "Booting (TCG, headless, virtio-gpu attached)..."
+wait_for "Type HELP for the commands" 240 || fail
+sleep 1
+
+printf 'GUI\r' >&3
+wait_for "[FB] HiDPI" 120 || fail
+wait_for "[WL] Compositor ready" 120 || fail
+
+printf 'HELP\r' >&3
+wait_for "Display this help" 60 || fail
+
+check "[FB] Framebuffer initialized"
+check "[FB] HiDPI"
+check "[WL] Compositor ready"
+check "Display this help"
+
+kill "$QEMU_PID" 2>/dev/null || true
+QEMU_PID=
+
+echo
+[ "$STATUS" = 0 ] && { echo "PASS"; exit 0; }
+fail

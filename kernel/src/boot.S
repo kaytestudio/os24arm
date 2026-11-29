@@ -37,6 +37,18 @@
 
     .endm
 
+/* The boot protocol's registers, parked where C can reach them
+ * (kernel/include/boot.h): x0 arrives holding the flattened device
+ * tree's physical address (QEMU's -kernel and the UEFI stub both pass
+ * it), 0 when there was none. .data, not .bss - el1_entry clears BSS
+ * after this. */
+    .data
+    .global boot_dtb_addr
+boot_dtb_addr:
+    .quad 0
+
+    .section ".text.boot"
+
 .global _start
 
 _start:
@@ -58,6 +70,11 @@ hang:
 core0:
     /* Disable interrupts */
     msr     daifset, #0xF
+
+    /* Park the boot protocol's x0 (the DTB) before anything clobbers it;
+     * see the boot_dtb_addr block above. */
+    ldr     x2, =boot_dtb_addr
+    str     x0, [x2]
 
     /* x19 = entry exception level, kept until BSS is cleared and it can
      * be stored in hyp_boot_el (kernel/src/hyp.c). */
