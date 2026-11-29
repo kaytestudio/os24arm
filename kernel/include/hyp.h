@@ -48,6 +48,14 @@
 #define CTX_NR_SYS   26
 #define CTX_SIZE     (CTX_SYS + CTX_NR_SYS * 8)   /* 472 */
 
+/* FP/SIMD vector state, switched with the GPRs - the kernel's own math
+ * and a guest's both use these registers, and neither survives the
+ * other: FPCR at CTX_FP, FPSR at CTX_FP+8, v0..v31 at CTX_FP+24 (the
+ * 16-byte alignment the vector STP/LDP require). */
+#define CTX_FP       CTX_SIZE
+#define CTX_FP_SIZE  (24 + 32 * 16)               /* 536 */
+#define CTX_FULL_SIZE (CTX_SIZE + CTX_FP_SIZE)
+
 #define CTX_SYS_SCTLR       0
 #define CTX_SYS_CPACR       1
 #define CTX_SYS_TTBR0       2
@@ -77,8 +85,8 @@
 
 /* struct hyp_vcpu: what EL2 needs to run one vCPU */
 #define VCPU_GUEST       0
-#define VCPU_HOST        CTX_SIZE
-#define VCPU_HCR         (2 * CTX_SIZE)        /* HCR_EL2 while guest runs */
+#define VCPU_HOST        CTX_FULL_SIZE
+#define VCPU_HCR         (2 * CTX_FULL_SIZE)   /* HCR_EL2 while guest runs */
 #define VCPU_VTTBR       (VCPU_HCR + 8)
 #define VCPU_VTCR        (VCPU_HCR + 16)
 #define VCPU_FLAGS       (VCPU_HCR + 24)       /* HYP_VCPU_F_* */
@@ -95,7 +103,11 @@
 /* EL2 control register values */
 #define HCR_EL2_HOST   (1 << 31)             /* RW: EL1 is AArch64, nothing trapped */
 #define CPTR_EL2_HOST  0x33ff                /* RES1 bits only: FP/SIMD not trapped */
-#define CPTR_EL2_GUEST (CPTR_EL2_HOST | (1 << 10))  /* TFP: guest FP traps (not context-switched yet) */
+#define CPTR_EL2_GUEST CPTR_EL2_HOST         /* guests may use FP/SIMD: the world switch
+                                              * saves/restores the vector state (VM FAULT
+                                              * FP exercises a guest FP program); was TFP
+                                              * until then, which is what VM FAULT FP's
+                                              * first CI run caught */
 #define CNTHCTL_EL2_HOST  3   /* EL1PCTEN | EL1PCEN: physical counter + timer */
 #define CNTHCTL_EL2_GUEST 1   /* EL1PCTEN: counter only - the physical timer traps */
 
@@ -114,6 +126,7 @@ struct hyp_ctx {
     uint64_t pc;
     uint64_t pstate;
     uint64_t sys[CTX_NR_SYS];
+    uint64_t fp[CTX_FP_SIZE / 8];   /* FPCR, FPSR, then v0..v31 (hyp.h: CTX_FP) */
 };
 
 struct hyp_vcpu {

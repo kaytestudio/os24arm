@@ -1,18 +1,22 @@
 /**
  * @file vm_guest_fp_fault.S
- * @brief Built-in guest-FP refusal guest for `VM FAULT FP` (kernel/src/vm_cmd.c)
+ * @brief Built-in ISV-less fault guest for `VM FAULT FP` (kernel/src/vm_cmd.c)
  *
  * The data-store fault guest (vm_guest_fault.S) covers the decoded
  * path: handle_dabt reads SAS/SRT out of the syndrome and turns the
- * abort into an MMIO exit. This one covers a different refusal: the
- * hypervisor does not switch FP/SIMD vector state (hyp.h:
- * CPTR_EL2_GUEST keeps TFP set), so the guest's FIRST FP instruction
- * traps to EL2 (EC 0x07, FP/SIMD trap) and lands in handle_trap's
- * default branch - exit_internal, with a stop line naming ESR,
- * exception class and PC. The guest announces that instruction's
- * address before executing it, same trick as the data guest, so the
- * smoke can compare the two lines. The store below it is the guest's
- * intent and is never reached.
+ * abort into an MMIO exit. This one covers the branch next to it - a
+ * SIMD store has no syndrome decode (ESR_EL2.ISV = 0), so the
+ * hypervisor must refuse it: exit_internal -> VM_EXIT_INTERNAL_ERROR,
+ * and vm_report_error names the ESR, the exception class (0x25: data
+ * abort from the guest's own EL) and the guest PC. The guest
+ * announces the store's address first, same trick as the data guest,
+ * so the smoke can compare the two lines.
+ *
+ * Reaching that abort needs guest FP/SIMD to work at all: the world
+ * switch switches the vector registers (hyp_entry.S save_fp/restore_fp)
+ * and CPTR_EL2 no longer traps them - until that, the guest's first FP
+ * instruction trapped with EC 0x07 instead, which is what this guest's
+ * first CI run caught. The switch saves that CPACR write too.
  */
 
 #define FAULT_IPA_HI 0xDEAD             /* 0x00000000DEAD0000: unmapped */
@@ -29,25 +33,23 @@ vm_guest_fp_fault_start:
 
     adr     x1, msg_at
     bl      puts
-    adr     x1, fp_trap_here
+    adr     x1, fault_here
     bl      put_hex64
     adr     x1, msg_crlf
     bl      puts
 
     /* SIMD is trapped at EL1 until CPACR says otherwise; the world
-     * switch saves this register, the vectors below it does not. */
+     * switch saves this register, the vector registers it now also
+     * saves. */
     mov     x0, #(3 << 20)          /* CPACR_EL1.FPEN = 0b11 */
     msr     cpacr_el1, x0
     isb
 
     movz    x0, #FAULT_IPA_HI, lsl #16
-    dsb     sy
-    /* The first FP instruction is the one the hypervisor refuses
-     * (CPTR_EL2.TFP), whatever the store behind it would have faulted
-     * on - so this label, not the store, is what we announced. */
-fp_trap_here:
     movi    v0.16b, #0
-    st1     {v0.16b}, [x0]          /* ISV = 0: not reached, see above */
+    dsb     sy
+fault_here:
+    st1     {v0.16b}, [x0]          /* ISV = 0: the hypervisor must refuse */
 
     adr     x1, msg_nofault
     bl      puts
@@ -62,7 +64,9 @@ puts:
     b       puts
 1:  ret
 
-/* x1 = 64-bit value -> 16 uppercase hex digits on the PL011. */
+/* x1 = 64-bit value -> 16 uppercase hex digits on the PL011. Clobbers
+ * x1, x2, w3 - same shape as the host's put_hex64, so the two lines
+ * read identically. */
 put_hex64:
     mov     x2, #60
 1:  lsr     x3, x1, x2
@@ -78,7 +82,7 @@ put_hex64:
     ret
 
 msg_about:
-    .asciz  "  FP fault guest: the hypervisor refuses guest FP/SIMD (no vector state switching)\r\n"
+    .asciz  "  FP fault guest: a SIMD store to unmapped IPA (no syndrome decode)\r\n"
 msg_at:
     .asciz  "  fp fault will be at PC 0x"
 msg_crlf:

@@ -168,10 +168,11 @@ if [ "$MODE" = el2 ]; then
     wait_for "fault will be at PC" 60 || fail
     wait_for "access to unmapped address" 60 || fail
 
-    # The FP variant: the hypervisor refuses guest FP/SIMD outright
-    # (CPTR_EL2.TFP - no vector state switching), so the guest's first
-    # FP instruction traps with EC 0x07 and lands in the internal-error
-    # branch, named by ESR and PC.
+    # The FP variant: the guest's SIMD store reaches the ISV-less data
+    # abort (no syndrome decode - guest FP works since the world switch
+    # switches vector registers), so the hypervisor must refuse it as
+    # an internal error (ESR + PC, EC 0x25: data abort from the guest's
+    # own EL) instead of decoding garbage.
     printf 'VM FAULT FP\r' >&3
     wait_for "fp fault will be at PC" 60 || fail
     wait_for "unhandled trap, ESR_EL2=0x" 60 || fail
@@ -222,7 +223,7 @@ if [ "$MODE" = el2 ]; then
     check "guest powered off via PSCI"
     check "unmapped address 0x00000000DEAD0000"
     check "unhandled trap, ESR_EL2=0x"
-    check "(EC 0x7)"
+    check "(EC 0x25)"
     check "Display: none (no display device)"
     check "Mode: 1024x768 @ 32 bpp, scale x1 (DPI: 96 DPI fallback)"
 
