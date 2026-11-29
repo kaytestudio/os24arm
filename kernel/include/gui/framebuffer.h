@@ -63,6 +63,11 @@ void fb_blitsurface(const fb_color_t *pixels, int src_w, int src_h,
  * scanout. */
 bool fb_firmware_framebuffer(display_mode_t *out);
 
+/* The display IS the firmware's buffer under the firmware's own scanout
+ * (that handoff, adopted): a real display with no device of ours behind
+ * it - the desktop may start on it, resize/flush are no-ops. */
+bool fb_adopted(void);
+
 
 /* Copy the back buffer (what fb_set_pixel, fb_fill_rect, ... draw into)
  * to the front buffer, the one the display shows (virtio-gpu or ramfb). */

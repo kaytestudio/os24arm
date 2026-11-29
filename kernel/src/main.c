@@ -708,8 +708,10 @@ static void system_shutdown(void)
 static void cmd_desktop(int argc, char **argv)
 {
     vfs_stat_t st;
-    /* the framebuffer also works in plain memory: insist on a real display */
-    if (!linux_display_ok() || !(virtio_gpu_available() || ramfb_available())) {
+    /* the framebuffer also works in plain memory: insist on a real
+     * display - a device we program, or the firmware's own scanout we
+     * adopted (fb_adopted) */
+    if (!linux_display_ok() || !(virtio_gpu_available() || ramfb_available() || fb_adopted())) {
         kprintf("\nDESKTOP: no display (start QEMU with scripts/run-vm.sh --wayland)\n");
         return;
     }
@@ -1030,7 +1032,7 @@ static void kernel_shell_idle(void)
 static void desktop_at_boot(void)
 {
     if (!run_desktop_at_boot) return;
-    if (!linux_display_ok() || !(virtio_gpu_available() || ramfb_available())) return;
+    if (!linux_display_ok() || !(virtio_gpu_available() || ramfb_available() || fb_adopted())) return;
     uart_puts("\r\nStarting the desktop - press a key here to stay at the console\r\n");
     for (int t = 0; t < 1000; t++) {                    /* 5 ms each */
         if (uart_ready()) { (void)uart_getc(); uart_puts("Staying at the console.\r\n"); return; }

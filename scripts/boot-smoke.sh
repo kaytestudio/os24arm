@@ -155,9 +155,11 @@ check "Display this help"
 if [ "$MODE" = fwfb ]; then
     # The firmware handoff: the node's mode was found, the buffer was
     # adopted, and the device was left alone (the firmware owns the
-    # scanout - no scanout line of ours, no EDID query).
+    # scanout - no scanout line of ours, no EDID query). An adopted
+    # display is a real display, so the desktop auto-start gate passes.
     check "[FB] firmware framebuffer from DT: 1280x800"
     check "[FB] adopting firmware framebuffer"
+    check "Starting the desktop"
     check_not "[GPU] virtio-gpu 2D scanout ready"
 else
     # The virtio-gpu device on CI's QEMU advertises EDID; if the capture

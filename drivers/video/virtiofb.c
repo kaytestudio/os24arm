@@ -52,6 +52,7 @@ typedef struct {
     int stride;             /* Bytes per row */
     bool initialized;
     bool double_buffer;
+    bool fw_adopted;        /* the display is the firmware's own scanout */
 } framebuffer_t;
 
 static framebuffer_t fb = {0};
@@ -162,6 +163,7 @@ bool fb_init_driver_mode(const display_mode_t *firmware)
         fb.height = (int)firmware->height_px;
         fb.stride = (int)firmware->stride_bytes;
         fb.double_buffer = false;
+        fb.fw_adopted = true;
         fb.initialized = true;
         uart_puts("[FB] adopting firmware framebuffer\r\n");
         return true;
@@ -245,6 +247,15 @@ bool fb_init_driver_mode(const display_mode_t *firmware)
 bool fb_init_driver(void)
 {
     return fb_init_driver_mode((const display_mode_t *)0);
+}
+
+/* The display is the firmware's buffer under the firmware's own scanout
+ * (the boot DTB handoff, adopted at fb_init_driver): a real display
+ * with no device of ours behind it. desktop_at_boot may proceed on it;
+ * fb_check_resize and fb_flush stay no-ops by design. */
+bool fb_adopted(void)
+{
+    return fb.initialized && fb.fw_adopted;
 }
 
 void fb_get_info(int *width, int *height, int *bpp)
