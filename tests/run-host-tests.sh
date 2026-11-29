@@ -19,17 +19,27 @@ cd "$ROOT"
 have() { command -v "$1" >/dev/null 2>&1; }
 
 cc_ok()    { have clang || have cc || have gcc; }
-# The ext4 and f2fs harness scripts compile with clang directly.
-clang_ok() { have clang; }
+# The ext4, f2fs and os2x86 suites compile with clang: on PATH as clang,
+# or $CC when it names a versioned one (CI's clang-17).
+clang_ok() {
+    if have clang; then return 0; fi
+    case "${CC:-}" in
+        clang*) command -v "$CC" >/dev/null 2>&1 ;;
+        *) return 1 ;;
+    esac
+}
 e2fsprogs_ok() {
     have mkfs.ext4 ||
     [ -x /opt/homebrew/opt/e2fsprogs/sbin/mkfs.ext4 ] ||
     [ -x /usr/local/opt/e2fsprogs/sbin/mkfs.ext4 ]
 }
 llvm_tools_ok() {
-    local L
+    local L V
     L="$(brew --prefix llvm 2>/dev/null || echo /usr)/bin"
-    [ -x "$L/llvm-objdump" ] && [ -x "$L/llvm-mc" ]
+    [ -x "$L/llvm-objdump" ] && [ -x "$L/llvm-mc" ] && return 0
+    # Debian/Ubuntu's version-suffixed names (test_a64.sh picks the same).
+    V="${LLVM_VERSION:-17}"
+    [ -x "/usr/bin/llvm-objdump-$V" ] && [ -x "/usr/bin/llvm-mc-$V" ]
 }
 
 PASS=0 FAIL=0 SKIP=0
@@ -72,7 +82,7 @@ fi
 
 if suite_wanted ext4; then
     R=""
-    clang_ok || R="clang not found"
+    clang_ok || R="no clang (PATH or \$CC, e.g. CC=clang-17)"
     [ -z "$R" ] && { e2fsprogs_ok || R="e2fsprogs (mkfs.ext4) not found"; }
     run_suite "ext4: driver against mke2fs and e2fsck" "$R" \
         scripts/test_ext4_driver.sh
@@ -80,7 +90,7 @@ fi
 
 if suite_wanted f2fs; then
     R=""
-    clang_ok || R="clang not found"
+    clang_ok || R="no clang (PATH or \$CC, e.g. CC=clang-17)"
     run_suite "f2fs: driver self-consistency" "$R" \
         scripts/test_f2fs_driver.sh
 fi
@@ -88,7 +98,7 @@ fi
 if suite_wanted os2x86; then
     R=""
     cc_ok || R="no C compiler"
-    [ -z "$R" ] && { clang_ok || R="clang not found (cross-compiles the i386 test program)"; }
+    [ -z "$R" ] && { clang_ok || R="no clang (PATH or \$CC; cross-compiles the i386 test program)"; }
     [ -z "$R" ] && { have python3 || R="python3 not found"; }
     run_suite "os2x86: emulator test program" "$R" \
         userland/os2x86/test/run-tests.sh

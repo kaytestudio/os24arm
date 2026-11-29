@@ -12,16 +12,21 @@
 
 set -e
 
-CC_BIN="$(command -v clang || command -v cc || command -v gcc)"
-if [ -z "$CC_BIN" ]; then
-    echo "no C compiler found (clang, cc or gcc)" >&2
-    exit 1
-fi
-
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
+
+# $CC first (CI pins clang-17), then whatever clang/cc/gcc is on PATH.
+if [ -n "${CC:-}" ] && command -v "$CC" >/dev/null 2>&1; then
+    CC_BIN="$(command -v "$CC")"
+else
+    CC_BIN="$(command -v clang || command -v cc || command -v gcc)"
+fi
+if [ -z "$CC_BIN" ]; then
+    echo "no C compiler found (clang, cc or gcc)" >&2
+    exit 1
+fi
 BIN="$WORK/display_harness"
 
 echo "=== Compiling host_harness with the display driver ($CC_BIN) ==="
