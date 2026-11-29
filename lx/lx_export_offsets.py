@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""lx/lx_export_offsets.py — print "name:offset" pairs for a list of
+"""Print "name:offset" pairs for a list of
 symbols within an LX DLL's flat image, for makedll's export table.
 
 Same idea as lx_entry_offset.py (one symbol, for an EXE's eip), but for

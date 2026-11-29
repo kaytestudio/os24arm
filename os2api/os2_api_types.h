@@ -1,7 +1,5 @@
 /*
- * os2api/os2_api_types.h  —  OS/2 DOS-call API: shared types and constants
- *
- * Split out of os2_api.h so a caller that wants os2_api_import.h's
+ * Types and constants for the OS/2 DOS calls. Split out of os2_api.h so a caller that wants os2_api_import.h's
  * function-*pointer* declarations (for DosOpen et al, resolved at runtime
  * from an embedded DOSCALLS.DLL - see os2api/os2_api_import.h) can get the
  * types/constants those pointers are declared in terms of without also

@@ -316,7 +316,7 @@ if(USING_CLANG_TOOLCHAIN)
     # silently produce broken archives out of ELF .o files, which then drop
     # symbols at final link time). CMAKE_AR/CMAKE_RANLIB are pre-populated by
     # CMake's own compiler-ABI detection during project(), so a plain
-    # find_program() is a no-op here — it must be forced.
+    # find_program() is a no-op here, so it must be forced.
     find_program(LLVM_AR_EXECUTABLE
             NAMES llvm-ar llvm-ar-17 llvm-ar-16 llvm-ar-15
             PATHS /opt/homebrew/opt/llvm/bin /usr/local/opt/llvm/bin /usr/bin /usr/local/bin
@@ -644,7 +644,7 @@ if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/tools/kcc/CMakeLists.txt)
         add_lx_library(HELLODLL ${CMAKE_CURRENT_SOURCE_DIR}/tools/kcc/examples/hello_min.c EXPORTS main)
     endif()
 else()
-    message(STATUS "tools/kcc not found — LX application toolchain (add_lx_executable/add_lx_library) disabled")
+    message(STATUS "tools/kcc not found: LX application toolchain (add_lx_executable/add_lx_library) disabled")
 endif()
 
 # HELLO.EXE embedded in the kernel: RUNTEST runs it with lx_exec_image()

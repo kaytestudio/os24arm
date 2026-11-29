@@ -1,7 +1,5 @@
 /*
- * rexx/orexx.c  —  Object REXX Core Implementation
- *
- * Implementation of Object REXX object model, classes, and message passing.
+ * The Object REXX object model: classes, objects and message passing.
  */
 
 #include "orexx.h"

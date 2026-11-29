@@ -1,8 +1,6 @@
 /*
- * os2api/os2_api.c  —  OS/2 DOS-call API implementation
- *
- * Bridges DOS-call-shaped requests (DosOpen, DosRead, DosFindFirst, ...)
- * onto the kernel's real VFS layer. dos/ command implementations call
+ * The OS/2 DOS calls (DosOpen, DosRead, DosFindFirst, ...) on the kernel's
+ * VFS. dos/ command implementations call
  * these, not vfs_* directly - matching how real OS/2 programs go through
  * DOSCALLS.DLL rather than talking to a filesystem driver themselves.
  */

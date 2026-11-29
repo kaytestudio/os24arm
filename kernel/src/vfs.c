@@ -1,13 +1,11 @@
 /*
- * kernel/src/vfs.c  —  Virtual File System layer
- *
- * Sits between userspace (CLI, BASIC) and filesystem drivers (FAT32).
- * Manages mount points, file descriptors, and dispatches to fs ops.
+ * The virtual file system: the mount table, open files, and dispatch to
+ * the file system drivers (HPFS, FAT, ext4, btrfs, f2fs, ramfs).
  */
 
 #include "vfs.h"
 #include "kio.h"
-#include "uart.h"  /*** @brief uart.h **/
+#include "uart.h"
 
 /* Mount table */
 

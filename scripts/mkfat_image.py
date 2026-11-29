@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""scripts/mkfat_image.py — build a raw FAT16 filesystem image readable by
-this project's FAT driver (kernel/src/fat32.c).
+"""Build a raw FAT16 image that the kernel's FAT driver (kernel/src/fat32.c)
+can read.
 
 The FAT variant is decided by cluster count, as the Microsoft FAT spec
 requires (and fat32.c follows), so the image size must give 4085..65524

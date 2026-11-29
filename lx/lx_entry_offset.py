@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""lx/lx_entry_offset.py — print the byte offset of a symbol within an LX
+"""Print the byte offset of a symbol within an LX
 application's flat image, for use as the LX header's eip field.
 
 Programs are linked (lx/lx_app.ld) at a fixed base address (LX_LOAD_BASE,

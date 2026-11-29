@@ -1,5 +1,5 @@
 /*
- * kernel/src/fat32.c  —  FAT16 / FAT32 filesystem driver
+ * The FAT16 and FAT32 driver.
  *
  * The FAT variant is decided by cluster count, as the Microsoft FAT spec
  * requires (not by the BPB's informational "FAT16   "/"FAT32   " label):

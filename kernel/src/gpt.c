@@ -1,10 +1,7 @@
 /*
- * kernel/src/gpt.c  —  GPT partition table parser
- *
- * Reads the protective MBR + GPT header + partition entry array at the
- * start of a disk and registers each partition as a child blkdev_t (via
- * the existing parent/start_sector partition-offset mechanism already
- * built into blk_read/blk_write), named after the partition's GPT name.
+ * GPT partition tables. Reads the protective MBR, the GPT header and the
+ * partition entries, and registers each partition as a child blkdev_t
+ * named after its GPT name (blk_read/blk_write add its start_sector).
  */
 
 #include "gpt.h"

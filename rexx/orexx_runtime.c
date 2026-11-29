@@ -1,7 +1,5 @@
 /*
- * rexx/orexx_runtime.c  —  Object REXX parser extension (not built)
- *
- * Extends the REXX parser to recognize Object REXX syntax:
+ * Object REXX syntax for the REXX parser (not built):
  *   - ::CLASS name [SUBCLASS parent]
  *   - ::METHOD methodname
  *   - EXPOSE variable-list
@@ -12,7 +10,7 @@
 #include "rexx.h"
 #include "orexx.h"
 
-/* Token Types for Object REXX */
+/* Object REXX tokens */
 
 typedef enum {
     OREXX_TOK_DIRECTIVE,      /* :: */

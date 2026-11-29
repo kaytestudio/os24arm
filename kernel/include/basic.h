@@ -2,7 +2,7 @@
 #define BASIC_H
 
 /*
- * basic.h  —  OS/2 Warp BASIC 4.5  (QuickBASIC-compatible dialect)
+ * The BASIC command's interpreter, a QuickBASIC 4.5-style dialect.
  *
  * Call basic_run() from the CLI or kernel_main.
  * Returns when the user types BYE, QUIT, or SYSTEM.

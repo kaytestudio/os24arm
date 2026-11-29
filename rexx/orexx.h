@@ -1,8 +1,5 @@
 /*
- * rexx/orexx.h  —  Object REXX Extensions
- *
- * Object-oriented extensions for REXX including classes, methods, and
- * message passing.
+ * Object REXX: classes, methods and message passing.
  */
 
 #ifndef OREXX_H

@@ -558,9 +558,8 @@ void mmu_init(void)
     __asm__ volatile("msr ttbr0_el1, %0" :: "r"(ttbr0));
 
     __asm__ volatile("isb");
-    /* No prior translations to throw away (MMU has never been on), but a
-     * stale TLB entry surviving from any earlier state would be exactly
-     * the kind of bug this can't be debugged past - cheap insurance. */
+    /* The MMU has never been on, but a TLB entry left by the firmware or
+     * bootloader would be very hard to find, so flush anyway. */
     __asm__ volatile("tlbi vmalle1");
     __asm__ volatile("dsb ish");
     __asm__ volatile("isb");

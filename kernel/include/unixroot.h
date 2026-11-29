@@ -1,13 +1,8 @@
 /*
- * kernel/include/unixroot.h  —  EMX-style UNIXROOT directory tree
- *
- * Real OS/2's EMX runtime maps Unix-shaped paths ("/bin/sh") onto a real
- * OS/2 drive named by the UNIXROOT environment variable (e.g. "C:", giving
- * "C:/bin/sh"). On this port the VFS root mount "/" already *is* drive C:
- * (see kernel/src/main.c's boot log and fs/btrfs/btrfs.c's btrfs_init,
- * which mounts the boot disk at "/") - so UNIXROOT is tracked here purely
- * as the drive name CONFIG.SYS and callers see, while directory creation
- * below writes straight to the VFS root that drive already refers to.
+ * The EMX-style UNIXROOT tree. On OS/2, EMX maps Unix paths ("/bin/sh")
+ * onto the drive named by UNIXROOT ("D:" gives "D:/bin/sh"). Here the
+ * drive is looked up in the mount table when it's needed (unixroot_root),
+ * so UNIXROOT=D: follows the stick wherever it's mounted.
  */
 
 #ifndef UNIXROOT_H

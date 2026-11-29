@@ -1,5 +1,5 @@
 /*
- * kernel/src/basic.c  —  QuickBASIC-compatible interpreter
+ * The BASIC command's interpreter.
  *
  * Dialect: QB 4.5 subset (line-numbered + structured, direct mode)
  *
@@ -260,7 +260,7 @@ static int32_t fn_sqr(void)
 }
 static int32_t fn_rnd(void)
 {
-    /* optional arg in () — consume it */
+    /* optional arg in (): consume it */
     skip_sp();
     if(*gp=='(') { gp++; parse_expr(); skip_sp(); if(*gp==')') gp++; }
     return (int32_t)(rng_next() % 32768);
@@ -1170,7 +1170,7 @@ static void exec_if_single(int32_t cond)
         }
         /* Leave the THEN statement for exec_line to dispatch. */
         (void)else_pos;
-        /* gp stays at THEN body — let exec_line dispatch it */
+        /* gp stays at the THEN body; exec_line dispatches it */
     } else {
         if(else_pos) {
             gp=else_pos+4; /* skip "ELSE" */

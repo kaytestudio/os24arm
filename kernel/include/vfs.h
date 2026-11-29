@@ -1,7 +1,5 @@
 /*
- * kernel/include/vfs.h  —  Virtual File System Interface
- *
- * This header matches the actual vfs.c implementation
+ * The virtual file system: mounts, open files, and path lookup.
  */
 
 #ifndef VFS_H

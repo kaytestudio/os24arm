@@ -1,5 +1,5 @@
 #!/bin/bash
-# scripts/run-vm.sh — build the kernel and boot it in QEMU with EL2, so the
+# Build the kernel and boot it in QEMU with EL2, so the
 # built-in hypervisor (kernel/src/hyp.c, VM command) is usable.
 #
 # The kernel only gets EL2 when QEMU emulates it (-machine

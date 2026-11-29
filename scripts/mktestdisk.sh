@@ -68,7 +68,7 @@ add_file() {
         C_FILES+=("$1:$2")
         echo "  + $1"
     else
-        echo "  (skipped $1 — $2 not built yet)"
+        echo "  (skipped $1: $2 not built yet)"
     fi
 }
 add_file CMD.EXE build/CMD.EXE
@@ -84,16 +84,16 @@ if [ -x build/kayte/kayte ] && [ -f kayte/examples/hello.kayte ]; then
         C_FILES+=("KAYTE.BC:$WORK/kayte.bytecode")
         echo "  + KAYTE.BC (compiled from kayte/examples/hello.kayte)"
     else
-        echo "  (skipped KAYTE.BC — compile failed)"
+        echo "  (skipped KAYTE.BC: compile failed)"
     fi
 else
-    echo "  (skipped KAYTE.BC — build/kayte/kayte not built yet)"
+    echo "  (skipped KAYTE.BC: build/kayte/kayte not built yet)"
 fi
 
 # CONFIG.SYS: read from the root of C: by kernel/src/main.c at boot.
 add_file CONFIG.SYS CONFIG.SYS
 
-echo "Hello from OS/2 Warp ARM64 - $C_FS C: drive!" > "$WORK/readme.txt"
+echo "The test disk's C: drive ($C_FS)." > "$WORK/readme.txt"
 C_FILES+=("README.TXT:$WORK/readme.txt")
 
 if [ "$C_FS" = btrfs ]; then

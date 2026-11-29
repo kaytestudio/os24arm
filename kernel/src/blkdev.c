@@ -1,5 +1,5 @@
 /*
- * kernel/src/blkdev.c  —  Block Device Management
+ * Block devices and their partitions.
  */
 
 #include "blkdev.h"
