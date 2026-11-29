@@ -162,6 +162,12 @@ if [ "$MODE" = el2 ]; then
     printf '\004' >&3
     wait_for "[VM] exits:" 60 || fail
 
+    # The fault-attribution guest: it names the store's IPA and the
+    # faulting instruction's PC, the host's stop line must repeat both.
+    printf 'VM FAULT\r' >&3
+    wait_for "fault will be at PC" 60 || fail
+    wait_for "access to unmapped address" 60 || fail
+
     # No display device and no handoff on this boot: the report says so.
     printf 'DISPLAY\r' >&3
     wait_for "Display: none" 60 || fail
@@ -206,8 +212,20 @@ if [ "$MODE" = el2 ]; then
     check "tick 6"
     check "hello vm"
     check "guest powered off via PSCI"
+    check "unmapped address 0x00000000DEAD0000"
     check "Display: none (no display device)"
     check "Mode: 1024x768 @ 32 bpp, scale x1 (DPI: 96 DPI fallback)"
+
+    # Attribution, exactly: the PC the guest announced must be the PC
+    # the host reported (the IPA is already asserted above by string).
+    expected=$(grep -a "fault will be at PC" "$LOG" | tail -1 | sed 's/.*PC 0x\([0-9A-F]*\).*/\1/')
+    reported=$(grep -a "access to unmapped address" "$LOG" | tail -1 | sed 's/.*at guest PC 0x\([0-9A-F]*\).*/\1/')
+    if [ -n "$expected" ] && [ "$expected" = "$reported" ]; then
+        echo "  ok   fault PC attributed exactly ($expected)"
+    else
+        echo "  FAIL fault PC: guest announced '$expected', host reported '$reported'"; STATUS=1
+        printf '::error::fault PC mismatch: guest announced %s, host reported %s\n' "$expected" "$reported"
+    fi
 elif [ "$MODE" = fwfb ] || [ "$MODE" = fwfb-nogpu ]; then
     # The firmware handoff: the node's mode was found, the buffer
     # was adopted, and the device was left alone (the firmware
