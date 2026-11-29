@@ -49,4 +49,21 @@ bool hidpi_compute_metrics(const display_mode_t *mode, hidpi_metrics_t *out);
  * the 96 DPI baseline, so the metrics compute to an exact scale of 1. */
 void hidpi_96dpi_fallback(display_mode_t *mode);
 
+/* Where the panel size in the metrics came from. */
+typedef enum {
+    HIDPI_SOURCE_MODE_MM = 0,   /* the mode carried a size (real driver) */
+    HIDPI_SOURCE_EDID,          /* the base block below parsed to one */
+    HIDPI_SOURCE_96DPI_FALLBACK /* no size anywhere: 96 DPI baseline */
+} hidpi_source_t;
+
+/* The usual bring-up in one call: fill `mode` with the pixel size
+ * (optionally the mm size too, which wins over EDID), pass the EDID base
+ * block when the display served one (NULL otherwise; 128 bytes,
+ * edid.h's EDID_BLOCK_SIZE, checksum-validated here), and get the
+ * metrics plus where the panel size came from. False when the mode has
+ * no pixel size. */
+bool hidpi_metrics_for_display(display_mode_t *mode,
+                               const uint8_t *edid_base_block,
+                               hidpi_metrics_t *out, hidpi_source_t *source);
+
 #endif /* DRIVERS_DISPLAY_HIDPI_DISPLAY_H */

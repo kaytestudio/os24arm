@@ -118,31 +118,27 @@ void fb_init(void)
     kprintf("[FB] Framebuffer initialized: %dx%d\r\n", fb_get_width(), fb_get_height());
 
     /* The display driver's HiDPI metrics (drivers/display): the panel's
-     * size comes from the display's EDID (virtio-gpu's GET_EDID, parsed
-     * and checksummed by edid_parse_base); without one (ramfb, old QEMU)
-     * the 96 DPI fallback applies and the scale lands on 1. GUI <n>
-     * pins the scale instead (fb_set_gui_scale before fb_init). */
+     * size comes from the display's EDID (virtio-gpu's GET_EDID, sized
+     * and checksummed inside hidpi_metrics_for_display); without one
+     * (ramfb, old QEMU) the 96 DPI fallback applies and the scale lands
+     * on 1. GUI <n> pins the scale instead (fb_set_gui_scale before
+     * fb_init). */
     display_mode_t mode = { 0 };
     hidpi_metrics_t metrics;
     mode.width_px = (uint32_t)fb_get_width();
     mode.height_px = (uint32_t)fb_get_height();
     mode.stride_bytes = mode.width_px * 4U;
 
-    const char *mm_source = "96 DPI fallback";
     uint8_t edid[EDID_BLOCK_SIZE];
-    edid_info_t edid_info;
-    if (fb_get_edid(edid) && edid_parse_base(edid, &edid_info) &&
-        edid_info.width_mm && edid_info.height_mm) {
-        mode.width_mm = edid_info.width_mm;
-        mode.height_mm = edid_info.height_mm;
-        mm_source = "EDID";
+    hidpi_source_t mm_source;
+    if (!hidpi_metrics_for_display(&mode, fb_get_edid(edid) ? edid : NULL,
+                                   &metrics, &mm_source)) {
+        gui_scale = 1U;
+        kprintf("[FB] HiDPI: no usable mode, scale x1\r\n");
+        return;
     }
-    if (!mode.width_mm || !mode.height_mm)
-        hidpi_96dpi_fallback(&mode);
 
-    gui_scale = 1;
-    if (hidpi_compute_metrics(&mode, &metrics))
-        gui_scale = metrics.integer_scale;
+    gui_scale = metrics.integer_scale;
     if (gui_scale_request) {
         gui_scale = gui_scale_request;
         if (gui_scale > FB_GUI_SCALE_MAX)
@@ -152,7 +148,10 @@ void fb_init(void)
         gui_scale = 1U;
 
     kprintf("[FB] HiDPI: scale x%u (from %s), logical %dx%d\r\n",
-            gui_scale, mm_source, fb_get_width_logical(), fb_get_height_logical());
+            gui_scale,
+            mm_source == HIDPI_SOURCE_EDID ? "EDID" :
+            mm_source == HIDPI_SOURCE_MODE_MM ? "mode" : "96 DPI fallback",
+            fb_get_width_logical(), fb_get_height_logical());
 }
 
 void fb_clear(fb_color_t color)

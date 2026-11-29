@@ -1,6 +1,7 @@
 /* drivers/display/hidpi_display.c - HiDPI metrics: DPI and scale factors */
 
 #include "hidpi_display.h"
+#include "edid.h"
 
 bool hidpi_compute_metrics(const display_mode_t *mode, hidpi_metrics_t *out)
 {
@@ -40,4 +41,32 @@ void hidpi_96dpi_fallback(display_mode_t *mode)
     /* mm = px * 25.4 / 96, in fixed point (254/960, +0.5 rounding). */
     mode->width_mm  = (uint32_t)(((display_u64_t)mode->width_px  * 254U + 480U) / 960U);
     mode->height_mm = (uint32_t)(((display_u64_t)mode->height_px * 254U + 480U) / 960U);
+}
+
+bool hidpi_metrics_for_display(display_mode_t *mode,
+                               const uint8_t *edid_base_block,
+                               hidpi_metrics_t *out, hidpi_source_t *source)
+{
+    if (!mode || !out || !mode->width_px || !mode->height_px)
+        return false;
+    if (source)
+        *source = HIDPI_SOURCE_MODE_MM;
+
+    /* Size already known (a real display driver): it wins. */
+    if (!mode->width_mm || !mode->height_mm) {
+        edid_info_t edid;
+        if (edid_base_block && edid_parse_base(edid_base_block, &edid) &&
+            edid.width_mm && edid.height_mm) {
+            mode->width_mm = edid.width_mm;
+            mode->height_mm = edid.height_mm;
+            if (source)
+                *source = HIDPI_SOURCE_EDID;
+        } else {
+            hidpi_96dpi_fallback(mode);
+            if (source)
+                *source = HIDPI_SOURCE_96DPI_FALLBACK;
+        }
+    }
+
+    return hidpi_compute_metrics(mode, out);
 }

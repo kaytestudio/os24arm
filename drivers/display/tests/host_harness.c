@@ -907,10 +907,82 @@ static void test_simplefb(void)
     CHECK(!simplefb_from_fdt(fdt, &mode, 0));
 }
 
+static void test_hidpi_metrics_for_display(void)
+{
+    hidpi_metrics_t m;
+    hidpi_source_t src;
+    display_mode_t mode;
+
+    /* EDID path: 1920x1080 on the 527x296 mm test panel -> 92.5 DPI
+     * (1920 / (527/25.4)), below the baseline: scale 1. The mm size
+     * rides out of the call too. */
+    uint8_t edid[EDID_BLOCK_SIZE];
+    make_test_edid(edid);
+    mode = (display_mode_t){ 1920, 1080, 7680, 0, 0, 0 };
+    CHECK(hidpi_metrics_for_display(&mode, edid, &m, &src));
+    CHECK(src == HIDPI_SOURCE_EDID);
+    CHECK(mode.width_mm == 527 && mode.height_mm == 296);
+    CHECK_DBL(m.dpi_x, 92.539, 0.01);
+    CHECK(m.integer_scale == 1);
+    CHECK(m.fractional_scale == 1.0);
+    CHECK(m.logical_width == 1920 && m.logical_height == 1080);
+
+    /* Twice the pixels per axis on the same panel: about 185 DPI,
+     * scale 2 - 4K on a 20.7" panel. Logical stays 1080p-sized. */
+    mode = (display_mode_t){ 3840, 2160, 15360, 0, 0, 0 };
+    CHECK(hidpi_metrics_for_display(&mode, edid, &m, &src));
+    CHECK(src == HIDPI_SOURCE_EDID);
+    CHECK_DBL(m.dpi_x, 185.078, 0.01);
+    CHECK(m.integer_scale == 2);
+    CHECK(m.logical_width == 1920 && m.logical_height == 1080);
+
+    /* EDID without a DTD size: the cm screen bytes serve (530x300 mm). */
+    make_test_edid(edid);
+    edid[0x42] = 0; edid[0x43] = 0; edid[0x44] = 0;
+    edid_block_finish(edid);
+    mode = (display_mode_t){ 1920, 1080, 7680, 0, 0, 0 };
+    CHECK(hidpi_metrics_for_display(&mode, edid, &m, &src));
+    CHECK(src == HIDPI_SOURCE_EDID);
+    CHECK(mode.width_mm == 530 && mode.height_mm == 300);
+
+    /* A broken EDID is the same as none: 96 DPI fallback, scale 1. */
+    make_test_edid(edid);
+    edid[127] ^= 0x40;
+    mode = (display_mode_t){ 1024, 768, 4096, 0, 0, 0 };
+    CHECK(hidpi_metrics_for_display(&mode, edid, &m, &src));
+    CHECK(src == HIDPI_SOURCE_96DPI_FALLBACK);
+    CHECK(m.integer_scale == 1);
+    CHECK(m.logical_width == 1024 && m.logical_height == 768);
+
+    /* NULL EDID, same story. */
+    mode = (display_mode_t){ 1024, 768, 4096, 0, 0, 0 };
+    CHECK(hidpi_metrics_for_display(&mode, 0, &m, &src));
+    CHECK(src == HIDPI_SOURCE_96DPI_FALLBACK);
+    CHECK(mode.width_mm == 271);
+
+    /* A preset mm size wins over the EDID and says so. */
+    make_test_edid(edid);
+    mode = (display_mode_t){ 1920, 1080, 7680, 480, 270, 0 };
+    CHECK(hidpi_metrics_for_display(&mode, edid, &m, &src));
+    CHECK(src == HIDPI_SOURCE_MODE_MM);
+    CHECK_DBL(m.dpi_x, 101.6, 0.01);     /* exactly 96 DPI baseline * 1.058 */
+    CHECK(m.integer_scale == 1);
+
+    /* No pixel size: refused, source untouched. */
+    mode = (display_mode_t){ 0, 0, 0, 0, 0, 0 };
+    src = HIDPI_SOURCE_EDID;
+    CHECK(!hidpi_metrics_for_display(&mode, 0, &m, &src));
+    CHECK(src == HIDPI_SOURCE_EDID);
+    CHECK(!hidpi_metrics_for_display(0, 0, &m, &src));
+    mode = (display_mode_t){ 1920, 1080, 7680, 0, 0, 0 };
+    CHECK(!hidpi_metrics_for_display(&mode, 0, 0, &src));
+}
+
 int main(void)
 {
     test_hidpi_metrics();
     test_hidpi_96dpi_fallback();
+    test_hidpi_metrics_for_display();
     test_edid_base();
     test_edid_cta();
     test_ddc_gpio();

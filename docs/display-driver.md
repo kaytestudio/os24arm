@@ -32,7 +32,9 @@ give the screen size in those logical coordinates.
 
 ## Scaling
 
-96 DPI is the baseline (1 inch = 25.4 mm). A panel whose EDID gives an
+96 DPI is the baseline (1 inch = 25.4 mm). `hidpi_metrics_for_display`
+is the usual entry point: pixel size in, EDID base block (or NULL)
+alongside, metrics and the size's provenance out. A panel whose EDID gives an
 exact mm size gets its DPI from that; a mode with no size (QEMU's
 virtio-gpu and ramfb) gets `hidpi_96dpi_fallback()` and lands on a
 scale of exactly 1. The fractional scale snaps to 0.25 steps, and
