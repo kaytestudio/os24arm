@@ -7,10 +7,11 @@
  * abort into an MMIO exit. This one covers the branch next to it - a
  * SIMD store has no syndrome decode (ESR_EL2.ISV = 0), so the
  * hypervisor must refuse it: exit_internal -> VM_EXIT_INTERNAL_ERROR,
- * and vm_report_error names the ESR, the exception class (0x25: data
- * abort from the guest's own EL) and the guest PC. The guest
- * announces the store's address first, same trick as the data guest,
- * so the smoke can compare the two lines.
+ * and vm_report_error names the ESR, the exception class (0x24: a
+ * data abort from a lower exception level - the guest's EL1, as seen
+ * from EL2) and the guest PC. The guest announces the store's address
+ * first, same trick as the data guest, so the smoke can compare the
+ * two lines.
  *
  * Reaching that abort needs guest FP/SIMD to work at all: the world
  * switch switches the vector registers (hyp_entry.S save_fp/restore_fp)

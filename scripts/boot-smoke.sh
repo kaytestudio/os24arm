@@ -223,7 +223,7 @@ if [ "$MODE" = el2 ]; then
     check "guest powered off via PSCI"
     check "unmapped address 0x00000000DEAD0000"
     check "unhandled trap, ESR_EL2=0x"
-    check "(EC 0x25)"
+    check "(EC 0x24)"
     check "Display: none (no display device)"
     check "Mode: 1024x768 @ 32 bpp, scale x1 (DPI: 96 DPI fallback)"
 
