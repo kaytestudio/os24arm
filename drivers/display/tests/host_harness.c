@@ -826,6 +826,66 @@ static void fdtb_finish(fdt_builder *b)
     fdtb_put32(b, 12, (uint32_t)b->strings_off);
 }
 
+/* The builder, with NOP tokens between properties: real device trees
+ * carry them (removed properties leave NOPs behind). */
+static void build_simple_fdt(uint8_t *buf, size_t cap, uint32_t base_hi,
+                             const char *compatible, const char *format,
+                             uint32_t stride);
+
+static void build_simple_fdt_nops(uint8_t *buf, size_t cap, uint32_t base_hi,
+                                  const char *format, uint32_t stride)
+{
+    static const uint8_t one_be[4] = { 0, 0, 0, 1 };
+    uint8_t tmp[4], reg[8];
+
+    fdt_builder b;
+    memset(buf, 0, cap);
+    b.buf = buf;
+    b.cap = cap;
+    b.struct_off = 40;
+    b.struct_len = 0;
+    b.strings_off = 40 + 512;
+    b.strings_len = 0;
+
+    fdtb_begin_node(&b, "");
+    fdtb_prop(&b, "#address-cells", one_be, 4);
+    fdtb_u32(&b, 0x00000004U);   /* FDT_NOP */
+    fdtb_prop(&b, "#size-cells", one_be, 4);
+    fdtb_begin_node(&b, "chosen");
+    fdtb_u32(&b, 0x00000004U);   /* FDT_NOP */
+    fdtb_begin_node(&b, "framebuffer@0");
+    fdtb_u32(&b, 0x00000004U);   /* FDT_NOP */
+    fdtb_prop(&b, "compatible", "simple-framebuffer", 19);
+    fdtb_be32(reg, base_hi);
+    fdtb_be32(reg + 4, 1920U * 1080U * 4U);
+    fdtb_prop(&b, "reg", reg, 8);
+    fdtb_u32(&b, 0x00000004U);   /* FDT_NOP */
+    fdtb_be32(tmp, 1920);
+    fdtb_prop(&b, "width", tmp, 4);
+    fdtb_be32(tmp, 1080);
+    fdtb_prop(&b, "height", tmp, 4);
+    fdtb_be32(tmp, stride);
+    fdtb_prop(&b, "stride", tmp, 4);
+    fdtb_prop(&b, "format", format, strlen(format) + 1);
+    fdtb_end_node(&b);
+    fdtb_end_node(&b);
+    fdtb_end_node(&b);
+    fdtb_finish(&b);
+}
+
+/* A tree whose totalsize stops mid-property: the walker must refuse it
+ * rather than read past the buffer. */
+static void build_simple_fdt_truncated(uint8_t *buf, size_t cap)
+{
+    fdt_builder b;
+    build_simple_fdt(buf, cap, 0x80000000U, "simple-framebuffer",
+                     "x8r8g8b8", 7680);
+    /* Claim half the real size (header + a bit): the fb node now lies
+     * beyond what the header admits. */
+    b.buf = buf;
+    fdtb_put32(&b, 4, 64);
+}
+
 static void build_simple_fdt(uint8_t *buf, size_t cap, uint32_t base_hi,
                              const char *compatible, const char *format,
                              uint32_t stride)
@@ -868,6 +928,7 @@ static void build_simple_fdt(uint8_t *buf, size_t cap, uint32_t base_hi,
 static void test_simplefb(void)
 {
     static uint8_t fdt[1024];
+    static uint8_t fdt2[1024];
     display_mode_t mode;
     blit_pixel_format_t fmt;
 
@@ -901,6 +962,16 @@ static void test_simplefb(void)
                      "x8r8g8b8", 7680);
     fdt[0] = 0xDE;
     CHECK(!simplefb_from_fdt(fdt, &mode, &fmt));
+
+    /* Real-tree features: NOP tokens between properties parse the same,
+     * and a tree that claims less size than its nodes occupy is refused
+     * (the walker reads nothing past the header's word). */
+    build_simple_fdt_nops(fdt, sizeof(fdt), 0x80000000U, "x8r8g8b8", 7680);
+    CHECK(simplefb_from_fdt(fdt, &mode, &fmt));
+    CHECK(mode.width_px == 1920 && mode.framebuffer_addr == 0x80000000U);
+
+    build_simple_fdt_truncated(fdt2, sizeof(fdt2));
+    CHECK(!simplefb_from_fdt(fdt2, &mode, &fmt));
 
     CHECK(!simplefb_from_fdt(0, &mode, &fmt));
     CHECK(!simplefb_from_fdt(fdt, 0, &fmt));

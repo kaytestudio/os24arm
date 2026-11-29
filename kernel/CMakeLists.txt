@@ -23,6 +23,7 @@ set(KERNEL_SOURCES
         src/lx_loader.c         # built-in OS/2 LX (.EXE) loader
         src/stack_protector.c   # -fstack-protector-strong runtime support
         src/unixroot.c          # EMX-style UNIXROOT directory tree (SET UNIXROOT=)
+        src/boot_args.c         # boot.S's parked DTB pointer (kernel/include/boot.h)
 
         src/gui/framebuffer.c
         src/gui/wayland.c

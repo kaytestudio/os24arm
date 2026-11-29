@@ -1,8 +1,10 @@
 #include "gui/framebuffer.h"
+#include "boot.h"
 #include "hidpi_display.h"
 #include "edid.h"
 #include "fb_blit.h"
 #include "fb_glyph.h"
+#include "simplefb.h"
 #include "kprintf.h"
 #include "string.h"
 
@@ -79,6 +81,24 @@ static const uint8_t font_8x8[128][8] = {
 static uint32_t gui_scale_request;
 static uint32_t gui_scale = 1;
 
+/* A firmware framebuffer from the boot DTB (simple-framebuffer node),
+ * recorded at fb_init; see fb_firmware_framebuffer. */
+static display_mode_t g_fw_fb_mode;
+static bool g_fw_fb_valid;
+
+/* The display a UEFI stub set up before us, if there was one: geometry
+ * and pixel format from the boot DTB's simple-framebuffer node. Not
+ * adopted as the scanout yet (virtio-gpu/ramfb own the display here);
+ * whoever adopts it reads the mode from here instead of re-walking the
+ * tree. */
+bool fb_firmware_framebuffer(display_mode_t *out)
+{
+    if (!g_fw_fb_valid || !out)
+        return false;
+    *out = g_fw_fb_mode;
+    return true;
+}
+
 void fb_set_gui_scale(uint32_t scale)
 {
     gui_scale_request = scale;
@@ -117,6 +137,18 @@ void fb_init(void)
 {
     fb_init_driver();
     kprintf("[FB] Framebuffer initialized: %dx%d\r\n", fb_get_width(), fb_get_height());
+
+    /* The firmware handoff (drivers/display/simplefb.h): the boot DTB
+     * carries a simple-framebuffer node when a UEFI stub set a display
+     * up before us. Recorded and reported; adopting it as the scanout
+     * (its buffer, its mode) is the next stage - virtio-gpu/ramfb own
+     * the display here. */
+    blit_pixel_format_t fw_fmt;
+    g_fw_fb_valid = boot_dtb_addr != 0 &&
+        simplefb_from_fdt((const void *)boot_dtb_addr, &g_fw_fb_mode, &fw_fmt);
+    if (g_fw_fb_valid)
+        kprintf("[FB] firmware framebuffer from DT: %ux%u\r\n",
+                g_fw_fb_mode.width_px, g_fw_fb_mode.height_px);
 
     /* The display driver's HiDPI metrics (drivers/display): the panel's
      * size comes from the display's EDID (virtio-gpu's GET_EDID, sized

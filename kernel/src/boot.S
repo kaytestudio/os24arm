@@ -37,6 +37,13 @@
 
     .endm
 
+/* boot_dtb_addr (kernel/include/boot.h) is defined in C
+ * (kernel/src/boot_args.c) so every kernel target links it, not just
+ * the ones whose entry is this file; the store below is its only
+ * writer. */
+
+    .section ".text.boot"
+
 .global _start
 
 _start:
@@ -58,6 +65,11 @@ hang:
 core0:
     /* Disable interrupts */
     msr     daifset, #0xF
+
+    /* Park the boot protocol's x0 (the DTB) before anything clobbers it;
+     * see the boot_dtb_addr block above. */
+    ldr     x2, =boot_dtb_addr
+    str     x0, [x2]
 
     /* x19 = entry exception level, kept until BSS is cleared and it can
      * be stored in hyp_boot_el (kernel/src/hyp.c). */
