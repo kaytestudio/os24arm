@@ -17,6 +17,7 @@
 #include "string.h"
 #include "gui/ramfb.h"
 #include "gui/virtio_gpu.h"
+#include "hidpi_display.h"
 #include "fb_blit.h"
 #include "fb_damage.h"
 
@@ -94,16 +95,47 @@ static void fit_size(uint32_t *w, uint32_t *h)
 /**
  * @brief Initialize framebuffer driver
  *
- * Allocates front and back buffers, then brings up a display path for
- * them: a real virtio-gpu 2D scanout (see gui/virtio_gpu.h) if
- * "-device virtio-gpu-device" is attached, otherwise ramfb.
+ * With a firmware mode (a simple-framebuffer DT node, see
+ * drivers/display/simplefb.h): adopt it - draw into the firmware's
+ * buffer and leave the device alone, since the firmware owns the
+ * scanout and reprogramming it needs a driver we may not have.
+ * Otherwise: allocate front and back buffers, then bring up a display
+ * path for them - a real virtio-gpu 2D scanout (see gui/virtio_gpu.h)
+ * if "-device virtio-gpu-device" is attached, otherwise ramfb.
  */
-bool fb_init_driver(void)
+bool fb_init_driver_mode(const display_mode_t *firmware)
 {
     if (fb.initialized) {
         uart_puts("[FB] Already initialized\r\n");
         return true;
     }
+
+    if (firmware && firmware->framebuffer_addr &&
+        firmware->width_px && firmware->height_px &&
+        firmware->stride_bytes >= firmware->width_px * 4U &&
+        firmware->stride_bytes % 4U == 0U &&
+        firmware->stride_bytes / 4U * firmware->height_px <= FB_MAX_W * FB_MAX_H) {
+        /* The firmware's buffer IS what the display scans: no buffer of
+         * ours, no device programming, no resizing (fb_check_resize and
+         * fb_flush both no-op without a device). The buffer sits in RAM
+         * the kernel otherwise never touches (QEMU virt: below the
+         * 0x64000000 frame pool, above the kernel image), which is what
+         * lets drawing into it be this simple. */
+        fb.pixels = (uint32_t *)(uintptr_t)firmware->framebuffer_addr;
+        fb.backbuffer = fb.pixels;
+        fb.cap_w = (int)firmware->width_px;
+        fb.cap_h = (int)firmware->height_px;
+        fb.width = (int)firmware->width_px;
+        fb.height = (int)firmware->height_px;
+        fb.stride = (int)firmware->stride_bytes;
+        fb.double_buffer = false;
+        fb.initialized = true;
+        uart_puts("[FB] adopting firmware framebuffer\r\n");
+        return true;
+    }
+
+    if (firmware)
+        uart_puts("[FB] firmware framebuffer not adoptable; own display path\r\n");
 
 
     /* Front buffer: page frames (room for the largest size), else the
@@ -171,6 +203,12 @@ bool fb_init_driver(void)
     }
 
     return true;
+}
+
+/* The usual entry point: no firmware handoff, own display path. */
+bool fb_init_driver(void)
+{
+    return fb_init_driver_mode((const display_mode_t *)0);
 }
 
 void fb_get_info(int *width, int *height, int *bpp)
@@ -261,14 +299,14 @@ void fb_present(void)
 void fb_set_pixel(int x, int y, uint32_t color)
 {
     if (x < 0 || x >= fb.width || y < 0 || y >= fb.height) return;
-    fb.backbuffer[y * fb.width + x] = color;
+    fb.backbuffer[(size_t)y * (size_t)(fb.stride / 4) + (size_t)x] = color;
     fb_note_damage(x, y, 1, 1);
 }
 
 uint32_t fb_get_pixel(int x, int y)
 {
     if (x < 0 || x >= fb.width || y < 0 || y >= fb.height) return 0;
-    return fb.backbuffer[y * fb.width + x];
+    return fb.backbuffer[(size_t)y * (size_t)(fb.stride / 4) + (size_t)x];
 }
 
 void fb_fill_rect(int x, int y, int w, int h, uint32_t color)

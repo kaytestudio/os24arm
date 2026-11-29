@@ -156,14 +156,21 @@ jobs:
 
       - name: Install QEMU
         # ipxe-qemu: the virtio option ROMs (a Recommends, and virtio-gpu
-        # won't start without efi-virtio.rom present).
-        run: sudo apt-get install -y --no-install-recommends qemu-system-arm ipxe-qemu
+        # won't start without efi-virtio.rom present). dtc: the firmware-
+        # framebuffer DTB of the second boot.
+        run: sudo apt-get install -y --no-install-recommends qemu-system-arm ipxe-qemu device-tree-compiler
 
       - name: Build os2warp.img
         run: ci/scripts/build-qemu.sh build-smoke
 
-      - name: Boot and check the console
-        run: scripts/boot-smoke.sh build-smoke
+      - name: Boot and check the console (virtio-gpu display)
+        run: scripts/boot-smoke.sh build-smoke virtio
+
+      - name: Make the firmware-framebuffer DTB
+        run: scripts/mk-fwfb-dtb.sh build-smoke/firmware-fb.dtb
+
+      - name: Boot and check the console (firmware framebuffer adopted)
+        run: scripts/boot-smoke.sh build-smoke fwfb
 
   # Packs each board's images into a .tar.gz and attaches them to a GitHub
   # Release: a tag v* gets its own release; a push to main (or a manual run)

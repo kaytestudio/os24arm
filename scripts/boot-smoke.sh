@@ -6,20 +6,35 @@
 # run-vm.sh --test: no EL2, no disk, no guest program, just "the kernel
 # comes up and its display stack initializes".
 #
-# Usage: scripts/boot-smoke.sh [build-dir]     (default: build/ - the
-# image must exist; ci/scripts/build-qemu.sh makes it)
+# Usage: scripts/boot-smoke.sh [build-dir] [mode]     (default: build/,
+# virtio - the image must exist; ci/scripts/build-qemu.sh makes it)
+#
+# Modes: virtio - the usual boot, the kernel programs a virtio-gpu
+#        scanout; fwfb - boot with a DTB that carries a simple-
+#        framebuffer node (scripts/mk-fwfb-dtb.sh), the stand-in for a
+#        UEFI stub handoff: fb_init must adopt that buffer and leave
+#        the device untouched.
 
 set -u
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BUILD="${1:-$ROOT/build}"
+MODE="${2:-virtio}"
 KERNEL="$BUILD/os2warp.img"
 [ -f "$KERNEL" ] || { echo "$KERNEL missing - build it (ci/scripts/build-qemu.sh)" >&2; exit 1; }
 command -v qemu-system-aarch64 >/dev/null 2>&1 || {
     echo "qemu-system-aarch64 not found (Debian: apt install qemu-system-arm)" >&2; exit 1; }
 
+DTB=
+[ "$MODE" = fwfb ] && {
+    DTB="$BUILD/firmware-fb.dtb"
+    [ -f "$DTB" ] || { echo "$DTB missing - make it (scripts/mk-fwfb-dtb.sh)" >&2; exit 1; }
+}
+[ "$MODE" = virtio ] || [ "$MODE" = fwfb ] || {
+    echo "unknown mode: $MODE (virtio|fwfb)" >&2; exit 1; }
+
 TMP="$(mktemp -d)"
-LOG="$TMP/console.log"
+LOG="$TMP/console-$MODE.log"
 QEMU_PID=
 cleanup() {
     exec 3>&- 2>/dev/null || true
@@ -27,19 +42,6 @@ cleanup() {
     rm -rf "$TMP"
 }
 trap cleanup EXIT
-
-mkfifo "$TMP/in"
-: > "$LOG"
-qemu-system-aarch64 \
-    -machine virt,gic-version=3 -cpu cortex-a72 -accel tcg \
-    -m 1G -smp 2 \
-    -kernel "$KERNEL" \
-    -global virtio-mmio.force-legacy=false \
-    -device virtio-gpu-device -display none \
-    -serial mon:stdio \
-    < "$TMP/in" > "$LOG" 2>&1 &
-QEMU_PID=$!
-exec 3> "$TMP/in"
 
 # wait_for <fixed string> <seconds>. On failure, the console's last lines
 # go to the step log AND to ::error:: annotations, which the checks API
@@ -77,6 +79,17 @@ check() {
         echo "  FAIL $1"; STATUS=1
     fi
 }
+
+# check_not <string>: it must NOT be in the console (the firmware-
+# framebuffer boot leaves the device untouched, so its scanout line
+# must be absent).
+check_not() {
+    if grep -qF -- "$1" "$LOG"; then
+        echo "  FAIL unexpected: $1"; STATUS=1
+    else
+        echo "  ok (absent)   $1"
+    fi
+}
 fail() {
     echo
     echo "---- last 40 lines of the console ----"
@@ -87,7 +100,21 @@ fail() {
     exit 1
 }
 
-echo "Booting (TCG, headless, virtio-gpu attached)..."
+echo "Booting (TCG, headless, $MODE mode)..."
+mkfifo "$TMP/in"
+: > "$LOG"
+qemu-system-aarch64 \
+    -machine virt,gic-version=3 -cpu cortex-a72 -accel tcg \
+    -m 1G -smp 2 \
+    -kernel "$KERNEL" \
+    ${DTB:+-dtb "$DTB"} \
+    -global virtio-mmio.force-legacy=false \
+    -device virtio-gpu-device -display none \
+    -serial mon:stdio \
+    < "$TMP/in" > "$LOG" 2>&1 &
+QEMU_PID=$!
+exec 3> "$TMP/in"
+
 wait_for "Type HELP for the commands" 240 || fail
 
 # The banner prints BEFORE desktop_at_boot() opens its 5 s "press a key
@@ -120,10 +147,19 @@ check "[FB] Framebuffer initialized"
 check "[FB] HiDPI"
 check "[WL] Compositor ready"
 check "Display this help"
-# The virtio-gpu device on CI's QEMU advertises EDID; if the capture
-# stops working again, the HiDPI metrics silently drop to the 96 DPI
-# fallback - so this one is worth a hard check.
-check "[GPU] EDID captured"
+if [ "$MODE" = fwfb ]; then
+    # The firmware handoff: the node's mode was found, the buffer was
+    # adopted, and the device was left alone (the firmware owns the
+    # scanout - no scanout line of ours, no EDID query).
+    check "[FB] firmware framebuffer from DT: 1280x800"
+    check "[FB] adopting firmware framebuffer"
+    check_not "[GPU] virtio-gpu 2D scanout ready"
+else
+    # The virtio-gpu device on CI's QEMU advertises EDID; if the capture
+    # stops working again, the HiDPI metrics silently drop to the 96 DPI
+    # fallback - so this one is worth a hard check.
+    check "[GPU] EDID captured"
+fi
 
 kill "$QEMU_PID" 2>/dev/null || true
 QEMU_PID=
