@@ -171,6 +171,6 @@ os24arm/
 ├── rexx/                  an early REXX experiment (linked, unused: userland/apps/rexx.c is the REXX)
 ├── tools/kcc/             the Kayte C Compiler (an alternative cross-compiler, -DUSE_KCC=ON)
 ├── kayte/                 the Kayte language toolchain (Free Pascal, separate)
-├── workplace/, installer/ an earlier Qt Workplace Shell and an installer (not built)
+├── workplace/, installer/ unfinished Qt fragments (not built: most of their sources are missing)
 └── docs/                  these notes; `doxygen` writes html/ here (not committed)
 ```
