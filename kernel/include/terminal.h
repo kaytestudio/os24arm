@@ -1,6 +1,6 @@
 /**
  * @file terminal.h
- * @brief Terminal/Console I/O Functions for Kernel Drivers
+ * @brief Console output for kernel drivers
  * @defgroup terminal Terminal I/O
  */
 

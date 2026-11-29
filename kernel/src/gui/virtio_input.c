@@ -1,13 +1,12 @@
 /**
  * @file virtio_input.c
- * @brief Minimal virtio-input driver — see gui/virtio_input.h
+ * @brief A minimal virtio-input driver (see gui/virtio_input.h).
  *
  * Register offsets, status/feature bit values, and the split-virtqueue
  * (descriptor/avail/used ring) layout are cross-checked against QEMU's
  * own standard-headers (linux/virtio_mmio.h, virtio_config.h,
  * virtio_ring.h, virtio_input.h) and hw/virtio/virtio-mmio.c /
- * hw/input/virtio-input-hid.c - same rigor as gui/ramfb.c, since a wrong
- * offset here silently does nothing rather than erroring cleanly.
+ * hw/input/virtio-input-hid.c: a wrong offset here fails silently.
  *
  * virtio-keyboard and virtio-tablet are both VIRTIO_ID_INPUT (18) - the
  * only way to tell them apart is by querying each device's config space

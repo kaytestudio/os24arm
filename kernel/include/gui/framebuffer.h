@@ -1,6 +1,6 @@
 /**
  * @file framebuffer.h
- * @brief Framebuffer driver for bare-metal GUI
+ * @brief The framebuffer the in-kernel GUI draws on
  */
 
 #ifndef FRAMEBUFFER_H

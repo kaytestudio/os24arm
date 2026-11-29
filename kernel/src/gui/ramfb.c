@@ -1,7 +1,7 @@
 /**
  * @file ramfb.c
- * @brief QEMU "ramfb" boot framebuffer configuration (fw_cfg DMA) — see
- * kernel/include/gui/ramfb.h.
+ * @brief QEMU's ramfb framebuffer, set up through fw_cfg DMA (see
+ * kernel/include/gui/ramfb.h).
  *
  * Register layout and protocol cross-checked against QEMU's own source
  * (include/standard-headers/linux/qemu_fw_cfg.h, hw/display/ramfb.c,

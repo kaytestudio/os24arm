@@ -1,11 +1,11 @@
 /**
  * @file wayland.h
- * @brief Wayland-style compositor
+ * @brief The in-kernel GUI's compositor, modelled on Wayland
  *
- * The in-kernel GUI (the GUI command), modelled on Wayland: client
- * surfaces with their own buffers composited onto an output, an
- * xdg_toplevel-style role for decorated windows, damage tracking, and a
- * seat that routes the pointer to the focused surface.
+ * The GUI command. Like Wayland it has client surfaces with their own
+ * buffers composited onto an output, an xdg_toplevel-style role for
+ * decorated windows, damage tracking, and a seat that routes the pointer
+ * to the focused surface.
  *
  * It isn't the Wayland protocol: clients are kernel code that draw into
  * their surface's buffer from a callback, and only the compositor writes

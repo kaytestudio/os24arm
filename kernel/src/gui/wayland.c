@@ -1,6 +1,6 @@
 /**
  * @file wayland.c
- * @brief Wayland-style compositor implementation
+ * @brief The in-kernel GUI's compositor
  *
  * See wayland.h for what "Wayland-style" means here: kernel code, not
  * the Wayland protocol.

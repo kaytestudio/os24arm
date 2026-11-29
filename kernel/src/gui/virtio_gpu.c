@@ -1,10 +1,9 @@
 /**
  * @file virtio_gpu.c
- * @brief Minimal virtio-gpu 2D driver - see gui/virtio_gpu.h
+ * @brief A minimal virtio-gpu 2D driver (see gui/virtio_gpu.h)
  *
  * MMIO register offsets and split-virtqueue layout are the same ones
- * gui/virtio_input.c already validated against QEMU's virtio-mmio.c;
- * reused verbatim here. The virtio-gpu command struct layouts
+ * gui/virtio_input.c checked against QEMU's virtio-mmio.c. The virtio-gpu command struct layouts
  * (virtio_gpu_ctrl_hdr etc.) are cross-checked against the stable
  * include/uapi/linux/virtio_gpu.h ABI.
  *
