@@ -120,6 +120,10 @@ check "[FB] Framebuffer initialized"
 check "[FB] HiDPI"
 check "[WL] Compositor ready"
 check "Display this help"
+# The virtio-gpu device on CI's QEMU advertises EDID; if the capture
+# stops working again, the HiDPI metrics silently drop to the 96 DPI
+# fallback - so this one is worth a hard check.
+check "[GPU] EDID captured"
 
 kill "$QEMU_PID" 2>/dev/null || true
 QEMU_PID=

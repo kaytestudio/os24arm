@@ -431,11 +431,15 @@ bool virtio_gpu_get_edid(uint8_t out[VIRTIO_GPU_EDID_SIZE])
     static virtio_gpu_resp_edid_t resp;
     memset(&cmd, 0, sizeof(cmd));
     memset(&resp, 0, sizeof(resp));
+    /* The type field IS the addressing: left zeroed (UNDEFINED) QEMU
+     * answers ERR_UNSPEC and the EDID quietly never arrives. */
+    cmd.hdr.type = VIRTIO_GPU_CMD_GET_EDID;
     cmd.scanout = GPU_SCANOUT_ID;
 
     if (!gpu_ctrlq_submit(&cmd, sizeof(cmd), &resp, sizeof(resp)) ||
         resp.hdr.type != VIRTIO_GPU_RESP_OK_EDID || resp.size < VIRTIO_GPU_EDID_SIZE) {
-        uart_puts("[GPU] GET_EDID failed or short\r\n");
+        kprintf("[GPU] GET_EDID failed (resp 0x%x, size %u)\r\n",
+                resp.hdr.type, resp.size);
         return false;
     }
     memcpy(out, resp.edid, VIRTIO_GPU_EDID_SIZE);

@@ -144,6 +144,8 @@ bool fb_init_driver(void)
      * size from it for the HiDPI metrics. ramfb has none, and those
      * fall back to 96 DPI then. */
     g_edid_valid = virtio_gpu_get_edid(g_edid);
+    uart_puts(g_edid_valid ? "[GPU] EDID captured\r\n"
+                           : "[GPU] EDID not available\r\n");
 
     /* Clear screen to black */
     for (int i = 0; i < fb.cap_w * fb.cap_h; i++) {
