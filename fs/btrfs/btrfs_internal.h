@@ -1,8 +1,7 @@
 /**
  * @file btrfs_internal.h
- * @brief Shared declarations between btrfs.c (mount/read) and
- *        btrfs_write.c (the CoW write engine) - not part of the public
- *        driver interface (that's btrfs.h).
+ * @brief What btrfs.c (mount, read) and btrfs_write.c (copy-on-write
+ *        writes) share; the driver's interface is btrfs.h.
  */
 
 #ifndef BTRFS_INTERNAL_H
@@ -53,7 +52,7 @@ int btrfs_resolve_path(btrfs_mount_t *mnt, const char *path, uint64_t *out_ino, 
 int btrfs_inode_pread(btrfs_mount_t *mnt, uint64_t ino, btrfs_inode_item_t *inode,
                        uint64_t offset, void *buf, uint32_t len, uint32_t *out_actual);
 
-/* Write engine (btrfs_write.c) */
+/* btrfs_write.c */
 
 /* Called once at the end of a successful mount to bootstrap the bump
  * allocator and inode-number counter by scanning the existing trees.

@@ -258,9 +258,9 @@ static int f2fs_grow_inode(f2fs_mount_t *mnt, uint32_t ino, struct f2fs_inode *i
     return VFS_OK;
 }
 
-/* Dentry hash (TEA, verbatim algorithm from the real driver's
- * fs/f2fs/hash.c, itself copied from ext3) - stored for format fidelity;
- * this driver's own lookup/insert never consults it (linear name-compare
+/* Dentry hash (TEA, as in Linux's fs/f2fs/hash.c, which took it from
+ * ext3). It's stored so Linux can use the entries; this driver's own
+ * lookup and insert don't use it (linear name-compare
  * scan, see f2fs_dir_lookup() in f2fs.c). */
 
 #define TEA_DELTA 0x9E3779B9u

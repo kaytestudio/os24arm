@@ -1,19 +1,14 @@
 /**
  * @file host_harness.c
- * @brief Host-native (macOS/Linux clang, NOT the ARM64 cross compiler)
- *        exerciser for the real fs/f2fs/f2fs.c + f2fs_write.c driver code.
+ * @brief Runs fs/f2fs/f2fs.c and f2fs_write.c on the build machine (host
+ *        clang, not the cross compiler).
  *
- * Unlike fs/ext4/tests/host_harness.c, there is no mkfs.f2fs available to
- * build a starting image (see fs/f2fs/f2fs_write.c's header comment: not
- * on Homebrew, no Linux VM in this sandbox), so this harness also
- * implements its OWN independent formatter (format_f2fs_image, below) -
- * writing raw superblock/checkpoint/SIT/NAT/root-inode bytes directly via
- * pwrite(), sharing only the on-disk struct definitions (f2fs_disk.h) and
- * f2fs_crc32() with the real driver, never its write-engine internals.
- * A fresh image the driver can then successfully MOUNT and BUILD ON is a
- * real (if self-referential) cross-check: two separately-written pieces
- * of code agreeing on the format catches bugs a single implementation
- * checking itself cannot.
+ * Homebrew has no mkfs.f2fs, so unlike fs/ext4/tests/host_harness.c this
+ * formats its own starting image (format_f2fs_image, below): it writes the
+ * superblock, checkpoint, SIT, NAT and root inode with pwrite(), sharing
+ * only f2fs_disk.h and f2fs_crc32() with the driver. The driver mounting
+ * and writing to that image is a check of two separately written readings
+ * of the format, though not against f2fs-tools.
  *
  * Not part of the kernel build (see scripts/test_f2fs_driver.sh, which
  * compiles this ad hoc). Calls the driver's vfs_fs_t ops directly
@@ -327,7 +322,7 @@ int main(int argc, char **argv)
     r = mnt.fs->open(&mnt, "/testdir/hello.txt", O_WRONLY | O_CREAT, &fpriv);
     MUST(r == VFS_OK, "create /testdir/hello.txt");
 
-    const char *msg = "Hello from the os24arm f2fs write engine!\n";
+    const char *msg = "Hello from the os24arm f2fs driver!\n";
     uint32_t actual = 0;
     r = mnt.fs->write(&mnt, fpriv, msg, (uint32_t)strlen(msg), &actual);
     CHECK(r == VFS_OK && actual == strlen(msg), "write full message");

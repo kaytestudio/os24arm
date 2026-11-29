@@ -1,8 +1,7 @@
 /**
  * @file ext4_internal.h
- * @brief Shared declarations between ext4.c (mount/read) and ext4_write.c
- *        (the bitmap-allocator write engine) - not part of the public
- *        driver interface (that's ext4.h).
+ * @brief What ext4.c (mount, read) and ext4_write.c (writes) share; the
+ *        driver's interface is ext4.h.
  */
 
 #ifndef EXT4_INTERNAL_H
@@ -24,7 +23,7 @@ uint64_t ext4_inode_size(const ext4_inode_t *inode);
 int      ext4_resolve_path(ext4_mount_t *mnt, const char *path, uint32_t *out_ino, ext4_inode_t *out_inode);
 uint32_t ext4_dir_lookup(ext4_mount_t *mnt, ext4_inode_t *dir_inode, const char *name, int name_len);
 
-/* Write engine (ext4_write.c) */
+/* ext4_write.c */
 
 /* Called once at the end of a successful mount. Sets mnt->writable = 1 only
  * if the on-disk feature flags are within what this driver knows how to

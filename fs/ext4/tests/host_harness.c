@@ -1,8 +1,7 @@
 /**
  * @file host_harness.c
- * @brief Host-native (macOS/Linux clang, NOT the ARM64 cross compiler)
- *        exerciser for the real fs/ext4/ext4.c + ext4_write.c driver code
- *        against a real mke2fs-built image.
+ * @brief Runs fs/ext4/ext4.c and ext4_write.c on the build machine (host
+ *        clang, not the cross compiler) against an image made by mke2fs.
  *
  * Not part of the kernel build (see scripts/test_ext4_driver.sh, which
  * compiles this ad hoc). Calls the driver's vfs_fs_t ops directly
@@ -149,7 +148,7 @@ int main(int argc, char **argv)
     r = mnt.fs->open(&mnt, "/testdir/hello.txt", O_WRONLY | O_CREAT, &fpriv);
     MUST(r == VFS_OK, "create /testdir/hello.txt");
 
-    const char *msg = "Hello from the os24arm ext4 write engine!\n";
+    const char *msg = "Hello from the os24arm ext4 driver!\n";
     uint32_t actual = 0;
     r = mnt.fs->write(&mnt, fpriv, msg, (uint32_t)strlen(msg), &actual);
     CHECK(r == VFS_OK && actual == strlen(msg), "write full message");

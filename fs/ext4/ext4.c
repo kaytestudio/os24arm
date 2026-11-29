@@ -1,6 +1,6 @@
 /**
-re * @file ext4.c
- * @brief ext4 Filesystem Driver - mount, read, and directory/inode helpers
+ * @file ext4.c
+ * @brief The ext4 driver: mount, read, and the directory and inode helpers
  *
  * Supports: superblock/group-descriptor parsing, path resolution, directory
  * listing, and file reads via both extent trees (the modern, default inode

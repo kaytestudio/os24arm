@@ -1,8 +1,7 @@
 /**
  * @file btrfs.c
- * @brief btrfs Filesystem Driver (read/write) - mount, read, and the
- *        physical/logical I/O + B-tree search primitives shared with the
- *        write engine in btrfs_write.c.
+ * @brief The btrfs driver: mount, read, and the physical/logical I/O and
+ *        B-tree search that btrfs_write.c shares.
  *
  * Supports a single device, uncompressed inline/regular extents, and a
  * flat default subvolume (no snapshots/nested subvolumes). Writes

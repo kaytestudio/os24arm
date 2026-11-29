@@ -1,8 +1,7 @@
 /**
  * @file f2fs_internal.h
- * @brief Shared declarations between f2fs.c (mount/read) and
- *        f2fs_write.c (the LFS write engine) - not part of the public
- *        driver interface (that's f2fs.h).
+ * @brief What f2fs.c (mount, read) and f2fs_write.c (log-structured
+ *        writes) share; the driver's interface is f2fs.h.
  */
 
 #ifndef F2FS_INTERNAL_H
@@ -14,8 +13,8 @@ extern void *mem_alloc(size_t size);
 extern void mem_free(void *ptr);
 
 /* CRC32 (f2fs.c) - standard reflected CRC-32/ISO-HDLC table, seeded by
- * the caller (checkpoint/superblock checks seed with F2FS_SUPER_MAGIC, per
- * the real driver's f2fs_crc32()) with no pre/post complement. */
+ * the caller (checkpoint/superblock checks seed with F2FS_SUPER_MAGIC, as
+ * Linux's f2fs_crc32() does) with no pre/post complement. */
 uint32_t f2fs_crc32(uint32_t seed, const void *data, uint32_t len);
 
 /* Block I/O (f2fs.c) */
@@ -33,7 +32,7 @@ uint64_t f2fs_inode_size(const struct f2fs_inode *inode);
 int f2fs_resolve_path(f2fs_mount_t *mnt, const char *path, uint32_t *out_ino, struct f2fs_inode *out_inode);
 uint32_t f2fs_dir_lookup(f2fs_mount_t *mnt, struct f2fs_inode *dir_inode, const char *name, int name_len, uint8_t *out_type);
 
-/* Write engine (f2fs_write.c) */
+/* f2fs_write.c */
 
 /* Called once at the end of a successful mount. Sets mnt->writable = 1
  * only if the image is within this driver's fixed parameters (4096-byte

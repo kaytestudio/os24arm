@@ -2,9 +2,8 @@
 #define BTRFS_DISK_H
 
 /*
- * fs/btrfs/btrfs_disk.h  —  btrfs on-disk structures (subset needed for a
- * read-only driver: single device, no compression, no RAID, uncompressed
- * regular/inline extents only).
+ * btrfs on-disk structures, the subset the driver uses: a single device,
+ * no compression, no RAID, uncompressed regular and inline extents.
  *
  * btrfs stores almost everything as items in copy-on-write B-trees, keyed
  * by (objectid, type, offset) triples. Unlike ext4's flat block/inode

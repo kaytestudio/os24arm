@@ -1,6 +1,6 @@
 /**
  * @file f2fs.c
- * @brief f2fs Filesystem Driver - mount, checkpoint validation, node/NAT
+ * @brief The f2fs driver: mount, checkpoint validation, node/NAT
  *        traversal, path resolution, read, and directory listing.
  *
  * See fs/f2fs/f2fs_disk.h for the on-disk subset this driver understands

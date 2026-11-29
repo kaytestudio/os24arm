@@ -1,13 +1,10 @@
 /**
  * @file f2fs_disk.h
- * @brief f2fs on-disk structures, transcribed byte-accurately from the
- *        real Linux kernel header (include/linux/f2fs_fs.h) - not
- *        reconstructed from memory. Field order/types/sizes match; only
- *        the C spelling changes (uint8/16/32/64_t instead of
- *        __u8/__le16/__le32/__le64, no byte-swap wrappers). No byte-
- *        swapping is performed anywhere in this driver, matching this
- *        project's existing little-endian-host assumption (fs/ext4 and
- *        fs/btrfs don't byte-swap either).
+ * @brief f2fs on-disk structures, from Linux's include/linux/f2fs_fs.h.
+ *        Field order, types and sizes are Linux's; the types are spelled
+ *        uint8/16/32/64_t instead of __u8/__le16/__le32/__le64. Nothing in
+ *        the driver byte-swaps: like fs/ext4 and fs/btrfs, it assumes a
+ *        little-endian host.
  *
  * This driver only ever formats and mounts images with:
  *   - F2FS_BLKSIZE == 4096 (the universal default; block size must equal
@@ -19,8 +16,8 @@
  *   - cp_payload == 0 (the checkpoint's SIT/NAT version bitmaps always
  *     fit in the one fixed checkpoint block's tail space - true for any
  *     ordinary-sized filesystem)
- * See fs/f2fs/f2fs_write.c's header comment for the full list of
- * intentionally unimplemented subsystems (GC/SSR, compression,
+ * fs/f2fs/f2fs_write.c's header comment lists what's left out (SSR and
+ * background cleaning, compression,
  * encryption, xattr, ACL, quota, verity, roll-forward recovery, inline
  * data/dentry, SIT/NAT journal, multi-level hash-bucket directories).
  */
@@ -192,9 +189,9 @@ struct node_footer {
 #define NIDS_PER_BLOCK       ((F2FS_BLKSIZE - sizeof(struct node_footer)) / sizeof(uint32_t))
 
 /* Node-tree offsets within an inode's i_nid[5] - see get_node_path() in
- * the real driver's node.c. This driver only ever populates
- * NODE_DIR1/DIR2 (depth-1 direct node blocks); NODE_IND1/IND2/NODE_DIND
- * (depth-2/3) are a documented non-goal (fs/f2fs/f2fs_write.c). */
+ * Linux's fs/f2fs/node.c. This driver only uses NODE_DIR1/DIR2 (depth-1
+ * direct node blocks), not NODE_IND1/IND2/NODE_DIND (depth 2 and 3; see
+ * fs/f2fs/f2fs_write.c). */
 #define NODE_DIR1_BLOCK  (DEF_ADDRS_PER_INODE + 1)
 #define NODE_DIR2_BLOCK  (DEF_ADDRS_PER_INODE + 2)
 #define NODE_IND1_BLOCK  (DEF_ADDRS_PER_INODE + 3)
