@@ -8,7 +8,10 @@ T="$ROOT/userland/os2x86"
 OUT="$ROOT/build/os2x86-test"
 LLVM="$(brew --prefix llvm 2>/dev/null || echo /usr)/bin"
 mkdir -p "$OUT"
-cc -std=c11 -O2 -Wall -Wextra -pthread -o "$OUT/os2x86" "$T/os2x86.c" "$T/cpu.c"
+cc -std=c11 -O2 -Wall -Wextra -pthread -o "$OUT/os2x86" "$T/os2x86.c" "$T/cpu.c" -lm
+# -lm: the font math uses sqrt/lround/hypot; macOS folds libm into
+# libSystem so the link worked without it there, Linux needs it spelled
+# out.
 # The i386 test program: $CC when set (CI's clang-17), else LLVM's clang.
 CROSS_CLANG="${CC:-$LLVM/clang}"
 "$CROSS_CLANG" --target=i386-unknown-none-elf -march=pentiumpro -mno-sse -mno-mmx \
