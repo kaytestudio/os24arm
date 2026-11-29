@@ -24,6 +24,10 @@ extern const uint8_t vm_guest_hello_end[];
 extern const uint8_t vm_guest_fault_start[];
 extern const uint8_t vm_guest_fault_end[];
 
+/* Built-in ISV-less (SIMD) fault guest (vm_guest_fp_fault.S) */
+extern const uint8_t vm_guest_fp_fault_start[];
+extern const uint8_t vm_guest_fp_fault_end[];
+
 #define TEST_RAM_IPA   0x40000000UL
 #define TEST_RAM_SIZE  (2UL * 1024 * 1024)
 #define GUEST_UART     0x09000000UL   /* same spot as on the virt board */
@@ -134,24 +138,33 @@ static void cmd_vm_test(void)
     vm_loop(vm, &test_uart);
 }
 
-/* The fault-attribution guest: it announces the address of a store to
- * unmapped IPA space before making it, and the host's stop line names
- * the same IPA and PC. The smoke compares the two lines, so the
- * stage-2 abort's attribution is checked, not trusted. */
-static void cmd_vm_fault(void)
+/* The fault-attribution guests: they announce the address of the
+ * instruction that will fault before executing it, and the host's
+ * stop line names the same PC. The smoke compares the two lines, so
+ * attribution is checked, not trusted. The plain store exercises the
+ * decoded-syndrome path (MMIO exit, IPA from HPFAR/FAR); FP selects
+ * the guest whose first SIMD instruction is refused at EL2
+ * (CPTR_EL2.GUEST's TFP - no vector state switching) and must come
+ * back as an internal error naming the ESR and PC. */
+static void cmd_vm_fault(int fp)
 {
     struct vm *vm = &test_vm;
-    size_t len = (size_t)(vm_guest_fault_end - vm_guest_fault_start);
+    const uint8_t *start = fp ? vm_guest_fp_fault_start : vm_guest_fault_start;
+    const uint8_t *end = fp ? vm_guest_fp_fault_end : vm_guest_fault_end;
+    size_t len = (size_t)(end - start);
 
     if (vm_create(vm, TEST_RAM_IPA, TEST_RAM_SIZE) != 0 ||
-        vm_load(vm, TEST_RAM_IPA, vm_guest_fault_start, len) != 0) {
+        vm_load(vm, TEST_RAM_IPA, start, len) != 0) {
         uart_puts("[VM] could not set up the fault guest\r\n");
         return;
     }
     vm_set_entry(vm, TEST_RAM_IPA);
     vm_pl011_init(&test_uart, vm, GUEST_UART, VGIC_IRQ_UART);
 
-    uart_puts("[VM] fault guest: a store to unmapped IPA; the stop line must name its address and PC\r\n");
+    if (fp)
+        uart_puts("[VM] fp fault guest: guest FP/SIMD is refused (no vector state switching); the stop must name the instruction and PC\r\n");
+    else
+        uart_puts("[VM] fault guest: a store to unmapped IPA; the stop line must name its address and PC\r\n");
     vm_loop(vm, &test_uart);
 }
 
@@ -189,10 +202,11 @@ void cmd_vm(int argc, char **argv)
             vm_print_status();
             return;
         }
-        cmd_vm_fault();
+        cmd_vm_fault(argc > 2 && strcmp(argv[2], "FP") == 0);
     } else {
         uart_puts("Usage: VM [STATUS]  - show hypervisor state\r\n");
         uart_puts("       VM TEST      - boot the built-in test guest (Ctrl-] stops it)\r\n");
         uart_puts("       VM FAULT     - boot a guest that touches unmapped memory\r\n");
+        uart_puts("       VM FAULT FP  - the same, with a SIMD store (no syndrome decode)\r\n");
     }
 }

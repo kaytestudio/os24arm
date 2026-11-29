@@ -62,6 +62,7 @@ else()
             src/vm_cmd.c        # VM shell command / VM run loop
             src/vm_guest_hello.S  # built-in test guest for VM TEST
             src/vm_guest_fault.S  # built-in fault-attribution guest for VM FAULT
+            src/vm_guest_fp_fault.S  # ISV-less (SIMD) fault for VM FAULT FP
             src/net/virtio_net.c  # network card: virtio-net (virtio-mmio)
             src/net/net.c         # lwIP glue: lan0, DHCP, polling, PING/IFCONFIG/HOST
             src/net/sock.c        # Internet sockets (TCP, UDP) for the Linux-ABI programs

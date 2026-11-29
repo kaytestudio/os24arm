@@ -168,6 +168,14 @@ if [ "$MODE" = el2 ]; then
     wait_for "fault will be at PC" 60 || fail
     wait_for "access to unmapped address" 60 || fail
 
+    # The FP variant: the hypervisor refuses guest FP/SIMD outright
+    # (CPTR_EL2.TFP - no vector state switching), so the guest's first
+    # FP instruction traps with EC 0x07 and lands in the internal-error
+    # branch, named by ESR and PC.
+    printf 'VM FAULT FP\r' >&3
+    wait_for "fp fault will be at PC" 60 || fail
+    wait_for "unhandled trap, ESR_EL2=0x" 60 || fail
+
     # No display device and no handoff on this boot: the report says so.
     printf 'DISPLAY\r' >&3
     wait_for "Display: none" 60 || fail
@@ -213,18 +221,31 @@ if [ "$MODE" = el2 ]; then
     check "hello vm"
     check "guest powered off via PSCI"
     check "unmapped address 0x00000000DEAD0000"
+    check "unhandled trap, ESR_EL2=0x"
+    check "(EC 0x7)"
     check "Display: none (no display device)"
     check "Mode: 1024x768 @ 32 bpp, scale x1 (DPI: 96 DPI fallback)"
 
-    # Attribution, exactly: the PC the guest announced must be the PC
-    # the host reported (the IPA is already asserted above by string).
-    expected=$(grep -a "fault will be at PC" "$LOG" | tail -1 | sed 's/.*PC 0x\([0-9A-F]*\).*/\1/')
+    # Attribution, exactly: the PCs the guests announced must be the
+    # PCs the host reported (the IPAs are already asserted by string).
+    # The anchors are anchored on the message starts so the data
+    # guest's line cannot match the fp guest's ("  fp fault ..." has a
+    # different prefix).
+    expected=$(grep -a "^  fault will be at PC" "$LOG" | tail -1 | sed 's/.*PC 0x\([0-9A-F]*\).*/\1/')
     reported=$(grep -a "access to unmapped address" "$LOG" | tail -1 | sed 's/.*at guest PC 0x\([0-9A-F]*\).*/\1/')
     if [ -n "$expected" ] && [ "$expected" = "$reported" ]; then
         echo "  ok   fault PC attributed exactly ($expected)"
     else
         echo "  FAIL fault PC: guest announced '$expected', host reported '$reported'"; STATUS=1
         printf '::error::fault PC mismatch: guest announced %s, host reported %s\n' "$expected" "$reported"
+    fi
+    fp_expected=$(grep -a "fp fault will be at PC" "$LOG" | tail -1 | sed 's/.*PC 0x\([0-9A-F]*\).*/\1/')
+    fp_reported=$(grep -a "unhandled trap" "$LOG" | tail -1 | sed 's/.*at guest PC 0x\([0-9A-F]*\).*/\1/')
+    if [ -n "$fp_expected" ] && [ "$fp_expected" = "$fp_reported" ]; then
+        echo "  ok   fp fault PC attributed exactly ($fp_expected)"
+    else
+        echo "  FAIL fp fault PC: guest announced '$fp_expected', host reported '$fp_reported'"; STATUS=1
+        printf '::error::fp fault PC mismatch: guest announced %s, host reported %s\n' "$fp_expected" "$fp_reported"
     fi
 elif [ "$MODE" = fwfb ] || [ "$MODE" = fwfb-nogpu ]; then
     # The firmware handoff: the node's mode was found, the buffer
