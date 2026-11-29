@@ -77,6 +77,7 @@ check() {
         echo "  ok   $1"
     else
         echo "  FAIL $1"; STATUS=1
+        printf '::error::boot check failed (mode %s): %s\n' "$MODE" "$1"
     fi
 }
 
@@ -86,6 +87,7 @@ check() {
 check_not() {
     if grep -qF -- "$1" "$LOG"; then
         echo "  FAIL unexpected: $1"; STATUS=1
+        printf '::error::boot check failed (mode %s): unexpected %s\n' "$MODE" "$1"
     else
         echo "  ok (absent)   $1"
     fi
