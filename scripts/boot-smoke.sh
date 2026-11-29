@@ -89,9 +89,27 @@ fail() {
 
 echo "Booting (TCG, headless, virtio-gpu attached)..."
 wait_for "Type HELP for the commands" 240 || fail
+
+# The banner prints BEFORE desktop_at_boot() opens its 5 s "press a key
+# here to stay at the console" window, and that window eats serial input
+# as its cancel key - a GUI typed too soon loses its first character
+# (seen in CI: the shell received "UI"). Cancel the window explicitly,
+# let the shell settle, then drive the commands.
+sleep 2
+printf '\r' >&3
 sleep 1
 
-printf 'GUI\r' >&3
+gui_ok=0
+for attempt in 1 2 3; do
+    printf 'GUI\r' >&3
+    if wait_for "[FB] Framebuffer initialized" 45; then
+        gui_ok=1
+        break
+    fi
+    echo "attempt $attempt: no framebuffer init from GUI; retrying" >&2
+    sleep 2
+done
+[ "$gui_ok" = 1 ] || fail
 wait_for "[FB] HiDPI" 120 || fail
 wait_for "[WL] Compositor ready" 120 || fail
 
