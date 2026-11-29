@@ -15,9 +15,11 @@
 #include "uart.h"
 #include "kprintf.h"
 #include "string.h"
+#include "boot.h"
 #include "gui/ramfb.h"
 #include "gui/virtio_gpu.h"
 #include "hidpi_display.h"
+#include "simplefb.h"
 #include "fb_blit.h"
 #include "fb_damage.h"
 
@@ -108,6 +110,19 @@ bool fb_init_driver_mode(const display_mode_t *firmware)
     if (fb.initialized) {
         uart_puts("[FB] Already initialized\r\n");
         return true;
+    }
+
+    /* The firmware handoff, honored by every caller: fb_init passes the
+     * mode explicitly, but other callers arrive with NULL - the desktop
+     * gate's linux_display_ok() probes /dev/fb0 at boot, and without
+     * this scan it would grab the device before the handoff was ever
+     * honored (the fwfb smoke boot caught exactly that). */
+    display_mode_t self_scan;
+    if (!firmware && boot_dtb_addr) {
+        blit_pixel_format_t f;
+        if (simplefb_from_fdt((const void *)boot_dtb_addr, &self_scan, &f) &&
+            f == BLIT_FMT_XRGB8888)
+            firmware = &self_scan;
     }
 
     if (firmware && firmware->framebuffer_addr &&
