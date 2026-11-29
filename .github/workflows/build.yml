@@ -155,7 +155,9 @@ jobs:
         run: ci/scripts/install-deps-linux.sh
 
       - name: Install QEMU
-        run: sudo apt-get install -y --no-install-recommends qemu-system-arm
+        # ipxe-qemu: the virtio option ROMs (a Recommends, and virtio-gpu
+        # won't start without efi-virtio.rom present).
+        run: sudo apt-get install -y --no-install-recommends qemu-system-arm ipxe-qemu
 
       - name: Build os2warp.img
         run: ci/scripts/build-qemu.sh build-smoke
