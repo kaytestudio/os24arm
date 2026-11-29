@@ -37,6 +37,25 @@ void fb_draw_titlebar(const fb_rect_t *rect, const char *title, bool active);
 int fb_get_width(void);
 int fb_get_height(void);
 
+/* HiDPI: the GUI primitives draw in logical (scale-1) coordinates and
+ * convert to pixels through the display driver (drivers/display). The
+ * scale comes from the computed metrics at fb_init (96 DPI fallback: 1),
+ * or from fb_set_gui_scale when the GUI command passes one; 1..8. */
+#define FB_GUI_SCALE_MAX 8
+void     fb_set_gui_scale(uint32_t scale);   /* 0 = follow the metrics */
+uint32_t fb_gui_scale(void);
+/* The screen in logical coordinates - what window positions are in. */
+int fb_get_width_logical(void);
+int fb_get_height_logical(void);
+
+/* A client surface's buffer (tight src_w x src_h XRGB) onto the screen
+ * at a logical position, in one blit. What everything drew since the
+ * last fb_present is what gets copied to the display then, so draw
+ * freely between presents. */
+void fb_blitsurface(const fb_color_t *pixels, int src_w, int src_h,
+                    int dst_x, int dst_y);
+
+
 /* Copy the back buffer (what fb_set_pixel, fb_fill_rect, ... draw into)
  * to the front buffer, the one the display shows (virtio-gpu or ramfb). */
 void fb_present(void);

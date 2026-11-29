@@ -58,6 +58,7 @@ builds LLVM as a package and takes an hour or more. On the desktop,
 - [The desktop and programs](docs/desktop-and-programs.md): the
   Workplace Shell, the Linux ABI, LX programs, os2x86
 - [Storage, networking and the hypervisor](docs/storage-network-hypervisor.md)
+- [The HiDPI display driver](docs/display-driver.md): scaling, EDID, the firmware handoffs, the blitter
 - [Other boards](docs/boards.md): Raspberry Pi 3, BeagleBone Black,
   BeagleV-Ahead, QEMU RISC-V
 - [`userland/README.md`](userland/README.md): the user mode stage by stage

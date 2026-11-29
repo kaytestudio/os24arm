@@ -186,7 +186,7 @@ void gui_demo_run(void)
 
     fb_init();
 
-    wl_compositor_init(fb_get_width(), fb_get_height());
+    wl_compositor_init(fb_get_width_logical(), fb_get_height_logical());
 
     wl_surface_t *win1 = xdg_toplevel_create(200, 100, 400, 300, "OS/2 System");
     wl_surface_t *win2 = xdg_toplevel_create(300, 200, 350, 250, "Drive C:");
@@ -220,8 +220,8 @@ void gui_demo_run(void)
         /* Move the demo cursor until real pointer input is connected. */
         frame++;
         if (frame % 100 == 0) {
-            mouse_x = (mouse_x + 5) % fb_get_width();
-            mouse_y = (mouse_y + 3) % fb_get_height();
+            mouse_x = (mouse_x + 5) % fb_get_width_logical();
+            mouse_y = (mouse_y + 3) % fb_get_height_logical();
         }
 
         if (wl_compositor_surface_count() == 0) {

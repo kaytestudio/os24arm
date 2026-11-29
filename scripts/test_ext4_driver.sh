@@ -1,12 +1,24 @@
 #!/bin/bash
 # scripts/test_ext4_driver.sh - tests the ext4 driver on the build machine:
 # makes an image with mke2fs, builds fs/ext4/tests/host_harness.c with the
-# driver's own sources (ext4.c, ext4_write.c) using the host clang, runs
+# driver's own sources (ext4.c, ext4_write.c) using the host compiler
+# ($CC, defaulting to clang), runs
 # it on the image, then checks the result with e2fsck -f and debugfs.
 #
 # Usage: scripts/test_ext4_driver.sh
 
 set -e
+
+# The compiler: $CC (CI pins clang-17), else whatever clang/cc/gcc is on PATH.
+if [ -n "${CC:-}" ] && command -v "$CC" >/dev/null 2>&1; then
+    :
+else
+    CC="$(command -v clang || command -v cc || command -v gcc)"
+fi
+if [ -z "$CC" ]; then
+    echo "no C compiler found (clang, cc or gcc)" >&2
+    exit 1
+fi
 
 # Locate e2fsprogs (same search order as scripts/mktestdisk.sh)
 if command -v mkfs.ext4 >/dev/null 2>&1; then
@@ -39,14 +51,14 @@ echo "=== e2fsck on fresh image (sanity) ==="
 "$E2FS_BIN/e2fsck" -fn "$IMAGE"
 
 echo
-echo "=== Compiling host_harness with the driver (host clang) ==="
+echo "=== Compiling host_harness with the driver (host compiler: $CC) ==="
 # -idirafter, not -I: kernel/include has freestanding stand-ins for libc
 # headers (its stdint.h has no uint64_t) that must not shadow the system's;
 # with -idirafter they only supply what the system lacks (vfs.h, blkdev.h,
 # terminal.h, ...). -fno-builtin because a hosted build turns
 # kernel/src/string.c's memset and bzero loops into calls to each other,
 # which recurse forever. The kernel build passes -fno-builtin already.
-clang -std=c11 -Wall -Wextra -fno-builtin \
+"$CC" -std=c11 -Wall -Wextra -fno-builtin \
     -idirafter "$ROOT/fs/ext4" \
     -idirafter "$ROOT/kernel/include" \
     -o "$HARNESS" \

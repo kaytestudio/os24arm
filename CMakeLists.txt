@@ -463,6 +463,8 @@ if(TARGET_ARCH STREQUAL "aarch64")
     add_subdirectory(fs)
     # xHCI, keyboard, mouse/tablet and mass storage
     add_subdirectory(drivers/usb)
+    # HiDPI display driver: scaling, EDID/DDC, firmware handoff, blitter
+    add_subdirectory(drivers/display)
 else()
     # The BeagleBone Black and BeagleV-Ahead kernels link the OS/2 API
     # (DosOpen, DosRead, KernVMAlloc, ...) on top of the VFS, with no

@@ -14,8 +14,11 @@
 #include "types.h"
 #include "uart.h"
 #include "kprintf.h"
+#include "string.h"
 #include "gui/ramfb.h"
 #include "gui/virtio_gpu.h"
+#include "fb_blit.h"
+#include "fb_damage.h"
 
 /* Forward declare memory functions */
 extern void *mem_alloc(size_t size);
@@ -49,6 +52,33 @@ typedef struct {
 } framebuffer_t;
 
 static framebuffer_t fb = {0};
+
+/* The display's EDID base block, captured at fb_init_driver (see above). */
+static uint8_t g_edid[128];
+static bool g_edid_valid;
+
+/* What changed in the back buffer since the last fb_present: every draw
+ * primitive notes its (physical) rectangle here, and the present copies
+ * just the merged bounds instead of the whole screen. */
+static fb_damage_t g_damage;
+
+/* Draw primitives (including gui/framebuffer.c's, which draw through the
+ * display driver's blitter) record what they touched. Physical pixels. */
+void fb_note_damage(int x, int y, int w, int h)
+{
+    if (!fb.initialized || w <= 0 || h <= 0)
+        return;
+    fb_damage_add_px(&g_damage, (blit_rect_px_t){ x, y, (uint32_t)w, (uint32_t)h });
+}
+
+/* The EDID fb_init consumes, if the display had one. */
+bool fb_get_edid(uint8_t out[128])
+{
+    if (!g_edid_valid || !out)
+        return false;
+    memcpy(out, g_edid, sizeof(g_edid));
+    return true;
+}
 
 /* A size the memory has room for, and no smaller than usable */
 static void fit_size(uint32_t *w, uint32_t *h)
@@ -109,6 +139,12 @@ bool fb_init_driver(void)
     fb.stride = fb.width * 4;
     fb.initialized = true;
 
+    /* The display's EDID (virtio-gpu's GET_EDID, when the device offers
+     * the feature): gui/framebuffer.c's fb_init reads the panel's mm
+     * size from it for the HiDPI metrics. ramfb has none, and those
+     * fall back to 96 DPI then. */
+    g_edid_valid = virtio_gpu_get_edid(g_edid);
+
     /* Clear screen to black */
     for (int i = 0; i < fb.cap_w * fb.cap_h; i++) {
         fb.pixels[i] = 0xFF000000;  /* Black (ARGB) */
@@ -162,6 +198,9 @@ int fb_check_resize(void)
     fb.width = (int)w;
     fb.height = (int)h;
     fb.stride = fb.width * 4;
+    /* What was on the back buffer was laid out for the old size; whatever
+     * draws next starts from a clean damage slate. */
+    fb_damage_reset(&g_damage);
     kprintf("[FB] display resized: %dx%d\r\n", fb.width, fb.height);
     return 1;
 }
@@ -184,29 +223,44 @@ uint32_t *fb_get_buffer(void)
 /**
  * @brief Present back buffer to screen (page flip)
  *
- * Copies back buffer to front buffer if double buffering is enabled.
+ * Copies just what changed since the last present (the accumulated
+ * damage bounds, drivers/display/fb_damage.h) to the front buffer, and
+ * syncs that rectangle with virtio-gpu. The back buffer keeps its
+ * contents between frames, so the bounds are the whole difference;
+ * nothing accumulated means the front already matches and no traffic
+ * happens at all.
  */
 void fb_present(void)
 {
     if (!fb.initialized) return;
 
+    blit_rect_px_t r;
+    bool any = g_damage.dirty &&
+        blit_clip(g_damage.bounds,
+                  (blit_rect_px_t){ 0, 0, (uint32_t)fb.width, (uint32_t)fb.height }, &r);
+    fb_damage_reset(&g_damage);
+    if (!any)
+        return;
+
     if (fb.double_buffer) {
-        /* Copy back buffer to front buffer */
-        for (int i = 0; i < fb.width * fb.height; i++) {
-            fb.pixels[i] = fb.backbuffer[i];
-        }
+        blit_surface_t front = { fb.pixels, (uint32_t)fb.width, (uint32_t)fb.height,
+                                 (uint32_t)fb.stride, BLIT_FMT_XRGB8888 };
+        blit_surface_t back = { fb.backbuffer, (uint32_t)fb.width, (uint32_t)fb.height,
+                                (uint32_t)fb.stride, BLIT_FMT_XRGB8888 };
+        blit_copy_rect(&front, r, &back, r);
     }
 
     /* ramfb needs nothing here - QEMU polls that RAM continuously. A
      * real virtio-gpu scanout does need an explicit sync, since the host
      * only re-reads the backing buffer on TRANSFER_TO_HOST_2D. */
-    virtio_gpu_flush(0, 0, fb.width, fb.height);
+    virtio_gpu_flush(r.x, r.y, (int)r.w, (int)r.h);
 }
 
 void fb_set_pixel(int x, int y, uint32_t color)
 {
     if (x < 0 || x >= fb.width || y < 0 || y >= fb.height) return;
     fb.backbuffer[y * fb.width + x] = color;
+    fb_note_damage(x, y, 1, 1);
 }
 
 uint32_t fb_get_pixel(int x, int y)
@@ -217,11 +271,17 @@ uint32_t fb_get_pixel(int x, int y)
 
 void fb_fill_rect(int x, int y, int w, int h, uint32_t color)
 {
-    for (int dy = 0; dy < h; dy++) {
-        for (int dx = 0; dx < w; dx++) {
-            fb_set_pixel(x + dx, y + dy, color);
-        }
-    }
+    /* Through the display driver's clipped blitter: row fills instead of
+     * a bounds-checked store per pixel (fb_clear walks this path every
+     * frame). Colors are already packed XRGB, which blit_pack passes
+     * through unchanged. */
+    if (!fb.initialized || w <= 0 || h <= 0)
+        return;
+    blit_surface_t s = { fb.backbuffer, (uint32_t)fb.width, (uint32_t)fb.height,
+                         (uint32_t)fb.stride, BLIT_FMT_XRGB8888 };
+    blit_rect_px_t r = { x, y, (uint32_t)w, (uint32_t)h };
+    blit_fill_rect(&s, r, color);
+    fb_note_damage(r.x, r.y, (int32_t)r.w, (int32_t)r.h);
 }
 
 void fb_clear_screen(uint32_t color)

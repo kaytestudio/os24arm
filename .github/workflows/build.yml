@@ -100,6 +100,25 @@ jobs:
           path: ${{ matrix.files }}
           if-no-files-found: error
 
+  # The host-side suites (tests/run-host-tests.sh): the display driver's
+  # unit tests, the ext4 driver against mke2fs/e2fsck, f2fs
+  # self-consistency, the os2x86 emulator, DEBUG's A64 against LLVM.
+  # CI's clang is version-suffixed (clang-17), which the suites pick up
+  # through $CC; a suite whose toolchain is still missing skips itself.
+  host-tests:
+    name: Host test suites
+    runs-on: ubuntu-24.04
+    env:
+      CC: clang-17
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install build dependencies
+        run: ci/scripts/install-deps-linux.sh
+
+      - name: Run the host test suites
+        run: tests/run-host-tests.sh
+
   # Packs each board's images into a .tar.gz and attaches them to a GitHub
   # Release: a tag v* gets its own release; a push to main (or a manual run)
   # of main refreshes the rolling "latest" pre-release. Pull requests and
@@ -107,7 +126,7 @@ jobs:
   release:
     name: Publish images (tar.gz) to GitHub Releases
     if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
-    needs: [qemu-image-and-iso, rpi3-image, beagle-images]
+    needs: [qemu-image-and-iso, rpi3-image, beagle-images, host-tests]
     runs-on: ubuntu-24.04
     concurrency:
       group: release-${{ github.ref }}

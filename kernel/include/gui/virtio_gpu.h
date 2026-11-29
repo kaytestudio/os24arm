@@ -45,6 +45,13 @@ bool virtio_gpu_available(void);
  * find a device. */
 void virtio_gpu_flush(int x, int y, int w, int h);
 
+/* The display's EDID base block (128 bytes, checksummed by the parser in
+ * drivers/display/edid.h - feed it there for the panel's mm size). False
+ * without a virtio-gpu device advertising VIRTIO_GPU_F_EDID (ramfb has
+ * none), or when the device wouldn't serve a full block. */
+#define VIRTIO_GPU_EDID_SIZE 128
+bool virtio_gpu_get_edid(uint8_t out[VIRTIO_GPU_EDID_SIZE]);
+
 /* The host's display size (QEMU: its window), a change of it (resized:
  * the event taken, the new size), and showing a buffer at a size. */
 bool virtio_gpu_probe(void);

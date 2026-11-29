@@ -68,12 +68,19 @@ static uint64_t mmu_l1_table[MMU_L1_ENTRIES];
 __attribute__((aligned(4096)))
 static uint64_t mmu_l2_ram[MMU_L2_ENTRIES];
 
-/* MAIR_EL1 attribute encodings */
+/* MAIR_EL1 attribute encodings. Index 1 is the framebuffer's Normal
+ * Non-Cacheable: store buffers combine burst pixel writes without
+ * polluting the data caches, and Device-nGnRnE would instead stall them
+ * and alignment-fault on unaligned rows (drivers/display/
+ * arm64_fb_mmu.h builds its page-table entries against this layout). */
 #define MAIR_ATTR_DEVICE_NGNRNE 0x00UL /* index 0: strictly-ordered, uncached */
-#define MAIR_ATTR_NORMAL_WB     0xFFUL /* index 1: Normal, Inner+Outer WB RWA cacheable */
+#define MAIR_ATTR_FB_NC         0x44UL /* index 1: Normal, Inner+Outer Non-Cacheable */
+#define MAIR_ATTR_NORMAL_WB     0xFFUL /* index 2: Normal, Inner+Outer WB RWA cacheable */
 #define MAIR_IDX_DEVICE 0
-#define MAIR_IDX_NORMAL 1
+#define MAIR_IDX_FB_NC  1
+#define MAIR_IDX_NORMAL 2
 #define MAIR_VALUE ((MAIR_ATTR_NORMAL_WB << (8 * MAIR_IDX_NORMAL)) | \
+                    (MAIR_ATTR_FB_NC << (8 * MAIR_IDX_FB_NC)) | \
                     (MAIR_ATTR_DEVICE_NGNRNE << (8 * MAIR_IDX_DEVICE)))
 
 /* Block/table descriptor bits (stage 1, 4KB granule) */
