@@ -96,6 +96,9 @@ fail() {
     echo
     echo "---- last 40 lines of the console ----"
     tail -40 "$LOG"
+    grep -aE '\[FB\]|\[GPU\]|\[WL\]' "$LOG" | head -14 | while IFS= read -r line; do
+        printf '::error::display lines: %s\n' "$(printf '%s' "$line" | cut -c1-160)"
+    done
     grep -a . "$LOG" | tail -12 | while IFS= read -r line; do
         printf '::error::console: %s\n' "$(printf '%s' "$line" | cut -c1-200)"
     done

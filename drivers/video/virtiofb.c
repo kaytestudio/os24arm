@@ -135,7 +135,10 @@ bool fb_init_driver_mode(const display_mode_t *firmware)
     }
 
     if (firmware)
-        uart_puts("[FB] firmware framebuffer not adoptable; own display path\r\n");
+        kprintf("[FB] firmware framebuffer not adoptable: %ux%u @ %p stride %u\r\n",
+                firmware->width_px, firmware->height_px,
+                (void *)(unsigned long)firmware->framebuffer_addr,
+                firmware->stride_bytes);
 
 
     /* Front buffer: page frames (room for the largest size), else the
