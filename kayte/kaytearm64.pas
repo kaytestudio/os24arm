@@ -115,7 +115,7 @@ begin
 end;
 
 { ------------------------------------------------------------------ }
-{ CompileToMachO — high-level wrapper                               }
+{ CompileToMachO                                                     }
 { ------------------------------------------------------------------ }
 function CompileToMachO(const bytecode: array of TKayteInsn;
                         const output: string): Integer;

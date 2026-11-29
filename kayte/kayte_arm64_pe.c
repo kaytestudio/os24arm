@@ -225,6 +225,6 @@ int kayte_arm64_compile_pe(kayte_insn_t *instructions, int instruction_count, co
     fclose(fp);
     free(code);
     
-    printf("PE executable generated successfully: %s\n", output_path);
+    printf("wrote %s\n", output_path);
     return 0;
 }

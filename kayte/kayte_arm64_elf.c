@@ -163,7 +163,7 @@ int kayte_arm64_compile_elf(kayte_insn_t *instructions, int instruction_count, c
     }
     
     result = 0;
-    printf("ELF executable generated successfully: %s\n", output_path);
+    printf("wrote %s\n", output_path);
     
 cleanup:
     fclose(fp);

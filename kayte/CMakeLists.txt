@@ -1,8 +1,6 @@
-# Kayte host tool (FreePascal)
-# kayte/kayte.lpr is a native, OS-hosted Lazarus/FreePascal program (uses
-# SysUtils, Process, fphttpclient, Zipper, sockets...) - it runs on the BUILD
-# machine, the same way tools/kcc and lx/lxbuild do. It is not freestanding
-# code and cannot run inside the bare-metal kernel image as-is.
+# The Kayte host tool. kayte.lpr is a FreePascal program for the build
+# machine, like tools/kcc and lx/lxbuild: it uses SysUtils, Process,
+# fphttpclient, Zipper and sockets, so it can't run in the kernel.
 find_program(FPC_EXECUTABLE NAMES fpc)
 
 if(FPC_EXECUTABLE)
@@ -83,14 +81,9 @@ else()
             "e.g. 'brew install fpc', to enable it)")
 endif()
 
-# FreePascal bare-metal (aarch64-embedded) scaffolding
-# kayte.lpr itself is far from freestanding-portable (SysUtils, Process,
-# fphttpclient, Zipper, sockets) - running Kayte's own code inside
-# the kernel image needs that dependency surface stripped out first, which
-# is a separate, larger rewrite. This block only wires up detection of an
-# FPC aarch64-embedded (bare-metal) cross-compiler, so that work can start
-# later without a second round of build-system plumbing. It does not build
-# anything freestanding yet.
+# Only looks for FPC's aarch64-embedded (bare-metal) cross-compiler; nothing
+# is built with it. Running Kayte in the kernel would first need kayte.lpr
+# rewritten without the libraries above.
 option(KAYTE_ENABLE_EMBEDDED_TARGET "Probe for an FPC aarch64-embedded (bare-metal) cross-compiler" OFF)
 
 if(KAYTE_ENABLE_EMBEDDED_TARGET)

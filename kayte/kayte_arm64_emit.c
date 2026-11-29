@@ -1,16 +1,10 @@
 /*
- * kayte_arm64_emit.c
- * Direct ARM64 (AArch64) machine code emitter for Kayte Lang.
- * Zero external dependencies — emits raw Mach-O binaries on macOS Silicon.
+ * Compiles Kayte bytecode to AArch64 machine code and writes it out as a
+ * Mach-O executable for Apple silicon, without an assembler or linker.
+ * It also has the trampolines for calling C functions.
  *
- * Responsibilities:
- *   1. Take Kayte bytecode opcodes and translate them to ARM64 instructions
- *   2. Generate complete Mach-O executable files from scratch
- *   3. Manage code layout, data sections, relocations
- *   4. Provide FFI trampolines for calling C functions
- *
- * Architecture:
- *   - Stack-based VM bytecode → register-based ARM64
+ * Registers:
+ *   - the VM's stack machine maps onto registers
  *   - Uses x19-x28 as virtual registers for the top of stack
  *   - x29 = frame pointer, x30 = link register (standard AArch64 ABI)
  *   - x0-x7 used for function arguments/returns (standard calling convention)
@@ -27,7 +21,7 @@
 #include <stdio.h>
 #include <sys/stat.h>   /* chmod */
 
-/* 1. ARM64 INSTRUCTION ENCODING */
+/* Instruction encoding */
 
 /*
  * ARM64 instructions are fixed 32-bit width.
@@ -203,7 +197,7 @@ static inline uint32_t arm64_brk(uint16_t imm16)
     return 0xd4200000 | ((uint32_t)imm16 << 5);
 }
 
-/* 2. CODE BUFFER — where we write ARM64 instructions */
+/* The code buffer */
 
 typedef struct {
     uint32_t *code;        /* array of 32-bit ARM64 instructions */
@@ -249,7 +243,7 @@ static void arm64_buf_patch(arm64_buffer_t *buf, size_t offset, uint32_t insn)
     if (offset < buf->size) buf->code[offset] = insn;
 }
 
-/* 3. KAYTE BYTECODE → ARM64 TRANSLATOR */
+/* Bytecode */
 
 /*
  * Opcodes supported by this translator. Add entries as bytecode support grows.
@@ -303,7 +297,7 @@ typedef struct {
 } kayte_insn_t;
 
 /*
- * Compiler state — tracks stack depth, local variables, labels.
+ * Compiler state: stack depth, local variables, labels.
  */
 typedef struct {
     arm64_buffer_t code;
@@ -352,7 +346,7 @@ static uint8_t kc_stack_reg(int depth)
     return 0; /* error / spill needed */
 }
 
-/* 4. BYTECODE → ARM64 COMPILER (instruction-by-instruction) */
+/* The compiler, one bytecode instruction at a time */
 
 static void kc_compile_insn(kayte_compiler_t *kc, const kayte_insn_t *insn)
 {
@@ -502,7 +496,7 @@ static void kc_compile_insn(kayte_compiler_t *kc, const kayte_insn_t *insn)
         break;
 
     default:
-        /* Unknown opcode — insert BRK to trap */
+        /* Unknown opcode: a BRK, so it traps */
         arm64_buf_emit(buf, arm64_brk(0xff));
         break;
     }
@@ -529,7 +523,7 @@ static void kc_compile(kayte_compiler_t *kc,
     }
 }
 
-/* 5. MACH-O EXECUTABLE GENERATOR (macOS Silicon) */
+/* The Mach-O writer */
 
 /*
  * Mach-O structures (minimal subset for a working executable).
@@ -659,7 +653,7 @@ static void write_macho(const char *filename, const arm64_buffer_t *code)
 #endif
 }
 
-/* 6. PUBLIC API — called from Pascal or tests */
+/* Entry points, for the Pascal side and the tests */
 
 /*
  * kayte_compile_to_macho
@@ -684,7 +678,7 @@ int kayte_compile_to_macho(const kayte_insn_t *bytecode,
     return 0;
 }
 
-/* 7. STANDALONE TEST / DEMO */
+/* A standalone test */
 
 #ifdef KAYTE_ARM64_TEST_MAIN
 
