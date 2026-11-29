@@ -147,8 +147,10 @@ void fb_init(void)
     g_fw_fb_valid = boot_dtb_addr != 0 &&
         simplefb_from_fdt((const void *)boot_dtb_addr, &g_fw_fb_mode, &fw_fmt);
     if (g_fw_fb_valid)
-        kprintf("[FB] firmware framebuffer from DT: %ux%u\r\n",
-                g_fw_fb_mode.width_px, g_fw_fb_mode.height_px);
+        kprintf("[FB] firmware framebuffer from DT: %ux%u fmt %u addr %p stride %u\r\n",
+                g_fw_fb_mode.width_px, g_fw_fb_mode.height_px,
+                (unsigned)fw_fmt, (void *)(unsigned long)g_fw_fb_mode.framebuffer_addr,
+                g_fw_fb_mode.stride_bytes);
 
     bool adopt = g_fw_fb_valid && fw_fmt == BLIT_FMT_XRGB8888;
     fb_init_driver_mode(adopt ? &g_fw_fb_mode : (const display_mode_t *)0);
