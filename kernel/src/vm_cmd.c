@@ -138,14 +138,14 @@ static void cmd_vm_test(void)
     vm_loop(vm, &test_uart);
 }
 
-/* The fault-attribution guests: they announce the address of a store
- * to unmapped IPA space before making it, and the host's stop line
- * names the same IPA and PC. The smoke compares the two lines, so
- * stage-2 abort attribution is checked, not trusted. The plain store
- * exercises the decoded-syndrome path (MMIO exit, IPA from
- * HPFAR/FAR); FP selects the SIMD store, which has no syndrome decode
- * (ISV = 0) and must come back as an internal error naming the ESR
- * and PC. */
+/* The fault-attribution guests: they announce the address of the
+ * instruction that will fault before executing it, and the host's
+ * stop line names the same PC. The smoke compares the two lines, so
+ * attribution is checked, not trusted. The plain store exercises the
+ * decoded-syndrome path (MMIO exit, IPA from HPFAR/FAR); FP selects
+ * the guest whose first SIMD instruction is refused at EL2
+ * (CPTR_EL2.GUEST's TFP - no vector state switching) and must come
+ * back as an internal error naming the ESR and PC. */
 static void cmd_vm_fault(int fp)
 {
     struct vm *vm = &test_vm;
@@ -162,7 +162,7 @@ static void cmd_vm_fault(int fp)
     vm_pl011_init(&test_uart, vm, GUEST_UART, VGIC_IRQ_UART);
 
     if (fp)
-        uart_puts("[VM] fp fault guest: a SIMD store to unmapped IPA; the hypervisor must refuse it\r\n");
+        uart_puts("[VM] fp fault guest: guest FP/SIMD is refused (no vector state switching); the stop must name the instruction and PC\r\n");
     else
         uart_puts("[VM] fault guest: a store to unmapped IPA; the stop line must name its address and PC\r\n");
     vm_loop(vm, &test_uart);

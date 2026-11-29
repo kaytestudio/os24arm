@@ -168,9 +168,10 @@ if [ "$MODE" = el2 ]; then
     wait_for "fault will be at PC" 60 || fail
     wait_for "access to unmapped address" 60 || fail
 
-    # The ISV-less variant: a SIMD store has no syndrome decode, so the
-    # hypervisor must refuse it as an internal error (ESR + PC, EC 0x25:
-    # data abort from the guest's own EL) instead of decoding garbage.
+    # The FP variant: the hypervisor refuses guest FP/SIMD outright
+    # (CPTR_EL2.TFP - no vector state switching), so the guest's first
+    # FP instruction traps with EC 0x07 and lands in the internal-error
+    # branch, named by ESR and PC.
     printf 'VM FAULT FP\r' >&3
     wait_for "fp fault will be at PC" 60 || fail
     wait_for "unhandled trap, ESR_EL2=0x" 60 || fail
@@ -221,13 +222,16 @@ if [ "$MODE" = el2 ]; then
     check "guest powered off via PSCI"
     check "unmapped address 0x00000000DEAD0000"
     check "unhandled trap, ESR_EL2=0x"
-    check "(EC 0x25)"
+    check "(EC 0x07)"
     check "Display: none (no display device)"
     check "Mode: 1024x768 @ 32 bpp, scale x1 (DPI: 96 DPI fallback)"
 
     # Attribution, exactly: the PCs the guests announced must be the
     # PCs the host reported (the IPAs are already asserted by string).
-    expected=$(grep -a "fault will be at PC" "$LOG" | tail -1 | sed 's/.*PC 0x\([0-9A-F]*\).*/\1/')
+    # The anchors are anchored on the message starts so the data
+    # guest's line cannot match the fp guest's ("  fp fault ..." has a
+    # different prefix).
+    expected=$(grep -a "^  fault will be at PC" "$LOG" | tail -1 | sed 's/.*PC 0x\([0-9A-F]*\).*/\1/')
     reported=$(grep -a "access to unmapped address" "$LOG" | tail -1 | sed 's/.*at guest PC 0x\([0-9A-F]*\).*/\1/')
     if [ -n "$expected" ] && [ "$expected" = "$reported" ]; then
         echo "  ok   fault PC attributed exactly ($expected)"
