@@ -10,6 +10,7 @@
 
 /* Forward declare from virtiofb.c */
 extern bool fb_init_driver(void);
+extern bool fb_init_driver_mode(const display_mode_t *firmware);
 extern bool fb_get_edid(uint8_t out[EDID_BLOCK_SIZE]);
 extern void fb_fill_rect(int x, int y, int w, int h, uint32_t color);
 extern void fb_clear_screen(uint32_t color);
@@ -135,20 +136,25 @@ static bool gui_surface(blit_surface_t *s)
 
 void fb_init(void)
 {
-    fb_init_driver();
-    kprintf("[FB] Framebuffer initialized: %dx%d\r\n", fb_get_width(), fb_get_height());
-
     /* The firmware handoff (drivers/display/simplefb.h): the boot DTB
      * carries a simple-framebuffer node when a UEFI stub set a display
-     * up before us. Recorded and reported; adopting it as the scanout
-     * (its buffer, its mode) is the next stage - virtio-gpu/ramfb own
-     * the display here. */
+     * up before us. Adoptable when its format is one the GUI can draw
+     * (XRGB8888): the driver then uses the firmware's buffer as the
+     * front buffer, under the firmware's own scanout - no buffer of
+     * ours, no device programming. Otherwise virtio-gpu/ramfb bring
+     * their own display up as before. */
     blit_pixel_format_t fw_fmt;
     g_fw_fb_valid = boot_dtb_addr != 0 &&
         simplefb_from_fdt((const void *)boot_dtb_addr, &g_fw_fb_mode, &fw_fmt);
     if (g_fw_fb_valid)
-        kprintf("[FB] firmware framebuffer from DT: %ux%u\r\n",
-                g_fw_fb_mode.width_px, g_fw_fb_mode.height_px);
+        kprintf("[FB] firmware framebuffer from DT: %ux%u fmt %u addr %p stride %u\r\n",
+                g_fw_fb_mode.width_px, g_fw_fb_mode.height_px,
+                (unsigned)fw_fmt, (void *)(unsigned long)g_fw_fb_mode.framebuffer_addr,
+                g_fw_fb_mode.stride_bytes);
+
+    bool adopt = g_fw_fb_valid && fw_fmt == BLIT_FMT_XRGB8888;
+    fb_init_driver_mode(adopt ? &g_fw_fb_mode : (const display_mode_t *)0);
+    kprintf("[FB] Framebuffer initialized: %dx%d\r\n", fb_get_width(), fb_get_height());
 
     /* The display driver's HiDPI metrics (drivers/display): the panel's
      * size comes from the display's EDID (virtio-gpu's GET_EDID, sized

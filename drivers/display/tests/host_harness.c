@@ -886,6 +886,47 @@ static void build_simple_fdt_truncated(uint8_t *buf, size_t cap)
     fdtb_put32(&b, 4, 64);
 }
 
+/* The tree the CI firmware-fb boot uses: QEMU virt's root declares
+ * two address/size cells (not the builder's usual 1/1), and the UEFI
+ * stub's framebuffer node lives under /chosen with a two-cell reg. */
+static void build_qemu_style_fdt(uint8_t *buf, size_t cap)
+{
+    static const uint8_t two_be[4] = { 0, 0, 0, 2 };
+    uint8_t tmp[4], reg[16];
+
+    fdt_builder b;
+    memset(buf, 0, cap);
+    b.buf = buf;
+    b.cap = cap;
+    b.struct_off = 40;
+    b.struct_len = 0;
+    b.strings_off = 40 + 512;
+    b.strings_len = 0;
+
+    fdtb_begin_node(&b, "");
+    fdtb_prop(&b, "#address-cells", two_be, 4);
+    fdtb_prop(&b, "#size-cells", two_be, 4);
+    fdtb_begin_node(&b, "chosen");
+    fdtb_begin_node(&b, "framebuffer@5f000000");
+    fdtb_prop(&b, "compatible", "simple-framebuffer", 19);
+    fdtb_be32(reg, 0);
+    fdtb_be32(reg + 4, 0x5f000000U);
+    fdtb_be32(reg + 8, 0);
+    fdtb_be32(reg + 12, 0x800000U);
+    fdtb_prop(&b, "reg", reg, 16);
+    fdtb_be32(tmp, 1280);
+    fdtb_prop(&b, "width", tmp, 4);
+    fdtb_be32(tmp, 800);
+    fdtb_prop(&b, "height", tmp, 4);
+    fdtb_be32(tmp, 5120);
+    fdtb_prop(&b, "stride", tmp, 4);
+    fdtb_prop(&b, "format", "x8r8g8b8", 9);
+    fdtb_end_node(&b);
+    fdtb_end_node(&b);
+    fdtb_end_node(&b);
+    fdtb_finish(&b);
+}
+
 static void build_simple_fdt(uint8_t *buf, size_t cap, uint32_t base_hi,
                              const char *compatible, const char *format,
                              uint32_t stride)
@@ -972,6 +1013,15 @@ static void test_simplefb(void)
 
     build_simple_fdt_truncated(fdt2, sizeof(fdt2));
     CHECK(!simplefb_from_fdt(fdt2, &mode, &fmt));
+
+    /* The QEMU-style tree the CI boot hands over (2/2 root cells, the
+     * node under /chosen): parses to the mode the DTB-maker script
+     * describes, 1280x800 at 0x5f000000. */
+    build_qemu_style_fdt(fdt2, sizeof(fdt2));
+    CHECK(simplefb_from_fdt(fdt2, &mode, &fmt));
+    CHECK(mode.width_px == 1280 && mode.height_px == 800);
+    CHECK(mode.stride_bytes == 5120 && mode.framebuffer_addr == 0x5f000000U);
+    CHECK(fmt == BLIT_FMT_XRGB8888);
 
     CHECK(!simplefb_from_fdt(0, &mode, &fmt));
     CHECK(!simplefb_from_fdt(fdt, 0, &fmt));

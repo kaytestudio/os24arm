@@ -15,8 +15,11 @@
 #include "uart.h"
 #include "kprintf.h"
 #include "string.h"
+#include "boot.h"
 #include "gui/ramfb.h"
 #include "gui/virtio_gpu.h"
+#include "hidpi_display.h"
+#include "simplefb.h"
 #include "fb_blit.h"
 #include "fb_damage.h"
 
@@ -57,6 +60,23 @@ static framebuffer_t fb = {0};
 static uint8_t g_edid[128];
 static bool g_edid_valid;
 
+/* Where the kernel may write directly (the constants are mmu.h's, not
+ * included here because mmu.h declares mmu_frames_alloc non-weak and
+ * this file needs it weak): RAM below the user window and the frame
+ * pool are identity-mapped RW; the user window itself is unmapped in
+ * the kernel's own tables, so a firmware buffer there would fault on
+ * the first draw. */
+#define FB_FW_RAM_BASE   0x40000000UL
+#define FB_FW_USER_WIN   0x60000000UL   /* MMU_USER_BASE */
+#define FB_FW_POOL_BASE  0x64000000UL   /* MMU_POOL_BASE */
+#define FB_FW_POOL_END   0x80000000UL   /* MMU_POOL_END */
+
+static bool fw_addr_writable(display_u64_t addr, display_u64_t size)
+{
+    return (addr >= FB_FW_RAM_BASE && addr + size <= FB_FW_USER_WIN) ||
+           (addr >= FB_FW_POOL_BASE && addr + size <= FB_FW_POOL_END);
+}
+
 /* What changed in the back buffer since the last fb_present: every draw
  * primitive notes its (physical) rectangle here, and the present copies
  * just the merged bounds instead of the whole screen. */
@@ -94,16 +114,64 @@ static void fit_size(uint32_t *w, uint32_t *h)
 /**
  * @brief Initialize framebuffer driver
  *
- * Allocates front and back buffers, then brings up a display path for
- * them: a real virtio-gpu 2D scanout (see gui/virtio_gpu.h) if
- * "-device virtio-gpu-device" is attached, otherwise ramfb.
+ * With a firmware mode (a simple-framebuffer DT node, see
+ * drivers/display/simplefb.h): adopt it - draw into the firmware's
+ * buffer and leave the device alone, since the firmware owns the
+ * scanout and reprogramming it needs a driver we may not have.
+ * Otherwise: allocate front and back buffers, then bring up a display
+ * path for them - a real virtio-gpu 2D scanout (see gui/virtio_gpu.h)
+ * if "-device virtio-gpu-device" is attached, otherwise ramfb.
  */
-bool fb_init_driver(void)
+bool fb_init_driver_mode(const display_mode_t *firmware)
 {
     if (fb.initialized) {
         uart_puts("[FB] Already initialized\r\n");
         return true;
     }
+
+    /* The firmware handoff, honored by every caller: fb_init passes the
+     * mode explicitly, but other callers arrive with NULL - the desktop
+     * gate's linux_display_ok() probes /dev/fb0 at boot, and without
+     * this scan it would grab the device before the handoff was ever
+     * honored (the fwfb smoke boot caught exactly that). */
+    display_mode_t self_scan;
+    if (!firmware && boot_dtb_addr) {
+        blit_pixel_format_t f;
+        if (simplefb_from_fdt((const void *)boot_dtb_addr, &self_scan, &f) &&
+            f == BLIT_FMT_XRGB8888)
+            firmware = &self_scan;
+    }
+
+    if (firmware && firmware->framebuffer_addr &&
+        firmware->width_px && firmware->height_px &&
+        firmware->stride_bytes >= firmware->width_px * 4U &&
+        firmware->stride_bytes % 4U == 0U &&
+        firmware->stride_bytes / 4U * firmware->height_px <= FB_MAX_W * FB_MAX_H &&
+        fw_addr_writable(firmware->framebuffer_addr,
+                         (display_u64_t)firmware->stride_bytes * firmware->height_px)) {
+        /* The firmware's buffer IS what the display scans: no buffer of
+         * ours, no device programming, no resizing (fb_check_resize and
+         * fb_flush both no-op without a device). The reachability guard
+         * keeps us in identity-mapped RAM, which is what lets drawing
+         * into it be this simple. */
+        fb.pixels = (uint32_t *)(uintptr_t)firmware->framebuffer_addr;
+        fb.backbuffer = fb.pixels;
+        fb.cap_w = (int)firmware->width_px;
+        fb.cap_h = (int)firmware->height_px;
+        fb.width = (int)firmware->width_px;
+        fb.height = (int)firmware->height_px;
+        fb.stride = (int)firmware->stride_bytes;
+        fb.double_buffer = false;
+        fb.initialized = true;
+        uart_puts("[FB] adopting firmware framebuffer\r\n");
+        return true;
+    }
+
+    if (firmware)
+        kprintf("[FB] firmware framebuffer not adoptable: %ux%u @ %p stride %u\r\n",
+                firmware->width_px, firmware->height_px,
+                (void *)(unsigned long)firmware->framebuffer_addr,
+                firmware->stride_bytes);
 
 
     /* Front buffer: page frames (room for the largest size), else the
@@ -171,6 +239,12 @@ bool fb_init_driver(void)
     }
 
     return true;
+}
+
+/* The usual entry point: no firmware handoff, own display path. */
+bool fb_init_driver(void)
+{
+    return fb_init_driver_mode((const display_mode_t *)0);
 }
 
 void fb_get_info(int *width, int *height, int *bpp)
@@ -261,14 +335,14 @@ void fb_present(void)
 void fb_set_pixel(int x, int y, uint32_t color)
 {
     if (x < 0 || x >= fb.width || y < 0 || y >= fb.height) return;
-    fb.backbuffer[y * fb.width + x] = color;
+    fb.backbuffer[(size_t)y * (size_t)(fb.stride / 4) + (size_t)x] = color;
     fb_note_damage(x, y, 1, 1);
 }
 
 uint32_t fb_get_pixel(int x, int y)
 {
     if (x < 0 || x >= fb.width || y < 0 || y >= fb.height) return 0;
-    return fb.backbuffer[y * fb.width + x];
+    return fb.backbuffer[(size_t)y * (size_t)(fb.stride / 4) + (size_t)x];
 }
 
 void fb_fill_rect(int x, int y, int w, int h, uint32_t color)
