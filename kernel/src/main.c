@@ -310,7 +310,11 @@ static void cmd_help(void)
     uart_puts("  BASIC     - Start BASIC interpreter\r\n");
     uart_puts("  AI        - Command usage and tips (AI STATUS/STATS/TIP/HELP)\r\n");
     uart_puts("  DEBUG     - DEBUG.COM-style memory monitor (type ? inside it)\r\n");
+<<<<<<< HEAD
     uart_puts("  VM        - EL2 hypervisor (VM STATUS, VM TEST, VM FAULT)\r\n");
+=======
+    uart_puts("  VM        - EL2 hypervisor (VM STATUS, VM TEST runs a hello guest)\r\n");
+>>>>>>> origin/main
     uart_puts("  DISPLAY   - The display: source (virtio-gpu / ramfb / firmware handoff), mode, scaling\r\n");
     uart_puts("  EXIT      - Exit to idle loop\r\n");
     uart_puts("  HELP      - Display this help\r\n");
