@@ -68,6 +68,13 @@ bool fb_firmware_framebuffer(display_mode_t *out);
  * it - the desktop may start on it, resize/flush are no-ops. */
 bool fb_adopted(void);
 
+/* Where the HiDPI metrics' size came from at fb_init: "EDID", "mode",
+ * or "96 DPI fallback" - what DISPLAY reports. */
+const char *fb_dpi_source(void);
+
+/* The display's geometry as the driver runs it (what /dev/fb0 maps). */
+void fb_get_info(int *width, int *height, int *bpp);
+
 
 /* Copy the back buffer (what fb_set_pixel, fb_fill_rect, ... draw into)
  * to the front buffer, the one the display shows (virtio-gpu or ramfb). */

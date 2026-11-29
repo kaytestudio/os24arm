@@ -87,6 +87,17 @@ static uint32_t gui_scale = 1;
 static display_mode_t g_fw_fb_mode;
 static bool g_fw_fb_valid;
 
+/* What DISPLAY reports (kernel/src/main.c): where the HiDPI metrics
+ * came from, set at fb_init - including the fallback, which is why the
+ * early-return path sets it too. */
+static hidpi_source_t g_mm_source = HIDPI_SOURCE_96DPI_FALLBACK;
+
+const char *fb_dpi_source(void)
+{
+    return g_mm_source == HIDPI_SOURCE_EDID ? "EDID" :
+           g_mm_source == HIDPI_SOURCE_MODE_MM ? "mode" : "96 DPI fallback";
+}
+
 /* The display a UEFI stub set up before us, if there was one: geometry
  * and pixel format from the boot DTB's simple-framebuffer node. Not
  * adopted as the scanout yet (virtio-gpu/ramfb own the display here);
@@ -173,9 +184,11 @@ void fb_init(void)
     if (!hidpi_metrics_for_display(&mode, fb_get_edid(edid) ? edid : NULL,
                                    &metrics, &mm_source)) {
         gui_scale = 1U;
+        g_mm_source = HIDPI_SOURCE_96DPI_FALLBACK;
         kprintf("[FB] HiDPI: no usable mode, scale x1\r\n");
         return;
     }
+    g_mm_source = mm_source;
 
     gui_scale = metrics.integer_scale;
     if (gui_scale_request) {

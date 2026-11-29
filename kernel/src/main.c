@@ -229,6 +229,40 @@ static void cmd_ver(void)
     uart_puts("\r\n");
 }
 
+/* DISPLAY: what is actually showing the GUI - a device we program, the
+ * firmware's own scanout we adopted, or nothing - plus the mode and
+ * where the HiDPI metrics' size came from. The boot log's [FB]/[GPU]
+ * lines say the same things once; this says them on demand, per boot
+ * shape (the smoke asserts it in every mode). */
+static void cmd_display(void)
+{
+    int w = 0, h = 0, bpp = 0;
+    display_mode_t fw;
+
+    uart_puts("\r\n");
+    if (fb_adopted())
+        uart_puts("Display: firmware handoff (adopted)\r\n");
+    else if (virtio_gpu_available())
+        uart_puts("Display: virtio-gpu device\r\n");
+    else if (ramfb_available())
+        uart_puts("Display: ramfb\r\n");
+    else
+        uart_puts("Display: none (no display device)\r\n");
+
+    fb_get_info(&w, &h, &bpp);
+    if (w)
+        kprintf("Mode: %dx%d @ %d bpp, scale x%u (DPI: %s)\r\n",
+                w, h, bpp, fb_gui_scale(), fb_dpi_source());
+    else
+        uart_puts("Mode: none (the framebuffer was never initialized)\r\n");
+
+    if (fb_firmware_framebuffer(&fw))
+        kprintf("Firmware handoff node: %ux%u stride %u (%s)\r\n",
+                fw.width_px, fw.height_px, fw.stride_bytes,
+                fb_adopted() ? "adopted" : "not adopted");
+    uart_puts("\r\n");
+}
+
 static void cmd_help(void)
 {
     uart_puts("\r\n");
@@ -277,6 +311,7 @@ static void cmd_help(void)
     uart_puts("  AI        - Command usage and tips (AI STATUS/STATS/TIP/HELP)\r\n");
     uart_puts("  DEBUG     - DEBUG.COM-style memory monitor (type ? inside it)\r\n");
     uart_puts("  VM        - EL2 hypervisor (VM STATUS, VM TEST runs a hello guest)\r\n");
+    uart_puts("  DISPLAY   - The display: source (virtio-gpu / ramfb / firmware handoff), mode, scaling\r\n");
     uart_puts("  EXIT      - Exit to idle loop\r\n");
     uart_puts("  HELP      - Display this help\r\n");
     uart_puts("\r\n");
@@ -773,6 +808,9 @@ static void execute_command(char *cmdline)
 
     if (my_strcmp(argv[0], "VER") == 0) {
         cmd_ver();
+    }
+    else if (my_strcmp(argv[0], "DISPLAY") == 0) {
+        cmd_display();
     }
     else if (my_strcmp(argv[0], "HELP") == 0 || my_strcmp(argv[0], "?") == 0) {
         cmd_help();
