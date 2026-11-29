@@ -37,15 +37,10 @@
 
     .endm
 
-/* The boot protocol's registers, parked where C can reach them
- * (kernel/include/boot.h): x0 arrives holding the flattened device
- * tree's physical address (QEMU's -kernel and the UEFI stub both pass
- * it), 0 when there was none. .data, not .bss - el1_entry clears BSS
- * after this. */
-    .data
-    .global boot_dtb_addr
-boot_dtb_addr:
-    .quad 0
+/* boot_dtb_addr (kernel/include/boot.h) is defined in C
+ * (kernel/src/boot_args.c) so every kernel target links it, not just
+ * the ones whose entry is this file; the store below is its only
+ * writer. */
 
     .section ".text.boot"
 
