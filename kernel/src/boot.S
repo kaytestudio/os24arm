@@ -40,7 +40,8 @@
 /* boot_dtb_addr (kernel/include/boot.h) is defined in C
  * (kernel/src/boot_args.c) so every kernel target links it, not just
  * the ones whose entry is this file; the store below is its only
- * writer. */
+ * writer. The C definition must be initialized - .data, not .bss:
+ * el1_entry clears BSS after this store. */
 
     .section ".text.boot"
 
