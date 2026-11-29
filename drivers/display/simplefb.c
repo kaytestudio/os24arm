@@ -13,6 +13,7 @@
 #define FDT_BEGIN_NODE  0x00000001U
 #define FDT_END_NODE    0x00000002U
 #define FDT_PROP        0x00000003U
+#define FDT_NOP         0x00000004U
 #define FDT_END         0x00000009U
 #define FDT_MAX_DEPTH   8U
 
@@ -69,14 +70,25 @@ static const uint8_t *fdt_align4(const uint8_t *p)
     return (const uint8_t *)(((uintptr_t)p + 3U) & ~(uintptr_t)3U);
 }
 
-/* What the walker accumulates, plus the matched node's properties. */
+/* What the walker accumulates, plus the matched node's properties.
+ * `end` is the DTB's one past its last byte (the header's totalsize):
+ * every read below checks against base..end, so a tree that lies about
+ * its layout costs the walk, not the kernel. */
 typedef struct {
+    const uint8_t *base;
     const uint8_t *strings_base;
+    const uint8_t *end;
     bool found;
     display_u64_t reg_base, reg_size;
     uint32_t width, height, stride;
     char format[16];
 } fdt_walk_t;
+
+static bool fdt_in(const fdt_walk_t *w, const void *p, size_t n)
+{
+    return (const uint8_t *)p >= w->base &&
+           (const uint8_t *)p + n <= w->end;
+}
 
 static const char *fdt_string(const fdt_walk_t *w, uint32_t nameoff)
 {
@@ -86,7 +98,7 @@ static const char *fdt_string(const fdt_walk_t *w, uint32_t nameoff)
 static void fdt_commit_node(fdt_walk_t *w, const char *compatible,
                             const uint8_t *reg, uint32_t reg_len,
                             uint32_t width, uint32_t height, uint32_t stride,
-                            const char *format,
+                            const char *format, uint32_t format_len,
                             uint32_t parent_addr_cells, uint32_t parent_size_cells)
 {
     if (w->found || !compatible || !reg || !width || !height || !stride || !format)
@@ -105,8 +117,10 @@ static void fdt_commit_node(fdt_walk_t *w, const char *compatible,
     w->height = height;
     w->stride = stride;
 
+    /* The property's own length bounds the copy (a format without a
+     * NUL must not walk off the DTB). */
     size_t i = 0;
-    while (format[i] && i < sizeof(w->format) - 1U) {
+    while (i < format_len && format[i] && i < sizeof(w->format) - 1U) {
         w->format[i] = format[i];
         i++;
     }
@@ -125,18 +139,27 @@ static const uint8_t *fdt_walk_node(fdt_walk_t *w, const uint8_t *p, uint32_t de
 
     const char *compatible = 0;
     const uint8_t *reg = 0;
-    uint32_t reg_len = 0, width = 0U, height = 0U, stride = 0U;
+    uint32_t reg_len = 0, width = 0U, height = 0U, stride = 0U, format_len = 0U;
     const char *format = 0;
     uint32_t child_addr = parent_addr_cells, child_size = parent_size_cells;
 
     for (;;) {
+        if (!fdt_in(w, p, 4U))
+            return p;
         uint32_t tok = fdt_get32(p);
         p += 4U;
 
+        if (tok == FDT_NOP)
+            continue;
+
         if (tok == FDT_PROP) {
+            if (!fdt_in(w, p, 8U))
+                return p;
             uint32_t len = fdt_get32(p);
             uint32_t nameoff = fdt_get32(p + 4U);
             p += 8U;
+            if (!fdt_in(w, p, len) || !fdt_in(w, fdt_string(w, nameoff), 1U))
+                return p;
             const uint8_t *val = p;
             const char *name = fdt_string(w, nameoff);
             p = fdt_align4(p + len);
@@ -154,6 +177,7 @@ static const uint8_t *fdt_walk_node(fdt_walk_t *w, const uint8_t *p, uint32_t de
                 stride = fdt_get32(val);
             } else if (str_eq_(name, "format")) {
                 format = (const char *)val;
+                format_len = len;
             } else if (str_eq_(name, "#address-cells") && len == 4U) {
                 child_addr = fdt_get32(val);
             } else if (str_eq_(name, "#size-cells") && len == 4U) {
@@ -161,18 +185,26 @@ static const uint8_t *fdt_walk_node(fdt_walk_t *w, const uint8_t *p, uint32_t de
             }
         } else if (tok == FDT_BEGIN_NODE) {
             const uint8_t *n = p;   /* child's name, NUL-terminated, padded */
-            while (*n)
+            if (!fdt_in(w, n, 1U))
+                return p;
+            while (*n) {
                 n++;
+                if (!fdt_in(w, n, 1U))
+                    return p;
+            }
             p = fdt_align4(n + 1U);
             p = fdt_walk_node(w, p, depth + 1U, child_addr, child_size);
             if (w->found)
                 return p;
         } else if (tok == FDT_END_NODE) {
             fdt_commit_node(w, compatible, reg, reg_len, width, height,
-                            stride, format, parent_addr_cells, parent_size_cells);
+                            stride, format, format_len,
+                            parent_addr_cells, parent_size_cells);
+            return p;
+        } else if (tok == FDT_END) {
             return p;
         } else {
-            /* FDT_END or a token we don't know: hand control back. */
+            /* A token we don't know: hand control back. */
             return p;
         }
     }
@@ -184,11 +216,19 @@ bool simplefb_from_fdt(const void *fdt, display_mode_t *out, blit_pixel_format_t
         return false;
 
     const uint8_t *base = (const uint8_t *)fdt;
+    /* The caller guarantees the header itself is readable; from here the
+     * tree's own totalsize bounds every read. */
     if (fdt_get32(base) != FDT_MAGIC)
         return false;
 
     fdt_walk_t w;
+    w.base = base;
+    w.end = base + fdt_get32(base + 4U);           /* totalsize */
+    if (w.end < base + 40U)
+        return false;
     w.strings_base = base + fdt_get32(base + 12U); /* off_dt_strings */
+    if (!fdt_in(&w, w.strings_base, 1U))
+        return false;
     w.found = false;
     w.reg_base = 0;
     w.reg_size = 0;
@@ -198,11 +238,13 @@ bool simplefb_from_fdt(const void *fdt, display_mode_t *out, blit_pixel_format_t
     w.format[0] = '\0';
 
     const uint8_t *p = base + fdt_get32(base + 8U); /* off_dt_struct */
-    if (fdt_get32(p) != FDT_BEGIN_NODE)
+    if (!fdt_in(&w, p, 4U) || fdt_get32(p) != FDT_BEGIN_NODE)
         return false;
     p += 4U;
-    while (*p)   /* the root node's name */
+    while (fdt_in(&w, p, 1U) && *p)   /* the root node's name */
         p++;
+    if (!fdt_in(&w, p, 1U))
+        return false;
     p = fdt_align4(p + 1U);
 
     /* DT spec defaults when a node declares no cell counts. */

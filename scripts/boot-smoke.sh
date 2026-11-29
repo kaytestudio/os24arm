@@ -41,22 +41,31 @@ qemu-system-aarch64 \
 QEMU_PID=$!
 exec 3> "$TMP/in"
 
-# wait_for <fixed string> <seconds>
+# wait_for <fixed string> <seconds>. On failure, the console's last lines
+# go to the step log AND to ::error:: annotations, which the checks API
+# serves even when GitHub's log storage is having an outage.
 wait_for() {
     local i=0 limit=$(( $2 * 5 ))
     while ! grep -qF -- "$1" "$LOG"; do
         if ! kill -0 "$QEMU_PID" 2>/dev/null; then
             echo "FAIL: QEMU exited while waiting for: $1" >&2
-            tail -40 "$LOG"
+            console_error
             return 1
         fi
         i=$(( i + 1 ))
         if [ "$i" -ge "$limit" ]; then
             echo "FAIL: timed out after $2s waiting for: $1" >&2
-            tail -40 "$LOG"
+            console_error
             return 1
         fi
         sleep 0.2
+    done
+}
+
+console_error() {
+    tail -15 "$LOG" | sed 's/^/  | /'
+    tail -15 "$LOG" | grep -a . | head -12 | while IFS= read -r line; do
+        printf '::error::console: %s\n' "$(printf '%s' "$line" | cut -c1-200)"
     done
 }
 
@@ -72,6 +81,9 @@ fail() {
     echo
     echo "---- last 40 lines of the console ----"
     tail -40 "$LOG"
+    grep -a . "$LOG" | tail -12 | while IFS= read -r line; do
+        printf '::error::console: %s\n' "$(printf '%s' "$line" | cut -c1-200)"
+    done
     exit 1
 }
 
