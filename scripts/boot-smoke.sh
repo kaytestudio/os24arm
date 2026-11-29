@@ -161,6 +161,10 @@ if [ "$MODE" = el2 ]; then
     wait_for "hello vm" 60 || fail
     printf '\004' >&3
     wait_for "[VM] exits:" 60 || fail
+
+    # No display device and no handoff on this boot: the report says so.
+    printf 'DISPLAY\r' >&3
+    wait_for "Display: none" 60 || fail
 else
     gui_ok=0
     for attempt in 1 2 3; do
@@ -178,6 +182,13 @@ else
 
     printf 'HELP\r' >&3
     wait_for "Display this help" 60 || fail
+
+    printf 'DISPLAY\r' >&3
+    if [ "$MODE" = virtio ]; then
+        wait_for "Display: virtio-gpu device" 60 || fail
+    else
+        wait_for "Display: firmware handoff (adopted)" 60 || fail
+    fi
 fi
 
 if [ "$MODE" = el2 ]; then
@@ -195,6 +206,8 @@ if [ "$MODE" = el2 ]; then
     check "tick 6"
     check "hello vm"
     check "guest powered off via PSCI"
+    check "Display: none (no display device)"
+    check "Mode: 1024x768 @ 32 bpp, scale x1 (DPI: 96 DPI fallback)"
 elif [ "$MODE" = fwfb ] || [ "$MODE" = fwfb-nogpu ]; then
     # The firmware handoff: the node's mode was found, the buffer
     # was adopted, and the device was left alone (the firmware
@@ -207,6 +220,9 @@ elif [ "$MODE" = fwfb ] || [ "$MODE" = fwfb-nogpu ]; then
     check "[FB] firmware framebuffer from DT: 1280x800"
     check "[FB] adopting firmware framebuffer"
     check "Starting the desktop"
+    check "Display: firmware handoff (adopted)"
+    check "Mode: 1280x800 @ 32 bpp, scale x1 (DPI: 96 DPI fallback)"
+    check "Firmware handoff node: 1280x800 stride 5120 (adopted)"
     check_not "[GPU] virtio-gpu 2D scanout ready"
     [ "$MODE" = fwfb ] || check_not "[GPU] virtio-gpu control queue ready"
 else
@@ -218,6 +234,8 @@ else
     # capture stops working again, the HiDPI metrics silently drop
     # to the 96 DPI fallback - so this one is worth a hard check.
     check "[GPU] EDID captured"
+    check "Display: virtio-gpu device"
+    check "Mode: 1280x800 @ 32 bpp, scale x1 (DPI: EDID)"
 fi
 
 kill "$QEMU_PID" 2>/dev/null || true
