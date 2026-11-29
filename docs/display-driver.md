@@ -28,7 +28,12 @@ everything scales together. The scale comes from the computed metrics at
 through `edid_parse_base`), else the 96 DPI fallback, which QEMU's
 virtio-gpu and ramfb land on (scale 1). `GUI <n>` (1-8) pins the scale
 for the desktop command. `fb_get_width_logical`/`fb_get_height_logical`
-give the screen size in those logical coordinates.
+give the screen size in those logical coordinates. The present is
+damage-tracked too: every primitive records the physical rectangle it
+touched (`fb_note_damage`), and `fb_present` (drivers/video/virtiofb.c)
+copies just the merged bounds to the front buffer and syncs that
+rectangle with virtio-gpu - a pointer move costs a cursor-sized copy,
+not a whole-screen one.
 
 ## Scaling
 

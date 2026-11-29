@@ -14,6 +14,7 @@ extern void fb_clear_screen(uint32_t color);
 extern int fb_width(void);
 extern int fb_height(void);
 extern uint32_t *fb_get_buffer(void);
+extern void fb_note_damage(int x, int y, int w, int h);
 
 /* 8x8 Font */
 static const uint8_t font_8x8[128][8] = {
@@ -169,6 +170,7 @@ void fb_putpixel(int x, int y, fb_color_t color)
     blit_rect_px_t r = blit_logical_to_px(
         (blit_rect_logical_t){ (double)x, (double)y, 1.0, 1.0 }, (double)gui_scale);
     blit_fill_rect(&s, r, color);
+    fb_note_damage(r.x, r.y, (int32_t)r.w, (int32_t)r.h);
 }
 
 void fb_fillrect(const fb_rect_t *rect, fb_color_t color)
@@ -181,6 +183,27 @@ void fb_fillrect(const fb_rect_t *rect, fb_color_t color)
                                (double)rect->width, (double)rect->height },
         (double)gui_scale);
     blit_fill_rect(&s, r, color);
+    fb_note_damage(r.x, r.y, (int32_t)r.w, (int32_t)r.h);
+}
+
+/* A client surface's buffer (tight w x h XRGB) onto the screen at a
+ * logical position, in one blit: the compositor's per-surface copy
+ * (gui/wayland.c), instead of a putpixel per pixel. */
+void fb_blitsurface(const fb_color_t *pixels, int src_w, int src_h,
+                    int dst_x, int dst_y)
+{
+    blit_surface_t s;
+    if (!gui_surface(&s) || !pixels || src_w <= 0 || src_h <= 0)
+        return;
+
+    blit_surface_t src = { (void *)pixels, (uint32_t)src_w, (uint32_t)src_h,
+                           (uint32_t)src_w * 4U, BLIT_FMT_XRGB8888 };
+    blit_rect_px_t d = blit_logical_to_px(
+        (blit_rect_logical_t){ (double)dst_x, (double)dst_y,
+                               (double)src_w, (double)src_h },
+        (double)gui_scale);
+    blit_copy_rect(&s, d, &src, (blit_rect_px_t){ 0, 0, (uint32_t)src_w, (uint32_t)src_h });
+    fb_note_damage(d.x, d.y, (int32_t)d.w, (int32_t)d.h);
 }
 
 /**
@@ -206,6 +229,7 @@ void fb_drawstring(int x, int y, const char *str, fb_color_t fg, fb_color_t bg)
      * cell background painted so text on a panel replaces it. Runs of
      * same-color bits batch into one fill per span, not one per pixel. */
     int cx = x;
+    const char *start = str;
     while (*str) {
         const uint8_t *glyph = font_8x8[(unsigned char)*str];
         fb_glyph_blit(&s, cx * (int)gui_scale, y * (int)gui_scale,
@@ -213,6 +237,10 @@ void fb_drawstring(int x, int y, const char *str, fb_color_t fg, fb_color_t bg)
         cx += 8;
         str++;
     }
+    /* The string's whole cell run as one damage rect. */
+    if (str != start)
+        fb_note_damage(x * (int)gui_scale, y * (int)gui_scale,
+                       (int)((cx - x) * gui_scale), (int)(8 * gui_scale));
 }
 
 void fb_draw_button(const fb_rect_t *rect, const char *text, bool pressed)

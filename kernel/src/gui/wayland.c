@@ -275,17 +275,21 @@ static void draw_decorations(wl_surface_t *s)
 {
     bool is_active = s->activated;
 
+    /* The border as four bars (one fill each, not a putpixel per pixel):
+     * top and bottom span the window plus both side borders. */
     fb_color_t border_color = WPS_TEXT_BLACK;
-    for (int i = 0; i < BORDER_SIZE; i++) {
-        for (int x = s->x - BORDER_SIZE; x < s->x + s->width + BORDER_SIZE; x++) {
-            fb_putpixel(x, s->y - BORDER_SIZE + i, border_color);
-            fb_putpixel(x, s->y + TITLE_BAR_HEIGHT + s->height + i, border_color);
-        }
-        for (int y = s->y - BORDER_SIZE; y < s->y + TITLE_BAR_HEIGHT + s->height + BORDER_SIZE; y++) {
-            fb_putpixel(s->x - BORDER_SIZE + i, y, border_color);
-            fb_putpixel(s->x + s->width + i, y, border_color);
-        }
-    }
+    fb_rect_t top    = {s->x - BORDER_SIZE, s->y - BORDER_SIZE,
+                        s->width + 2 * BORDER_SIZE, BORDER_SIZE};
+    fb_rect_t bottom = {s->x - BORDER_SIZE, s->y + TITLE_BAR_HEIGHT + s->height,
+                        s->width + 2 * BORDER_SIZE, BORDER_SIZE};
+    fb_rect_t left   = {s->x - BORDER_SIZE, s->y, BORDER_SIZE,
+                        TITLE_BAR_HEIGHT + s->height};
+    fb_rect_t right  = {s->x + s->width, s->y, BORDER_SIZE,
+                        TITLE_BAR_HEIGHT + s->height};
+    fb_fillrect(&top, border_color);
+    fb_fillrect(&bottom, border_color);
+    fb_fillrect(&left, border_color);
+    fb_fillrect(&right, border_color);
 
     fb_rect_t titlebar_rect = {s->x, s->y, s->width, TITLE_BAR_HEIGHT};
     fb_draw_titlebar(&titlebar_rect, s->title, is_active);
@@ -296,11 +300,9 @@ static void draw_decorations(wl_surface_t *s)
 
 static void blit_surface(wl_surface_t *s, int ox, int oy)
 {
-    for (int dy = 0; dy < s->height; dy++) {
-        for (int dx = 0; dx < s->width; dx++) {
-            fb_putpixel(ox + dx, oy + dy, s->buffer[dy * s->width + dx]);
-        }
-    }
+    /* One blit for the whole surface; what it touched joins the damage
+     * that fb_present copies (not a putpixel per pixel). */
+    fb_blitsurface(s->buffer, s->width, s->height, ox, oy);
 }
 
 void wl_compositor_flush(void)

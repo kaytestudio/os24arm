@@ -48,6 +48,13 @@ uint32_t fb_gui_scale(void);
 int fb_get_width_logical(void);
 int fb_get_height_logical(void);
 
+/* A client surface's buffer (tight src_w x src_h XRGB) onto the screen
+ * at a logical position, in one blit. What everything drew since the
+ * last fb_present is what gets copied to the display then, so draw
+ * freely between presents. */
+void fb_blitsurface(const fb_color_t *pixels, int src_w, int src_h,
+                    int dst_x, int dst_y);
+
 
 /* Copy the back buffer (what fb_set_pixel, fb_fill_rect, ... draw into)
  * to the front buffer, the one the display shows (virtio-gpu or ramfb). */
