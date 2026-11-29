@@ -51,15 +51,31 @@ rect math, and are what a real panel would get.
 
 ## Firmware handoff
 
-Both paths end in the same `display_mode_t`. The catch is upstream of
-them: the kernel's entry code (`kernel/src/boot.S`) drops the registers
-it is entered with, so a boot stub's handoff pointer (UEFI or DTB) has
-to be parked in a fixed symbol before the drop to EL1. After that,
-`gop_hook_install()` + `gop_hook_mode()` or `simplefb_from_fdt()` do the
-rest, and the EDID block a stub found rides along. A third, already
-running path: virtio-gpu's `VIRTIO_GPU_CMD_GET_EDID`
-(`virtio_gpu_get_edid`), negotiated as `VIRTIO_GPU_F_EDID`, feeds the
-display's EDID straight into the metrics at `fb_init`.
+Both paths end in the same `display_mode_t`, and the kernel's entry
+code has to keep what the stub passes: `boot.S` parks x0 (the DTB's
+physical address, from QEMU's -kernel and a UEFI stub alike) into
+`boot_dtb_addr` before dropping to EL1. The symbol is defined in C
+(`kernel/src/boot_args.c`) and pinned to `.data` with a section
+attribute - `el1_entry` clears BSS after the store, and a plain C
+definition lands in `.bss`, which is how the pointer got wiped before
+anyone read it (the fwfb smoke boot caught that). `fb_init` walks the
+tree with `simplefb_from_fdt`; when the format is one the GUI can draw
+(XRGB8888), `fb_init_driver` adopts the stub's buffer: the GUI draws
+straight into it and no device is programmed - the stub's scanout
+shows what we paint. Adoption is guarded by stride sanity, capacity,
+and reachability (identity-mapped RAM only: the user window at
+0x60000000 is unmapped in the kernel's own tables, and a buffer there
+faulted on the first draw). `fb_adopted()` says the display is the
+firmware's; `desktop_at_boot` and DESKTOP count it as one, so a
+handoff boot lands in the Workplace Shell like a virtio boot. Without
+a node - or with an unusable one - virtio-gpu/ramfb run as before.
+Reproduce it: `scripts/mk-fwfb-dtb.sh` patches the node into QEMU's
+own DTB, `scripts/run-vm.sh --fwfb` boots with it interactively, and
+the boot smoke's `fwfb` / `fwfb-nogpu` modes assert both shapes (with
+and without a virtio-gpu attached) in CI. A third, already running
+path: virtio-gpu's `VIRTIO_GPU_CMD_GET_EDID` (`virtio_gpu_get_edid`),
+negotiated as `VIRTIO_GPU_F_EDID`, feeds the display's EDID straight
+into the metrics at `fb_init`.
 
 ## MAIR and the framebuffer mapping
 
