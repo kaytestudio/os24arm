@@ -83,7 +83,13 @@ PY
 
 STEP="compile"
 echo "==> compiling"
-dtc -I dts -O dtb -o "$OUT" "$TMP/fb.dts"
+if ! dtc -I dts -O dtb -o "$OUT" "$TMP/fb.dts" 2> "$TMP/dtc.err"; then
+    sed -n '1,10p' "$TMP/dtc.err" | sed 's/^/  | /'
+    sed -n '1,5p' "$TMP/dtc.err" | while IFS= read -r line; do
+        printf '::error::dtc: %s\n' "$(printf '%s' "$line" | cut -c1-200)"
+    done
+    exit 1
+fi
 
 trap - EXIT
 echo "wrote $OUT (1280x800 x8r8g8b8 at 0x60000000)"
