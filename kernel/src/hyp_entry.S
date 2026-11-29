@@ -131,6 +131,57 @@
     ldr     x30,      [\base, #(CTX_X + 8 * 30)]
 .endm
 
+/* The FP/SIMD vector state, switched with the GPRs: FPCR, FPSR, then
+ * v0..v31 (hyp.h: CTX_FP). The host's math and a guest's both use
+ * these registers, and neither survives the other - before this, the
+ * switch refused guest FP outright (CPTR_EL2.TFP), which is what VM
+ * FAULT FP's first CI run caught. EL2 touches the vector registers
+ * only while TFP is clear - hyp_guest_exit clears it before save_fp.
+ * Scratch: x2, x3. */
+.macro save_fp base
+    mrs     x2, fpcr
+    mrs     x3, fpsr
+    stp     x2, x3, [\base, #CTX_FP]
+    stp     q0, q1,  [\base, #(CTX_FP + 24)]
+    stp     q2, q3,  [\base, #(CTX_FP + 56)]
+    stp     q4, q5,  [\base, #(CTX_FP + 88)]
+    stp     q6, q7,  [\base, #(CTX_FP + 120)]
+    stp     q8, q9,  [\base, #(CTX_FP + 152)]
+    stp     q10, q11, [\base, #(CTX_FP + 184)]
+    stp     q12, q13, [\base, #(CTX_FP + 216)]
+    stp     q14, q15, [\base, #(CTX_FP + 248)]
+    stp     q16, q17, [\base, #(CTX_FP + 280)]
+    stp     q18, q19, [\base, #(CTX_FP + 312)]
+    stp     q20, q21, [\base, #(CTX_FP + 344)]
+    stp     q22, q23, [\base, #(CTX_FP + 376)]
+    stp     q24, q25, [\base, #(CTX_FP + 408)]
+    stp     q26, q27, [\base, #(CTX_FP + 440)]
+    stp     q28, q29, [\base, #(CTX_FP + 472)]
+    stp     q30, q31, [\base, #(CTX_FP + 504)]
+.endm
+
+.macro restore_fp base
+    ldp     x2, x3, [\base, #CTX_FP]
+    msr     fpcr, x2
+    msr     fpsr, x3
+    ldp     q0, q1,  [\base, #(CTX_FP + 24)]
+    ldp     q2, q3,  [\base, #(CTX_FP + 56)]
+    ldp     q4, q5,  [\base, #(CTX_FP + 88)]
+    ldp     q6, q7,  [\base, #(CTX_FP + 120)]
+    ldp     q8, q9,  [\base, #(CTX_FP + 152)]
+    ldp     q10, q11, [\base, #(CTX_FP + 184)]
+    ldp     q12, q13, [\base, #(CTX_FP + 216)]
+    ldp     q14, q15, [\base, #(CTX_FP + 248)]
+    ldp     q16, q17, [\base, #(CTX_FP + 280)]
+    ldp     q18, q19, [\base, #(CTX_FP + 312)]
+    ldp     q20, q21, [\base, #(CTX_FP + 344)]
+    ldp     q22, q23, [\base, #(CTX_FP + 376)]
+    ldp     q24, q25, [\base, #(CTX_FP + 408)]
+    ldp     q26, q27, [\base, #(CTX_FP + 440)]
+    ldp     q28, q29, [\base, #(CTX_FP + 472)]
+    ldp     q30, q31, [\base, #(CTX_FP + 504)]
+.endm
+
 /* A lower-EL vector slot: free x0/x1, x1 = exit reason, x0 = running
  * vCPU (or 0 if it was the host). */
 .macro lower_el_entry reason
@@ -238,6 +289,7 @@ hyp_run_vcpu:
     mrs     x11, spsr_el2
     stp     x10, x11, [x9, #CTX_PC]
     save_sysregs x9
+    save_fp x9                          /* host vector state: its hvc return wants it back */
 
     /* The guest's virtual counter/timer, before its timer registers
      * come back: CNTVOFF_EL2 shifts what CNTV_CVAL is compared against. */
@@ -283,6 +335,7 @@ hyp_run_vcpu:
 2:
     isb
     msr     tpidr_el2, x1
+    restore_fp x9                       /* the guest's vector state, before its GPRs come back */
     mov     x0, x9
     restore_gprs_2_30 x0
     ldp     x0, x1, [x0, #(CTX_X + 8 * 0)]
@@ -301,6 +354,12 @@ hyp_guest_exit:
     mrs     x3, spsr_el2
     stp     x2, x3, [x0, #CTX_PC]
     save_sysregs x0
+
+    /* EL2 touches the vector registers, so TFP must be clear first;
+     * the guest's FP state is then saved as part of its context. */
+    mov     x10, #CPTR_EL2_HOST
+    msr     cptr_el2, x10
+    save_fp x0                          /* guest vector state */
 
     mrs     x2, esr_el2
     str     x2, [x0, #VCPU_ESR]
@@ -328,6 +387,7 @@ hyp_guest_exit:
     msr     spsr_el2, x11
     isb
 
+    restore_fp x9                       /* the host's vector state, before its GPRs come back */
     ldr     x0, [x1, #VCPU_EXIT_REASON] /* host's hvc returns this */
     mov     x1, x9
     restore_gprs_2_30 x1
