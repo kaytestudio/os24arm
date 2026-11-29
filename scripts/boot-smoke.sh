@@ -15,7 +15,10 @@
 #        UEFI stub handoff: fb_init must adopt that buffer and leave
 #        the device untouched; fwfb-nogpu - the same handoff with NO
 #        virtio-gpu device at all, the real UEFI-boot shape: the
-#        adopted buffer is the only display there is.
+#        adopted buffer is the only display there is; el2 - boot with
+#        virtualization=on and run VM TEST: the hypervisor boots its
+#        built-in guest (PL011 MMIO, PSCI over hvc, timer preemption,
+#        UART echo) - the same expectations as run-vm.sh --test.
 
 set -u
 
@@ -32,15 +35,19 @@ case "$MODE" in
     fwfb|fwfb-nogpu)
         DTB="$BUILD/firmware-fb.dtb"
         [ -f "$DTB" ] || { echo "$DTB missing - make it (scripts/mk-fwfb-dtb.sh)" >&2; exit 1; } ;;
-    virtio) ;;
-    *) echo "unknown mode: $MODE (virtio|fwfb|fwfb-nogpu)" >&2; exit 1 ;;
+    virtio|el2) ;;
+    *) echo "unknown mode: $MODE (virtio|fwfb|fwfb-nogpu|el2)" >&2; exit 1 ;;
 esac
 
-# fwfb-nogpu: no virtio-gpu device at all - the adopted firmware buffer
-# is the only display. (The ${var@+"$var"} expansion keeps bash 3.2
-# happy about empty arrays under set -u.)
+# fwfb-nogpu and el2 run without a virtio-gpu (the guest test needs no
+# display). el2 needs the guest RAM carve-out at 0x80000000 to fit: 2G.
+# (The ${var@+"$var"} expansion keeps bash 3.2 happy about empty arrays
+# under set -u.)
 GPU_OPT=(-device virtio-gpu-device)
-[ "$MODE" = fwfb-nogpu ] && GPU_OPT=()
+[ "$MODE" = fwfb-nogpu ] || [ "$MODE" = el2 ] && GPU_OPT=()
+MACHINE="virt,gic-version=3"
+MEM=1G
+[ "$MODE" = el2 ] && { MACHINE="virt,gic-version=3,virtualization=on"; MEM=2G; }
 
 TMP="$(mktemp -d)"
 LOG="$TMP/console-$MODE.log"
@@ -118,8 +125,8 @@ echo "Booting (TCG, headless, $MODE mode)..."
 mkfifo "$TMP/in"
 : > "$LOG"
 qemu-system-aarch64 \
-    -machine virt,gic-version=3 -cpu cortex-a72 -accel tcg \
-    -m 1G -smp 2 \
+    -machine "$MACHINE" -cpu cortex-a72 -accel tcg \
+    -m "$MEM" -smp 2 \
     -kernel "$KERNEL" \
     ${DTB:+-dtb "$DTB"} \
     -global virtio-mmio.force-legacy=false \
@@ -141,44 +148,77 @@ sleep 2
 printf '\r' >&3
 sleep 1
 
-gui_ok=0
-for attempt in 1 2 3; do
-    printf 'GUI\r' >&3
-    if wait_for "[FB] Framebuffer initialized" 45; then
-        gui_ok=1
-        break
-    fi
-    echo "attempt $attempt: no framebuffer init from GUI; retrying" >&2
-    sleep 2
-done
-[ "$gui_ok" = 1 ] || fail
-wait_for "[FB] HiDPI" 120 || fail
-wait_for "[WL] Compositor ready" 120 || fail
+if [ "$MODE" = el2 ]; then
+    # The hypervisor: status, then the built-in guest. The guest's
+    # echo/prompt strings and the final exits summary are what
+    # run-vm.sh --test has asserted for a long time.
+    printf 'VM STATUS\r' >&3
+    wait_for "Hypervisor: ready (EL2, stage-2 translation" 60 || fail
 
-printf 'HELP\r' >&3
-wait_for "Display this help" 60 || fail
+    printf 'VM TEST\r' >&3
+    wait_for "type something" 120 || fail
+    printf 'hello vm\r' >&3
+    wait_for "hello vm" 60 || fail
+    printf '\004' >&3
+    wait_for "[VM] exits:" 60 || fail
+else
+    gui_ok=0
+    for attempt in 1 2 3; do
+        printf 'GUI\r' >&3
+        if wait_for "[FB] Framebuffer initialized" 45; then
+            gui_ok=1
+            break
+        fi
+        echo "attempt $attempt: no framebuffer init from GUI; retrying" >&2
+        sleep 2
+    done
+    [ "$gui_ok" = 1 ] || fail
+    wait_for "[FB] HiDPI" 120 || fail
+    wait_for "[WL] Compositor ready" 120 || fail
 
-check "[FB] Framebuffer initialized"
-check "[FB] HiDPI"
-check "[WL] Compositor ready"
-check "Display this help"
-case "$MODE" in
-    fwfb|fwfb-nogpu)
-        # The firmware handoff: the node's mode was found, the buffer
-        # was adopted, and the device was left alone (the firmware
-        # owns the scanout). An adopted display is a real display, so
-        # the desktop auto-start gate passes.
-        check "[FB] firmware framebuffer from DT: 1280x800"
-        check "[FB] adopting firmware framebuffer"
-        check "Starting the desktop"
-        check_not "[GPU] virtio-gpu 2D scanout ready"
-        [ "$MODE" = fwfb ] || check_not "[GPU] virtio-gpu control queue ready" ;;
-    *)
-        # The virtio-gpu device on CI's QEMU advertises EDID; if the
-        # capture stops working again, the HiDPI metrics silently drop
-        # to the 96 DPI fallback - so this one is worth a hard check.
-        check "[GPU] EDID captured" ;;
-esac
+    printf 'HELP\r' >&3
+    wait_for "Display this help" 60 || fail
+fi
+
+if [ "$MODE" = el2 ]; then
+    # The whole guest, in order: EL2 came up, the guest ran at its own
+    # EL1, PSCI works over hvc, the host preempts the guest (tick 3
+    # spins with no traps - only host preemption injects that timer
+    # interrupt), WFI wakeups work, UART RX interrupts echo, and the
+    # guest powers off through PSCI SYSTEM_OFF.
+    check "[HYP]    EL2 hypervisor : ready"
+    check "Hypervisor: ready (EL2, stage-2 translation"
+    check "Hello from the guest!"
+    check "Guest is running at EL1"
+    check "PSCI_VERSION over hvc: 1.0"
+    check "tick 3"
+    check "tick 6"
+    check "hello vm"
+    check "guest powered off via PSCI"
+elif [ "$MODE" = fwfb ] || [ "$MODE" = fwfb-nogpu ]; then
+    # The firmware handoff: the node's mode was found, the buffer
+    # was adopted, and the device was left alone (the firmware
+    # owns the scanout). An adopted display is a real display, so
+    # the desktop auto-start gate passes.
+    check "[FB] Framebuffer initialized"
+    check "[FB] HiDPI"
+    check "[WL] Compositor ready"
+    check "Display this help"
+    check "[FB] firmware framebuffer from DT: 1280x800"
+    check "[FB] adopting firmware framebuffer"
+    check "Starting the desktop"
+    check_not "[GPU] virtio-gpu 2D scanout ready"
+    [ "$MODE" = fwfb ] || check_not "[GPU] virtio-gpu control queue ready"
+else
+    check "[FB] Framebuffer initialized"
+    check "[FB] HiDPI"
+    check "[WL] Compositor ready"
+    check "Display this help"
+    # The virtio-gpu device on CI's QEMU advertises EDID; if the
+    # capture stops working again, the HiDPI metrics silently drop
+    # to the 96 DPI fallback - so this one is worth a hard check.
+    check "[GPU] EDID captured"
+fi
 
 kill "$QEMU_PID" 2>/dev/null || true
 QEMU_PID=
