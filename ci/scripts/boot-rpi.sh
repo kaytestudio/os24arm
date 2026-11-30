@@ -68,8 +68,8 @@ send "DIR"
 wait_log "BOOTCODE\\.BIN" 15 || fail "DIR did not list the boot partition"
 wait_log "CONFIG\\.TXT" 15 || fail "DIR did not list CONFIG.TXT"
 
-send "TYPE CONFIG.SYS"
-wait_log "arm_64bit=1" 15 || fail "TYPE CONFIG.SYS did not show config.txt content"
+send "TYPE CONFIG.TXT"
+wait_log "arm_64bit=1" 15 || fail "TYPE CONFIG.TXT did not show config.txt content"
 
 send "DIR \\mmc0p2"
 wait_log "mmc0p2 mounted" 15 || fail "ext4 hard-disk partition not mounted"
