@@ -121,6 +121,8 @@ guest_main:
     mov     x0, #1                  /* ENABLE, not IMASK */
     msr     cntv_ctl_el0, x0
     msr     daifclr, #2             /* take IRQs */
+    adr     x1, msg_armed
+    bl      puts
 
 1:  cmp     x21, #TICKS             /* only the preemption path ends this */
     b.lo    1b
@@ -158,10 +160,15 @@ guest_main:
     b       5b                      /* not reached */
 
 /* The vtimer tick only: count it in RAM (x21 mirrors), reload, EOI.
- * Silent - 40 tick prints would flood the smoke's console. Touches
- * only x0/x1 (saved here) and the workers; never the pattern. */
+ * Milestones at 10/20/40 say the injection path works at all (and
+ * nothing at 30: the smoke's "tick 3" check must not match a milestone).
+ * The bl'ing saves what it touches - x30 is a pattern register. */
 guest_irq:
-    stp     x0, x1, [sp, #-16]!
+    sub     sp, sp, #48
+    stp     x0, x1, [sp]
+    stp     x2, x3, [sp, #16]
+    stp     x29, x30, [sp, #32]
+
     ldr     w0, [x23, #GICC_IAR]
     and     x0, x0, #0x3FF
     cmp     x0, #IRQ_VTIMER
@@ -170,9 +177,25 @@ guest_irq:
     add     x1, x1, #1
     str     x1, [x22]
     mov     x21, x1
-    msr     cntv_tval_el0, x24      /* next deadline; drops the line now */
+    cmp     x1, #10
+    b.eq    2f
+    cmp     x1, #20
+    b.eq    2f
+    cmp     x1, #40
+    b.eq    2f
+    b       3f
+2:  adr     x1, msg_tick
+    bl      puts
+    mov     x1, x21
+    bl      put_dec2
+    adr     x1, msg_crlf
+    bl      puts
+3:  msr     cntv_tval_el0, x24      /* next deadline; drops the line now */
 1:  str     w0, [x23, #GICC_EOIR]
-    ldp     x0, x1, [sp], #16
+    ldp     x29, x30, [sp, #32]
+    ldp     x2, x3, [sp, #16]
+    ldp     x0, x1, [sp]
+    add     sp, sp, #48
     eret
 
 /* x1 = NUL-terminated string -> PL011 DR (x20). Clobbers x1, w3. */
@@ -230,6 +253,10 @@ preempt_bad:
 
 msg_fill:
     .asciz  "  Preempt soak guest: spinning through 40 vtimer ticks\r\n"
+msg_armed:
+    .asciz  "  GIC + vtimer armed, spinning\r\n"
+msg_tick:
+    .asciz  "  preempt tick "
 msg_ok:
     .asciz  "  Preempt soak: 40/40 ticks, registers intact\r\n"
 msg_bad_reg:
