@@ -12,8 +12,9 @@ USB keyboards, mice and sticks, networking, packages and a compiler on
 the system, x86 OS/2 text and PM programs. The kernel is developed in
 QEMU. The other ports are early and serial-only: the Raspberry Pi one
 mounts the card's FAT boot partition as C: and its ext4 partition, with
-CD/DIR/TYPE and COPY/DEL/REN/MD/RD; the BeagleBone Black and RISC-V
-ones are smoke-tested in QEMU only.
+CD/DIR/TYPE and COPY/DEL/REN/MD/RD; the RISC-V one boots in CI with its
+test card, DIR and TYPE verified on both volumes; the BeagleBone Black
+one is smoke-tested in QEMU locally only (no QEMU model of the AM335x).
 
 ## Not there yet
 
