@@ -73,6 +73,7 @@ wait_log "arm_64bit=1" 15 || fail "TYPE CONFIG.TXT did not show config.txt conte
 
 send "DIR \mmc0p2"
 wait_log "mmc0p2 mounted" 15 || fail "ext4 hard-disk partition not mounted"
+wait_log "read/write" 15 || fail "ext4 mounted read-only (mke2fs feature flags?)"
 wait_log "HELLO\.TXT" 15 || fail "DIR did not list the ext4 partition"
 
 send "TYPE \mmc0p2\HELLO.TXT"
