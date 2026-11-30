@@ -34,8 +34,10 @@
 
 /* xN = N. The immediates arrive pre-prefixed (#2..#30): a bare #N in
  * the macro would be cpp's stringize (VM VEC hit that first). The fill
- * and check skip x0/x1 (round values), x20 (doorbell) and x21 (round
- * counter, verified against RAM). */
+ * skips x0/x1 (round values), x20/x22 (the doorbell and counter
+ * pointers) and x21 (round counter, verified against RAM); the checks
+ * also skip x2/x3 - they are the verify's scratch and are checked
+ * first, before the scratch use clobbers them. */
 #define SOAK_FILL(imm, num) \
     movz    x##num, imm ;
 
@@ -47,14 +49,20 @@
     b       soak_bad ; \
 9:  ;
 
-#define FOR_X_SOAK(M) M(#2, 2)  M(#3, 3)  M(#4, 4)  M(#5, 5)  M(#6, 6) \
-                     M(#7, 7)  M(#8, 8)  M(#9, 9)  M(#10, 10) \
-                     M(#11, 11) M(#12, 12) M(#13, 13) M(#14, 14) \
-                     M(#15, 15) M(#16, 16) M(#17, 17) M(#18, 18) \
-                     M(#19, 19) \
-                     M(#22, 22) M(#23, 23) M(#24, 24) M(#25, 25) \
-                     M(#26, 26) M(#27, 27) M(#28, 28) M(#29, 29) \
-                     M(#30, 30)
+#define FOR_X_SOAK_FILL(M) M(#2, 2)  M(#3, 3)  M(#4, 4)  M(#5, 5) \
+                     M(#6, 6)  M(#7, 7)  M(#8, 8)  M(#9, 9)  \
+                     M(#10, 10) M(#11, 11) M(#12, 12) M(#13, 13) \
+                     M(#14, 14) M(#15, 15) M(#16, 16) M(#17, 17) \
+                     M(#18, 18) M(#19, 19) \
+                     M(#23, 23) M(#24, 24) M(#25, 25) M(#26, 26) \
+                     M(#27, 27) M(#28, 28) M(#29, 29) M(#30, 30)
+
+#define FOR_X_SOAK_CHECK(M) M(#4, 4)  M(#5, 5)  M(#6, 6)  M(#7, 7)  \
+                     M(#8, 8)  M(#9, 9)  M(#10, 10) M(#11, 11) \
+                     M(#12, 12) M(#13, 13) M(#14, 14) M(#15, 15) \
+                     M(#16, 16) M(#17, 17) M(#18, 18) M(#19, 19) \
+                     M(#23, 23) M(#24, 24) M(#25, 25) M(#26, 26) \
+                     M(#27, 27) M(#28, 28) M(#29, 29) M(#30, 30)
 
 .global vm_guest_soak_start
 vm_guest_soak_start:
@@ -68,13 +76,15 @@ guest_main:
     bl      puts
 
     movz    x22, #0x4000, lsl #16
-    add     x22, x22, #0xF00        /* the round counter in guest RAM */
+    add     x22, x22, #0xF00        /* the round counter in guest RAM;
+                                     * x22 keeps the pointer the whole
+                                     * run, so the fill must not take it */
     movz    x21, #0
     str     x21, [x22]
 
 round:
     ldr     x21, [x22]              /* r = 1..SOAK_ROUNDS */
-    FOR_X_SOAK(SOAK_FILL)
+    FOR_X_SOAK_FILL(SOAK_FILL)
     movz    x0, #0x4020, lsl #16
     mov     sp, x0                  /* parked at the top of guest RAM */
     mov     x0, x21                 /* the round, in a register */
@@ -84,11 +94,14 @@ round:
 doorbell_here:
     str     xzr, [x20]
 
-    /* Verify this round. x2/x3 scratch; the counter in RAM is the
-     * reference for the round values. */
-    movz    x2, #0x4000, lsl #16
-    add     x2, x2, #0xF00
-    ldr     x3, [x2]
+    /* Verify this round; the counter in RAM is the reference for the
+     * round values. x2/x3 are checked first: they become the verify's
+     * own scratch right after (the first build checked them last, once
+     * they had carried scratch - the guaranteed MISMATCH x2 CI caught
+     * before the guest got past round one). */
+    SOAK_CHECK(#2, 2)
+    SOAK_CHECK(#3, 3)
+    ldr     x3, [x22]
     cmp     x0, x3
     b.eq    1f
     mov     x10, x0
@@ -105,7 +118,7 @@ doorbell_here:
     mov     x10, x21
     movz    x9, #21
     b       soak_bad
-3:  FOR_X_SOAK(SOAK_CHECK)
+3:  FOR_X_SOAK_CHECK(SOAK_CHECK)
     movz    x2, #0x4020, lsl #16
     cmp     sp, x2
     b.eq    4f
