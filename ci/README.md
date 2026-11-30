@@ -27,6 +27,11 @@ build is red.
   verifies on the host that the writes actually landed in the image
   (FAT walk + debugfs). Runs in the GitHub Actions rpi3 job; failures
   dump the serial tail as check annotations.
+- `scripts/boot-riscv.sh <build-dir>`: boots the QEMU RISC-V kernel in
+  qemu-system-riscv64 (virt, OpenSBI) with the mksdcard.py test card and
+  asserts over the serial line that both volumes mount and DIR/TYPE read
+  real files from FAT and ext4. Runs in the GitHub Actions QEMU RISC-V
+  job; failures dump the serial tail as check annotations.
 - `scripts/build-beagle.sh <BBB|BEAGLEV_AHEAD|QEMU_RISCV> [build-dir]`:
   configures and builds the BeagleBone Black (`os2warp-bbb.img`) or
   BeagleV-Ahead (`os2warp-beaglev-ahead.img`) kernel image, plus the
