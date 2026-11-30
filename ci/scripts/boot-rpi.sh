@@ -180,10 +180,13 @@ print(struct.unpack_from('<I', img, 446 + 16 + 8)[0] * 512,
         count=$(($(echo $P2 | cut -d' ' -f2) / 512)) 2>/dev/null
     debugfs -R "cat /KEPT.TXT" "$ORIG.p2" 2>/dev/null | grep -q "arm_64bit=1" \
         || fail "the kept copy never reached ext4 (or its content is wrong)"
-    debugfs -R "cat /CONFIG.CPY" "$ORIG.p2" >/dev/null 2>&1 \
-        && fail "DEL never reached the ext4 image (CONFIG.CPY still there)"
-    debugfs -R "ls -l /" "$ORIG.p2" 2>/dev/null | grep -q DOCS2 \
-        && fail "RD never reached the ext4 image (DOCS2 still there)"
+    # debugfs exits 0 even when a command fails, so test content, not
+    # status: an unlinked file cats to nothing, a freed directory stats
+    # to nothing - while its raw dirent may still linger with inode 0.
+    debugfs -R "cat /CONFIG.CPY" "$ORIG.p2" 2>/dev/null | grep -q "arm_64bit=1" \
+        && fail "DEL never reached the ext4 image (CONFIG.CPY still readable)"
+    debugfs -R "stat /DOCS2" "$ORIG.p2" 2>/dev/null | grep -q "Inode:" \
+        && fail "RD never reached the ext4 image (DOCS2 still resolvable)"
     echo "host-side ext4 check: KEPT.TXT present with the right content, deletions landed"
     rm -f "$ORIG.p2"
 fi
