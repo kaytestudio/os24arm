@@ -67,12 +67,14 @@ wait_for() {
     while ! grep -qF -- "$1" "$LOG"; do
         if ! kill -0 "$QEMU_PID" 2>/dev/null; then
             echo "FAIL: QEMU exited while waiting for: $1" >&2
+            printf '::error::QEMU exited while waiting for: %s\n' "$1"
             console_error
             return 1
         fi
         i=$(( i + 1 ))
         if [ "$i" -ge "$limit" ]; then
             echo "FAIL: timed out after $2s waiting for: $1" >&2
+            printf '::error::timed out after %ss waiting for: %s\n' "$2" "$1"
             console_error
             return 1
         fi
@@ -81,8 +83,8 @@ wait_for() {
 }
 
 console_error() {
-    tail -15 "$LOG" | sed 's/^/  | /'
-    tail -15 "$LOG" | grep -a . | head -12 | while IFS= read -r line; do
+    tail -80 "$LOG" | sed 's/^/  | /'
+    tail -80 "$LOG" | grep -a . | head -40 | while IFS= read -r line; do
         printf '::error::console: %s\n' "$(printf '%s' "$line" | cut -c1-200)"
     done
 }
