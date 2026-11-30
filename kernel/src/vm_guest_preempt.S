@@ -14,11 +14,14 @@
  * register and its RAM copy, and sp. A mismatch names the register;
  * 97/98/99 name the counter copy, the RAM counter, the sp.
  *
- * Workers, outside the pattern like the soak guest's x20/x22: x20
- * UART, x21 counter copy, x22 counter pointer, x23 GICC, x24 timer
- * reload - the handler may clobber those freely. The verify's scratch
- * is x0/x1, also outside the pattern, so there is no ordering hazard
- * (VM SOAK's first build checked its scratch registers last).
+ * Workers, outside the pattern like the soak guest's x20/x22: x9
+ * (the GICD pointer during init - the first CI run caught the fill's
+ * x9 = 9 being overwritten by the GIC init, and the verify comparing
+ * against 9 mismatching guaranteed), x20 UART, x21 counter copy, x22
+ * counter pointer, x23 GICC, x24 timer reload - the init and the
+ * handler may clobber those freely. The verify's scratch is x0/x1,
+ * also outside the pattern, so there is no ordering hazard (VM SOAK's
+ * first build checked its scratch registers last).
  *
  * Same conventions as the timer guests: copied into guest RAM at a
  * 2MB-aligned IPA, position-independent (adr for code), guest EL1 with
@@ -52,10 +55,10 @@ vm_guest_preempt_start:
     b       preempt_bad ; \
 9:  ;
 
-/* The pattern: x2..x19 and x25..x30. x0/x1 are the verify's scratch,
- * x20..x24 the run's workers. */
+/* The pattern: x2..x8, x10..x19 and x25..x30. x0/x1 are the verify's
+ * scratch, x9/x20..x24 the init's and the handler's workers. */
 #define FOR_X_PREEMPT(M) M(#2, 2)  M(#3, 3)  M(#4, 4)  M(#5, 5)  M(#6, 6) \
-                     M(#7, 7)  M(#8, 8)  M(#9, 9)  M(#10, 10) \
+                     M(#7, 7)  M(#8, 8)  M(#10, 10) \
                      M(#11, 11) M(#12, 12) M(#13, 13) M(#14, 14) \
                      M(#15, 15) M(#16, 16) M(#17, 17) M(#18, 18) \
                      M(#19, 19) \

@@ -84,7 +84,10 @@ wait_for() {
 
 console_error() {
     tail -80 "$LOG" | sed 's/^/  | /'
-    tail -80 "$LOG" | grep -a . | head -40 | while IFS= read -r line; do
+    # Newest first: GitHub keeps only the first annotations sent, and
+    # serves them reversed - emitting oldest-first showed the boot's
+    # early lines and hid whatever the failure looked like.
+    tail -80 "$LOG" | grep -a . | tac | head -40 | while IFS= read -r line; do
         printf '::error::console: %s\n' "$(printf '%s' "$line" | cut -c1-200)"
     done
 }
