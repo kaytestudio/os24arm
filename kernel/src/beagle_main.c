@@ -147,6 +147,10 @@ static void cmd_help(void)
     uart_puts("  CD     show or change the directory\n");
     uart_puts("  DIR    list files\n");
     uart_puts("  TYPE   show a text file\n");
+    uart_puts("  COPY   duplicate a file\n");
+    uart_puts("  DEL    remove a file (RD removes an empty directory)\n");
+    uart_puts("  REN    rename a file\n");
+    uart_puts("  MD     make a directory\n");
 #endif
     uart_puts("  CLS    clear the screen\n");
     uart_puts("  EXIT   stop (the CPU waits)\n");
@@ -295,6 +299,76 @@ static void cmd_type(int argc, char **argv)
 }
 #endif /* HAVE_OS2API */
 
+#ifdef HAVE_OS2API
+/* The write side of CMD.EXE's file commands: thin wrappers that let the
+ * OS/2 API (and through it the fs driver) own the work and the error.
+ * rpi_main.c implements the same five over the VFS directly - the Pi
+ * kernel links no os2api to keep kernel8.img small. */
+
+static void cmd_copy(int argc, char **argv)
+{
+    uart_puts("\n");
+    if (argc < 3) {
+        uart_puts("Usage: COPY <source> <target>\n");
+        return;
+    }
+    APIRET rc = DosCopy(argv[1], argv[2]);
+    if (rc != NO_ERROR) {
+        print_os2_error(rc);
+        return;
+    }
+    uart_puts("        1 file(s) copied.\n");
+}
+
+static void cmd_del(int argc, char **argv)
+{
+    uart_puts("\n");
+    if (argc < 2) {
+        uart_puts("Usage: DEL <file>\n");
+        return;
+    }
+    APIRET rc = DosDelete(argv[1]);
+    if (rc != NO_ERROR)
+        print_os2_error(rc);
+}
+
+static void cmd_ren(int argc, char **argv)
+{
+    uart_puts("\n");
+    if (argc < 3) {
+        uart_puts("Usage: REN <file> <new name>\n");
+        return;
+    }
+    APIRET rc = DosMove(argv[1], argv[2]);
+    if (rc != NO_ERROR)
+        print_os2_error(rc);
+}
+
+static void cmd_md(int argc, char **argv)
+{
+    uart_puts("\n");
+    if (argc < 2) {
+        uart_puts("Usage: MD <directory>\n");
+        return;
+    }
+    APIRET rc = DosCreateDir(argv[1]);
+    if (rc != NO_ERROR)
+        print_os2_error(rc);
+}
+
+static void cmd_rd(int argc, char **argv)
+{
+    uart_puts("\n");
+    if (argc < 2) {
+        uart_puts("Usage: RD <directory>\n");
+        return;
+    }
+    APIRET rc = DosDeleteDir(argv[1]);
+    if (rc != NO_ERROR)
+        print_os2_error(rc);
+}
+#endif /* HAVE_OS2API */
+
 #ifdef HAVE_SD
 extern void *mem_alloc(size_t size);
 
@@ -433,6 +507,16 @@ static void execute_command(char *cmdline)
         cmd_dir(argc, argv);
     } else if (!strcmp(argv[0], "TYPE")) {
         cmd_type(argc, argv);
+    } else if (!strcmp(argv[0], "COPY")) {
+        cmd_copy(argc, argv);
+    } else if (!strcmp(argv[0], "DEL") || !strcmp(argv[0], "ERASE")) {
+        cmd_del(argc, argv);
+    } else if (!strcmp(argv[0], "REN") || !strcmp(argv[0], "RENAME")) {
+        cmd_ren(argc, argv);
+    } else if (!strcmp(argv[0], "MD") || !strcmp(argv[0], "MKDIR")) {
+        cmd_md(argc, argv);
+    } else if (!strcmp(argv[0], "RD") || !strcmp(argv[0], "RMDIR")) {
+        cmd_rd(argc, argv);
 #endif
     } else if (!strcmp(argv[0], "CLS")) {
         uart_puts("\x1b[2J\x1b[H");

@@ -26,6 +26,7 @@ APIRET DosFindClose(HDIR handle);
 APIRET DosQueryPathInfo(const char *filename, uint32_t info_level, FILESTATUS *info, uint32_t buf_size);
 APIRET DosDelete(const char *filename);
 APIRET DosMove(const char *old_name, const char *new_name);
+APIRET DosCopy(const char *source, const char *target);
 APIRET DosCreateDir(const char *dirname);
 APIRET DosDeleteDir(const char *dirname);
 

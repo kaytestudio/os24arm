@@ -113,6 +113,14 @@ jobs:
           chmod +x ci/scripts/boot-riscv.sh
           ci/scripts/boot-riscv.sh ${{ matrix.build_dir }}
 
+      - name: Serial log of the failed boot
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: qemu-riscv-serial-fail
+          path: ${{ matrix.build_dir }}/serial-fail.log
+          if-no-files-found: ignore
+
       - uses: actions/upload-artifact@v6
         with:
           name: ${{ matrix.artifact }}
