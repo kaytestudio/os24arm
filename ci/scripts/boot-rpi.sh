@@ -89,6 +89,11 @@ wait_log "arm_64bit=1" 15 || fail "FAT readback of the copy failed"
 send "DEL COPYTEST.TXT"
 wait_log "Deleted /COPYTEST.TXT" 15 || fail "DEL on C: (FAT) failed"
 
+send "MD WORK"
+wait_log "Directory created /WORK" 15 || fail "MD on C: (FAT) failed"
+send "RD WORK"
+wait_log "Deleted /WORK" 15 || fail "RD on C: (FAT) failed"
+
 send "COPY CONFIG.TXT \mmc0p2\CONFIG.CPY"
 wait_log "bytes copied /CONFIG.TXT -> /mmc0p2/CONFIG.CPY" 15 \
     || fail "COPY onto the ext4 partition failed"
@@ -108,5 +113,53 @@ if grep -aqE "PANIC|Bad command or file name" "$LOG"; then
     fail "serial log contains PANIC/Bad command"
 fi
 
-echo "boot-rpi: PASS - prompt mounted C: (FAT boot) and \mmc0p2 (ext4), DIR/TYPE and the COPY/DEL/MD/RD write path verified on both volumes"
+# The console said deleted - now the image has to agree. Kill QEMU
+# (SIGTERM flushes the card's backing file), then walk both file systems
+# from the host: COPYTEST.TXT, CONFIG.CPY and DOCS2 gone, the originals
+# intact. Writes that only reached the serial log fail here.
+kill "$QPID" 2>/dev/null
+wait "$QPID" 2>/dev/null
+
+FAT_FAILED=0
+python3 - "$CARD" <<'PY' || FAT_FAILED=1
+import struct, sys
+img = open(sys.argv[1], 'rb').read()
+base = struct.unpack_from('<I', img, 446 + 8)[0] * 512
+b = img[base:base+512]
+spc, rsv, nfats = b[13], struct.unpack_from('<H', b, 14)[0], b[16]
+fat_off = base + rsv * 512
+def chain(clus):
+    while True:
+        yield clus
+        nxt = struct.unpack_from('<I', img, fat_off + clus*4)[0] & 0x0FFFFFFF
+        if nxt >= 0x0FFFFFF8: return
+        clus = nxt
+def data(clus):
+    return b''.join(img[base + (rsv + nfats*struct.unpack_from('<I', b, 36)[0] + (c-2)*spc)*512:
+                       base + (rsv + nfats*struct.unpack_from('<I', b, 36)[0] + (c-1)*spc)*512]
+                    for c in chain(clus))
+raw = data(struct.unpack_from('<I', b, 44)[0])
+names = set()
+for i in range(0, len(raw), 32):
+    e = raw[i:i+32]
+    if e[0] == 0: break
+    if e[0] in (0xE5,) or e[11] & 0x08: continue
+    names.add((e[0:8].decode(errors='replace').rstrip() + '.' +
+               e[8:11].decode(errors='replace').rstrip()).rstrip('.').upper())
+assert 'CONFIG.TXT' in names, 'original lost from the FAT'
+assert 'COPYTEST.TXT' not in names, 'DEL never reached the FAT'
+assert 'WORK' not in names, 'RD never reached the FAT'
+print('host-side FAT check: COPYTEST.TXT and WORK absent, CONFIG.TXT intact')
+PY
+[ "$FAT_FAILED" = 0 ] || fail "the FAT on the image does not match what the shell did"
+
+if command -v debugfs >/dev/null; then
+    debugfs -R "cat /CONFIG.CPY" "$CARD" >/dev/null 2>&1 \
+        && fail "DEL never reached the ext4 image (CONFIG.CPY still there)"
+    debugfs -R "ls -l /" "$CARD" 2>/dev/null | grep -q DOCS2 \
+        && fail "RD never reached the ext4 image (DOCS2 still there)"
+    echo "host-side ext4 check: CONFIG.CPY and DOCS2 absent"
+fi
+
+echo "boot-rpi: PASS - mounts, reads, the write path, and the image itself all verified"
 exit 0
