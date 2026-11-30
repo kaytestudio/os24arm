@@ -3,6 +3,11 @@
 #include "vfs.h"
 #include "blkdev.h"
 #include "string.h"
+#include "kprintf.h"
+#include "mbr.h"
+#include "gpt.h"
+#include "fat32.h"
+#include "ext4.h"
 
 /* Memory heap configuration for RPi 3+ */
 extern uint8_t _bss_end;
@@ -11,6 +16,9 @@ extern uint8_t _bss_end;
 
 extern void mem_init(uintptr_t start, size_t size);
 extern void scheduler_init(void);
+extern void *mem_alloc(size_t size);
+extern void stack_protector_reseed(void);
+extern blkdev_t *rpi_sdhost_init(void);
 
 /* Raspberry Pi 3+ Hardware Addresses */
 
@@ -90,7 +98,10 @@ static void uart_init(void)
 
 /* Low-level UART helpers */
 
-static void uart_putc(char c)
+/* Non-static: kprintf() (kernel/src/kprintf.c) emits through it, and
+ * stack_protector.c's __stack_chk_fail reports a smashed stack through
+ * uart_puts. */
+void uart_putc(char c)
 {
     while (*UART0_FR & UART_FR_TXFF)
         ;
@@ -203,6 +214,242 @@ static void cmd_echo(int argc, char **argv)
     uart_puts("\r\n");
 }
 
+/* Storage: the card in the SD slot (rpi_sdhost.c), its FAT boot partition
+ * as C: and further volumes as \\<partition> - the same shape as
+ * beagle_main.c's storage_init, which this was modeled on. The ext4
+ * hard-disk partition the SD image ships with mounts as \MMC0P2. */
+
+enum { FS_UNKNOWN, FS_FAT, FS_EXT4 };
+
+/* Identify a volume from its own first sectors, so only the right driver
+ * is ever asked to mount it. FAT: a boot sector with a jump instruction,
+ * 0x55AA signature and a plausible BPB; ext4: superblock magic 0xEF53 at
+ * byte 1024 + 0x38. */
+static int detect_fs(blkdev_t *dev)
+{
+    static uint8_t sec[512] __attribute__((aligned(4)));
+
+    if (blk_read(dev, 0, 1, sec) == 0 &&
+        (sec[0] == 0xEB || sec[0] == 0xE9) &&  /* x86 jump            */
+        sec[510] == 0x55 && sec[511] == 0xAA &&
+        sec[11] == 0x00 && sec[12] == 0x02 &&  /* BPB_BytsPerSec 512  */
+        sec[13] != 0 &&                        /* BPB_SecPerClus      */
+        (sec[14] | sec[15]) != 0 &&            /* BPB_RsvdSecCnt      */
+        sec[16] != 0)                          /* BPB_NumFATs         */
+        return FS_FAT;
+
+    if (blk_read(dev, 2, 1, sec) == 0 && sec[0x38] == 0x53 && sec[0x39] == 0xEF)
+        return FS_EXT4;
+
+    return FS_UNKNOWN;
+}
+
+static void mount_volume(blkdev_t *dev, int *mounted, int *have_fat, int *have_ext4)
+{
+    char mp[40];
+    if (*mounted == 0) {
+        strcpy(mp, "/");
+    } else {
+        mp[0] = '/';
+        strncpy(mp + 1, dev->name, sizeof(mp) - 2);
+        mp[sizeof(mp) - 1] = '\0';
+    }
+
+    int fs = detect_fs(dev);
+    int r = -1;
+    if (fs == FS_FAT && !*have_fat) {
+        fat32_mount_t *m = (fat32_mount_t *)mem_alloc(sizeof(*m));
+        if (!m) return;
+        memset(m, 0, sizeof(*m));
+        m->dev = dev;
+        r = vfs_mount(mp, &vfs_fat32_fs, m);
+        if (r == VFS_OK) *have_fat = 1;
+    } else if (fs == FS_EXT4 && !*have_ext4) {
+        r = vfs_mount(mp, ext4_get_fs(), dev);
+        if (r == VFS_OK) *have_ext4 = 1;
+    } else {
+        uart_puts("[SD]     ");
+        uart_puts(dev->name);
+        uart_puts(": no mountable filesystem\\r\\n");
+        return;
+    }
+
+    if (r == VFS_OK) {
+        uart_puts("[SD]     ");
+        uart_puts(dev->name);
+        uart_puts(" mounted at ");
+        uart_puts(mp);
+        if (*mounted == 0) uart_puts(" (C:)");
+        uart_puts("\\r\\n");
+        (*mounted)++;
+    }
+}
+
+static void storage_init(void)
+{
+    blkdev_t *sd = rpi_sdhost_init();
+    if (!sd) {
+        uart_puts("[SD]     No SD card found - nothing mounted\\r\\n");
+        return;
+    }
+
+    if (mbr_probe(sd) == 0)
+        gpt_probe(sd);
+
+    /* The boot partition becomes C: - the MBR "active" FAT partition,
+     * else the first FAT partition - then everything else, in order. */
+    blkdev_t *parts[8];
+    int nparts = 0;
+    blkdev_t *dev;
+    for (int i = 0; (dev = blkdev_get_by_index(i)) != NULL && nparts < 8; i++)
+        if (dev->parent == sd)
+            parts[nparts++] = dev;
+    if (nparts == 0)                /* unpartitioned "superfloppy" card */
+        parts[nparts++] = sd;
+
+    blkdev_t *boot = NULL;
+    for (int i = 0; i < nparts && !boot; i++)
+        if ((parts[i]->flags & BLKDEV_BOOT) && detect_fs(parts[i]) == FS_FAT)
+            boot = parts[i];
+    for (int i = 0; i < nparts && !boot; i++)
+        if (detect_fs(parts[i]) == FS_FAT)
+            boot = parts[i];
+
+    int mounted = 0, have_fat = 0, have_ext4 = 0;
+    if (boot)
+        mount_volume(boot, &mounted, &have_fat, &have_ext4);
+    for (int i = 0; i < nparts; i++)
+        if (parts[i] != boot)
+            mount_volume(parts[i], &mounted, &have_fat, &have_ext4);
+
+    if (mounted == 0)
+        uart_puts("[SD]     No mountable FAT/ext4 volume on the card\\r\\n");
+}
+
+/* The working directory, without the leading slash ("" is the root of
+ * C:, which the boot partition is mounted at). */
+
+static char g_cwd[VFS_PATH_MAX] = "";
+
+/* Resolve a command argument against g_cwd into a VFS path ("/..." -
+ * the boot FAT is the root). No ".." handling: the prompt says so. */
+static void resolve_path(const char *arg, char *out, unsigned out_size)
+{
+    if (arg[0] == '/') {
+        strncpy(out, arg, out_size - 1);
+        out[out_size - 1] = '\0';
+        return;
+    }
+    strncpy(out, "/", out_size - 1);
+    strncat(out, g_cwd, out_size - strlen(out) - 1);
+    if (g_cwd[0] != '\0')
+        strncat(out, "/", out_size - strlen(out) - 1);
+    strncat(out, arg, out_size - strlen(out) - 1);
+}
+
+static void cmd_dir(int argc, char **argv)
+{
+    char path[VFS_PATH_MAX];
+    if (argc > 1) {
+        resolve_path(argv[1], path, sizeof(path));
+    } else {
+        strncpy(path, "/", sizeof(path) - 1);
+        path[sizeof(path) - 1] = '\0';
+        if (g_cwd[0] != '\0')
+            strncat(path, g_cwd, sizeof(path) - strlen(path) - 1);
+    }
+
+    int dfd = vfs_opendir(path);
+    if (dfd < 0) {
+        uart_puts("\\r\\nDirectory not found: ");
+        uart_puts(path);
+        uart_puts("\\r\\n");
+        return;
+    }
+
+    uart_puts("\\r\\n");
+    vfs_dirent_t ent;
+    int files = 0, dirs = 0;
+    while (vfs_readdir(dfd, &ent) == VFS_OK) {
+        vfs_stat_t st;
+        char full[VFS_PATH_MAX];
+        strncpy(full, path, sizeof(full) - 1);
+        full[sizeof(full) - 1] = '\0';
+        if (full[strlen(full) - 1] != '/')
+            strncat(full, "/", sizeof(full) - strlen(full) - 1);
+        strncat(full, ent.name, sizeof(full) - strlen(full) - 1);
+
+        if (vfs_stat(full, &st) == VFS_OK && (st.attrs & VFS_ATTR_DIR)) {
+            uart_puts("     <DIR>  ");
+            uart_puts(ent.name);
+            uart_puts("\\r\\n");
+            dirs++;
+        } else {
+            uart_puts("  ");
+            uart_puthex(st.size);
+            uart_puts("  ");
+            uart_puts(ent.name);
+            uart_puts("\\r\\n");
+            files++;
+        }
+    }
+    (void)vfs_closedir(dfd);
+    uart_puts("  ");
+    uart_puthex(files);
+    uart_puts(" file(s), ");
+    uart_puthex(dirs);
+    uart_puts(" directory(s)\\r\\n\\r\\n");
+}
+
+static void cmd_type(const char *path_arg)
+{
+    char path[VFS_PATH_MAX];
+    resolve_path(path_arg, path, sizeof(path));
+
+    int fd = vfs_open(path, 0 /* O_RDONLY */);
+    if (fd < 0) {
+        uart_puts("\\r\\nFile not found: ");
+        uart_puts(path);
+        uart_puts("\\r\\n");
+        return;
+    }
+
+    uart_puts("\\r\\n");
+    char buf[256];
+    int n;
+    while ((n = vfs_read(fd, buf, sizeof(buf))) > 0)
+        for (int i = 0; i < n; i++)
+            uart_putc(buf[i] == '\\n' ? '\\n' : buf[i]);
+    uart_puts("\\r\\n");
+    (void)vfs_close(fd);
+}
+
+static void cmd_cd(int argc, char **argv)
+{
+    if (argc < 2) {
+        uart_puts("\\r\\n");
+        uart_puts(g_cwd[0] ? g_cwd : "\\");
+        uart_puts("\\r\\n");
+        return;
+    }
+
+    char path[VFS_PATH_MAX];
+    resolve_path(argv[1], path, sizeof(path));
+
+    vfs_stat_t st;
+    if (vfs_stat(path, &st) != VFS_OK || !(st.attrs & VFS_ATTR_DIR)) {
+        uart_puts("\\r\\nDirectory not found: ");
+        uart_puts(path);
+        uart_puts("\\r\\n");
+        return;
+    }
+
+    /* A mount point itself ("CD \\mmc0p2") has no name entry of its own;
+     * g_cwd keeps the path without the leading slash. */
+    strncpy(g_cwd, path + 1, sizeof(g_cwd) - 1);
+    g_cwd[sizeof(g_cwd) - 1] = '\0';
+}
+
 /* Command dispatcher */
 
 static void execute_command(char *cmdline)
@@ -226,6 +473,18 @@ static void execute_command(char *cmdline)
     }
     else if (strcmp(argv[0], "ECHO") == 0) {
         cmd_echo(argc, argv);
+    }
+    else if (strcmp(argv[0], "DIR") == 0) {
+        cmd_dir(argc, argv);
+    }
+    else if (strcmp(argv[0], "TYPE") == 0) {
+        if (argc < 2)
+            uart_puts("\\r\\nUsage: TYPE <file>\\r\\n");
+        else
+            cmd_type(argv[1]);
+    }
+    else if (strcmp(argv[0], "CD") == 0 || strcmp(argv[0], "CHDIR") == 0) {
+        cmd_cd(argc, argv);
     }
     else if (strcmp(argv[0], "EXIT") == 0) {
         uart_puts("\r\nStopped.\r\n");
@@ -303,11 +562,14 @@ static void kernel_shell(void)
 
 void kernel_main(void)
 {
+    stack_protector_reseed();
     uart_init();
     
     print_banner();
     
     mem_init(HEAP_START, HEAP_SIZE);
     scheduler_init();
+    vfs_init();
+    storage_init();
     kernel_shell();
 }

@@ -16,6 +16,7 @@ int memcmp(const void* a, const void* b, size_t n);
 
 /* Additional functions */
 char* strcat(char* dst, const char* src);
+char* strncat(char* dst, const char* src, size_t n);
 char* strchr(const char* str, int c);
 char* strrchr(const char* str, int c);
 void* memmove(void* dst, const void* src, size_t n);

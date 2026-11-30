@@ -140,6 +140,15 @@ char* strcat(char *dst, const char *src)
     return ret;
 }
 
+char* strncat(char *dst, const char *src, size_t n)
+{
+    char *ret = dst;
+    while (*dst) dst++;
+    while (n-- && (*dst = *src++)) dst++;
+    *dst = '\0';
+    return ret;
+}
+
 char* strchr(const char *str, int c)
 {
     while (*str) {
