@@ -1,0 +1,56 @@
+--- a/src/analyzers/metadata.js
++++ b/src/analyzers/metadata.js
+@@ -17,10 +17,18 @@
+   let firstCommitDate;
+   let latestCommitDate;
+   try {
+-    const firstLog = await git.log({ maxCount: 1, '--reverse': null });
+     const latestLog = await git.log({ maxCount: 1 });
+-    firstCommitDate = firstLog.all[0] ? new Date(firstLog.all[0].date) : null;
+     latestCommitDate = latestLog.all[0] ? new Date(latestLog.all[0].date) : null;
++
++    // git applies maxCount BEFORE --reverse, so `log -1 --reverse` returns
++    // the NEWEST commit and repo age came out as 0.0 days for every repo.
++    // Ask for the root commits explicitly; oldest root wins (octopus histories).
++    const roots = (await git.raw(['rev-list', '--max-parents=0', 'HEAD']))
++      .split('\n').map((s) => s.trim()).filter(Boolean);
++    for (const hash of roots) {
++      const d = new Date((await git.raw(['show', '-s', '--format=%cI', hash])).trim());
++      if (!firstCommitDate || d < firstCommitDate) firstCommitDate = d;
++    }
+   } catch { /* ignore */ }
+ 
+   if (firstCommitDate) {
+--- a/src/analyzers/commits.js
++++ b/src/analyzers/commits.js
+@@ -29,8 +29,28 @@
+   const details = {};
+ 
+   // --- Massive initial commit ---
+-  const firstCommit = commits[commits.length - 1];
+-  const firstTotal = (firstCommit.diff?.insertions ?? 0) + (firstCommit.diff?.deletions ?? 0);
++  // commits[commits.length - 1] is only the oldest of the last 50, not the
++  // initial commit - on repos with more than 50 commits this measured some
++  // arbitrary mid-history commit. Find the actual root commit and size that.
++  let firstCommit = null;
++  let firstTotal = 0;
++  try {
++    const roots = (await git.raw(['rev-list', '--max-parents=0', 'HEAD']))
++      .split('\n').map((s) => s.trim()).filter(Boolean);
++    let rootHash = null;
++    let rootDate = null;
++    for (const hash of roots) {
++      const d = new Date((await git.raw(['show', '-s', '--format=%cI', hash])).trim());
++      if (!rootDate || d < rootDate) { rootDate = d; rootHash = hash; }
++    }
++    if (rootHash) {
++      firstCommit = { hash: rootHash };
++      const shortstat = await git.raw(['show', '--shortstat', '--format=', rootHash]);
++      const ins = /(\d+) insertion/.exec(shortstat);
++      const del = /(\d+) deletion/.exec(shortstat);
++      firstTotal = (ins ? Number(ins[1]) : 0) + (del ? Number(del[1]) : 0);
++    }
++  } catch { /* ignore */ }
+   if (firstTotal > t.massive_initial_changes) {
+     const pts = Math.min(t.massive_initial_max_score, Math.floor(firstTotal / t.massive_initial_divisor));
+     totalScore += pts;
