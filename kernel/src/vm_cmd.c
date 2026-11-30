@@ -28,6 +28,10 @@ extern const uint8_t vm_guest_fault_end[];
 extern const uint8_t vm_guest_fp_fault_start[];
 extern const uint8_t vm_guest_fp_fault_end[];
 
+/* Built-in vector-integrity guest (vm_guest_vec.S) */
+extern const uint8_t vm_guest_vec_start[];
+extern const uint8_t vm_guest_vec_end[];
+
 #define TEST_RAM_IPA   0x40000000UL
 #define TEST_RAM_SIZE  (2UL * 1024 * 1024)
 #define GUEST_UART     0x09000000UL   /* same spot as on the virt board */
@@ -168,6 +172,28 @@ static void cmd_vm_fault(int fp)
     vm_loop(vm, &test_uart);
 }
 
+/* The vector-integrity guest: fills all 32 vector registers plus
+ * FPCR/FPSR with a recognizable pattern, runs through host preemption
+ * ticks (each one a full world switch out and back) and verifies every
+ * value - the switch's save/restore is checked for content, not just
+ * for the mechanism. */
+static void cmd_vm_vec(void)
+{
+    struct vm *vm = &test_vm;
+    size_t len = (size_t)(vm_guest_vec_end - vm_guest_vec_start);
+
+    if (vm_create(vm, TEST_RAM_IPA, TEST_RAM_SIZE) != 0 ||
+        vm_load(vm, TEST_RAM_IPA, vm_guest_vec_start, len) != 0) {
+        uart_puts("[VM] could not set up the vector guest\r\n");
+        return;
+    }
+    vm_set_entry(vm, TEST_RAM_IPA);
+    vm_pl011_init(&test_uart, vm, GUEST_UART, VGIC_IRQ_UART);
+
+    uart_puts("[VM] vector guest: fill, preempt, verify - the switch must carry the state\r\n");
+    vm_loop(vm, &test_uart);
+}
+
 void vm_print_status(void)
 {
     uart_puts("Hypervisor: ");
@@ -203,10 +229,17 @@ void cmd_vm(int argc, char **argv)
             return;
         }
         cmd_vm_fault(argc > 2 && strcmp(argv[2], "FP") == 0);
+    } else if (strcmp(argv[1], "VEC") == 0) {
+        if (!hyp_available()) {
+            vm_print_status();
+            return;
+        }
+        cmd_vm_vec();
     } else {
         uart_puts("Usage: VM [STATUS]  - show hypervisor state\r\n");
         uart_puts("       VM TEST      - boot the built-in test guest (Ctrl-] stops it)\r\n");
         uart_puts("       VM FAULT     - boot a guest that touches unmapped memory\r\n");
         uart_puts("       VM FAULT FP  - the same, with a SIMD store (no syndrome decode)\r\n");
+        uart_puts("       VM VEC       - verify the vector state survives preemption\r\n");
     }
 }
