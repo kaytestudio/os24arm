@@ -1,0 +1,31 @@
+# Status
+
+What works, and what is not there yet. The [README](../README.md) covers
+the project as a whole; [building.md](building.md) covers how to build,
+run and test.
+
+## Works
+
+Boot in QEMU to the console or the desktop, Linux and OS/2 programs as
+processes, the desktop with its folders, editor, browser and terminals,
+USB keyboards, mice and sticks, networking, packages and a compiler on
+the system, x86 OS/2 text and PM programs. The kernel is developed in
+QEMU. The other ports are early and serial-only: the Raspberry Pi one
+has five commands and no storage, and the BeagleBoard and RISC-V ones
+are smoke-tested in QEMU only.
+
+## Not there yet
+
+- Storage: the btrfs extent and checksum trees; checking f2fs against
+  real f2fs-tools.
+- The kernel: finer-grained locking than the one big kernel lock
+  (system calls from different CPUs wait for each other); glibc-linked
+  programs (musl's dynamic linker only).
+- Graphics: GPU acceleration (the desktop renders with pixman).
+- os2x86: PM drag and drop between programs (within one works), and
+  the rest of OS/2's API (multimedia, ...).
+- Other: SVE/SME and ARMv8.3+'s complex-number and dot-product forms
+  in DEBUG's U and A; RexxUtil's less used functions (extended
+  attributes, WPS objects), and REXX strings holding NUL bytes (they're C
+  strings, so `'00'x` and binary .INI values with a zero byte end at the
+  first NUL).
