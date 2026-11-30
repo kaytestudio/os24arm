@@ -187,8 +187,15 @@ static int card_identify(void)
     /* SD_SEND_OP_COND until the card leaves busy (can take up to ~1 s). */
     uint32_t ocr_arg = 0x00FF8000u | (v2 ? (1u << 30) : 0);
     int ready = 0;
-    for (int tries = 0; tries < 2000; tries++) {
-        if (sd_app_cmd(41, ocr_arg, R3, r) != 0) break;
+    uint32_t r55 = 0, r41 = 0;
+    int ret55 = 0, ret41 = 0, tries = 0;
+    for (; tries < 2000; tries++) {
+        ret55 = sd_cmd(55, g_card.rca << 16, R1, r);
+        if (ret55 != 0) break;
+        r55 = r[0];
+        ret41 = sd_cmd(41, ocr_arg, R3, r);
+        if (ret41 != 0) break;
+        r41 = r[0];
         if (r[0] & (1u << 31)) {
             ready = 1;
             g_card.high_capacity = v2 && (r[0] & (1u << 30));
@@ -197,7 +204,11 @@ static int card_identify(void)
         delay_polls(1000);
     }
     if (!ready) {
-        kprintf("[SD]     No card (ACMD41 got no ready response)\n");
+        /* Which step failed and what the card said - the difference
+         * between a dead host, a cold card and an illegal command. */
+        kprintf("[SD]     No card: after %d tries cmd55 ret %d resp 0x%08x, "
+                "cmd41 ret %d resp 0x%08x\n",
+                tries, ret55, r55, ret41, r41);
         return -1;
     }
 

@@ -270,7 +270,7 @@ static void mount_volume(blkdev_t *dev, int *mounted, int *have_fat, int *have_e
     } else {
         uart_puts("[SD]     ");
         uart_puts(dev->name);
-        uart_puts(": no mountable filesystem\\r\\n");
+        uart_puts(": no mountable filesystem\r\n");
         return;
     }
 
@@ -280,7 +280,7 @@ static void mount_volume(blkdev_t *dev, int *mounted, int *have_fat, int *have_e
         uart_puts(" mounted at ");
         uart_puts(mp);
         if (*mounted == 0) uart_puts(" (C:)");
-        uart_puts("\\r\\n");
+        uart_puts("\r\n");
         (*mounted)++;
     }
 }
@@ -289,7 +289,7 @@ static void storage_init(void)
 {
     blkdev_t *sd = rpi_sdhost_init();
     if (!sd) {
-        uart_puts("[SD]     No SD card found - nothing mounted\\r\\n");
+        uart_puts("[SD]     No SD card found - nothing mounted\r\n");
         return;
     }
 
@@ -323,7 +323,7 @@ static void storage_init(void)
             mount_volume(parts[i], &mounted, &have_fat, &have_ext4);
 
     if (mounted == 0)
-        uart_puts("[SD]     No mountable FAT/ext4 volume on the card\\r\\n");
+        uart_puts("[SD]     No mountable FAT/ext4 volume on the card\r\n");
 }
 
 /* The working directory, without the leading slash ("" is the root of
@@ -361,13 +361,13 @@ static void cmd_dir(int argc, char **argv)
 
     int dfd = vfs_opendir(path);
     if (dfd < 0) {
-        uart_puts("\\r\\nDirectory not found: ");
+        uart_puts("\r\nDirectory not found: ");
         uart_puts(path);
-        uart_puts("\\r\\n");
+        uart_puts("\r\n");
         return;
     }
 
-    uart_puts("\\r\\n");
+    uart_puts("\r\n");
     vfs_dirent_t ent;
     int files = 0, dirs = 0;
     while (vfs_readdir(dfd, &ent) == VFS_OK) {
@@ -382,14 +382,14 @@ static void cmd_dir(int argc, char **argv)
         if (vfs_stat(full, &st) == VFS_OK && (st.attrs & VFS_ATTR_DIR)) {
             uart_puts("     <DIR>  ");
             uart_puts(ent.name);
-            uart_puts("\\r\\n");
+            uart_puts("\r\n");
             dirs++;
         } else {
             uart_puts("  ");
             uart_puthex(st.size);
             uart_puts("  ");
             uart_puts(ent.name);
-            uart_puts("\\r\\n");
+            uart_puts("\r\n");
             files++;
         }
     }
@@ -398,7 +398,7 @@ static void cmd_dir(int argc, char **argv)
     uart_puthex(files);
     uart_puts(" file(s), ");
     uart_puthex(dirs);
-    uart_puts(" directory(s)\\r\\n\\r\\n");
+    uart_puts(" directory(s)\r\n\r\n");
 }
 
 static void cmd_type(const char *path_arg)
@@ -408,28 +408,28 @@ static void cmd_type(const char *path_arg)
 
     int fd = vfs_open(path, 0 /* O_RDONLY */);
     if (fd < 0) {
-        uart_puts("\\r\\nFile not found: ");
+        uart_puts("\r\nFile not found: ");
         uart_puts(path);
-        uart_puts("\\r\\n");
+        uart_puts("\r\n");
         return;
     }
 
-    uart_puts("\\r\\n");
+    uart_puts("\r\n");
     char buf[256];
     int n;
     while ((n = vfs_read(fd, buf, sizeof(buf))) > 0)
         for (int i = 0; i < n; i++)
             uart_putc(buf[i] == '\\n' ? '\\n' : buf[i]);
-    uart_puts("\\r\\n");
+    uart_puts("\r\n");
     (void)vfs_close(fd);
 }
 
 static void cmd_cd(int argc, char **argv)
 {
     if (argc < 2) {
-        uart_puts("\\r\\n");
+        uart_puts("\r\n");
         uart_puts(g_cwd[0] ? g_cwd : "\\");
-        uart_puts("\\r\\n");
+        uart_puts("\r\n");
         return;
     }
 
@@ -438,9 +438,9 @@ static void cmd_cd(int argc, char **argv)
 
     vfs_stat_t st;
     if (vfs_stat(path, &st) != VFS_OK || !(st.attrs & VFS_ATTR_DIR)) {
-        uart_puts("\\r\\nDirectory not found: ");
+        uart_puts("\r\nDirectory not found: ");
         uart_puts(path);
-        uart_puts("\\r\\n");
+        uart_puts("\r\n");
         return;
     }
 
@@ -479,7 +479,7 @@ static void execute_command(char *cmdline)
     }
     else if (strcmp(argv[0], "TYPE") == 0) {
         if (argc < 2)
-            uart_puts("\\r\\nUsage: TYPE <file>\\r\\n");
+            uart_puts("\r\nUsage: TYPE <file>\r\n");
         else
             cmd_type(argv[1]);
     }
