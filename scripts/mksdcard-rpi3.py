@@ -24,7 +24,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from mksdcard import FIRST_LBA, SECTOR, build_ext4, build_fat32
 
-CARD_BYTES = 96 * 1024 * 1024
+CARD_BYTES = 128 * 1024 * 1024      # power of two: QEMU's SD model requires it
 FAT_BYTES = 40 * 1024 * 1024        # >= 65525 clusters at 512 B/cluster: FAT32
 
 README = """OS/2 Warp 4.52 for ARM64 - Raspberry Pi 3+
@@ -37,7 +37,8 @@ The console is the PL011 UART at 115200 baud on the GPIO header:
   pin 8  GPIO14 (TXD) -> the cable's RX
   pin 10 GPIO15 (RXD) -> the cable's TX
 
-The prompt understands VER, HELP, MEM, ECHO and EXIT.
+The shell mounts the boot partition as C: and the ext4 partition as
+\\mmc0p2. Try: DIR, TYPE CONFIG.SYS, DIR \\mmc0p2, TYPE \\mmc0p2\\HELLO.TXT.
 """
 
 

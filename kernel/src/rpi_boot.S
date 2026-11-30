@@ -62,6 +62,13 @@ bss_done:
     
 el2_entry:
     // EL2 -> EL1
+    // CNTHCTL_EL2 resets with EL1's counter and timer accesses disabled:
+    // left closed, the first CNTVCT_EL0 read at EL1 (the stack protector's
+    // reseed, before the first UART byte) traps to EL2 with no vectors
+    // installed and the kernel dies silently. QEMU's raspi3b resets here
+    // like the firmware does, so open the counters before the drop.
+    mov     x0, #(1 << 10) | (1 << 11)   // EL1PCTEN | EL1PCEN
+    msr     cnthctl_el2, x0
     mov     x0, #(1 << 31)  // AArch64 EL1
     msr     hcr_el2, x0
     mov     x0, #0x3c5      // EL1h with SP_EL1

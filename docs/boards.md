@@ -9,26 +9,32 @@ cmake --build build-rpi        # build-rpi/kernel8.img
 ```
 
 `cmake --build build-rpi --target sdcard` packs `build-rpi/os2warp-rpi3.img`:
-a 96 MB flashable image with a FAT32 boot partition (the Pi firmware
+a 128 MB flashable image with a FAT32 boot partition (the Pi firmware
 `bootcode.bin`, `start.elf`, `fixup.dat` - fetched from the
 raspberrypi/firmware repo into `$RPI_FIRMWARE` or `/tmp/rpi-firmware` -
-plus `config.txt` and `kernel8.img`) and an ext4 hard-disk partition,
-ready for a storage driver (none yet). Flash it with the Raspberry Pi
-Imager, Etcher or `dd if=build-rpi/os2warp-rpi3.img of=/dev/sdX bs=4M`.
+plus `config.txt` and `kernel8.img`) and an ext4 hard-disk partition.
+Flash it with the Raspberry Pi Imager, Etcher or
+`dd if=build-rpi/os2warp-rpi3.img of=/dev/sdX bs=4M`.
 The loose files stay in `build-rpi/sdcard_files` for copying to a FAT32
 card by hand. The console is the PL011 UART at 115200 baud:
 GND on pin 6, the cable's RX on pin 8 (TX), its TX on pin 10 (RX).
 
-The Pi kernel is small: its entry code (`kernel/src/rpi_boot.S`) drops
-from EL2/EL3 to EL1 and parks the other cores, and `rpi_main.c` is a
-serial prompt with VER, HELP, MEM, ECHO and EXIT. It has no storage, MMU,
-user mode or desktop - and kernel8.img carries only what the prompt
-calls (entry, shell, libc, heap, scheduler, stack-protector runtime), a
-few KB instead of the aarch64 stack the QEMU kernel links. QEMU runs it
-too:
+The Pi kernel is small but not just a prompt: its entry code
+(`kernel/src/rpi_boot.S`) drops from EL2/EL3 to EL1 and parks the other
+cores; `rpi_main.c` is a serial shell with VER, HELP, MEM, ECHO, CD,
+DIR, TYPE and EXIT; sdhci.c's generic backend drives the card slot (the
+Arasan EMMC at 0x3F300000 - a standard SDHCI, and where the card is
+attached by default, in QEMU's raspi3b and on real hardware) and the
+boot FAT partition mounts as C:, the ext4 partition as `\mmc0p2`. No
+MMU, user mode or desktop - and kernel8.img carries only what the shell
+calls, a few tens of KB instead of the aarch64 stack the QEMU kernel
+links.
+QEMU runs it, with the packed image as its card (the CI job boots it
+exactly like this):
 
 ```bash
-qemu-system-aarch64 -M raspi3b -kernel build-rpi/kernel8.img -serial stdio -display none
+qemu-system-aarch64 -M raspi3b -kernel build-rpi/kernel8.img \
+    -sd build-rpi/os2warp-rpi3.img -serial stdio -display none
 ```
 
 ## BeagleBone Black, BeagleV-Ahead, QEMU RISC-V

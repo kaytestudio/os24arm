@@ -71,7 +71,7 @@ file): `-target aarch64-none-elf -mcpu=cortex-a72 -ffreestanding
 | `TARGET_PLATFORM` | builds | image |
 |---|---|---|
 | `QEMU` (default) | the full system | `os2warp.img` |
-| `RPI3` | a serial prompt (VER, HELP, MEM, ECHO, EXIT), no storage | `kernel8.img`, `make sdcard`: `os2warp-rpi3.img` |
+| `RPI3` | a serial shell with storage: the card's FAT boot partition as C:, ext4 as `\mmc0p2` (CD/DIR/TYPE) | `kernel8.img`, `make sdcard`: `os2warp-rpi3.img` |
 | `BBB` | a small serial-console kernel (ARMv7) | `os2warp-bbb.img` + `uEnv.txt` |
 | `BEAGLEV_AHEAD` | a small serial-console kernel (RV64) | `os2warp-beaglev-ahead.img` + `uEnv.txt` |
 | `QEMU_RISCV` | the BeagleV kernel for QEMU's riscv64 `virt` | `os2warp-qemu-riscv.img` |

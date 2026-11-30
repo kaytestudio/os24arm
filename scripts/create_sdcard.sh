@@ -58,7 +58,8 @@ The console is the PL011 UART at 115200 baud on the GPIO header:
   pin 8  GPIO14 (TXD) -> the cable's RX
   pin 10 GPIO15 (RXD) -> the cable's TX
 
-The prompt understands VER, HELP, MEM, ECHO and EXIT.
+The shell mounts the boot partition as C: and the ext4 partition as
+\mmc0p2. Try: DIR, TYPE CONFIG.SYS, DIR \mmc0p2, TYPE \mmc0p2\HELLO.TXT.
 TXT
 
 MKE2FS="$(command -v mke2fs || true)"

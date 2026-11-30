@@ -50,6 +50,12 @@ jobs:
       - name: Pack the SD card image
         run: cmake --build build-rpi --target sdcard
 
+      - name: Boot it in QEMU (raspi3b)
+        run: |
+          sudo apt-get install -y --no-install-recommends qemu-system-arm
+          chmod +x ci/scripts/boot-rpi.sh
+          ci/scripts/boot-rpi.sh build-rpi/kernel8.img build-rpi/os2warp-rpi3.img
+
       - uses: actions/upload-artifact@v6
         with:
           name: os24arm-rpi3
