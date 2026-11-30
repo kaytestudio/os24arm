@@ -8,6 +8,7 @@
 #include "gpt.h"
 #include "fat32.h"
 #include "ext4.h"
+#include "sdhci.h"
 
 /* Memory heap configuration for RPi 3+ */
 extern uint8_t _bss_end;
@@ -18,7 +19,6 @@ extern void mem_init(uintptr_t start, size_t size);
 extern void scheduler_init(void);
 extern void *mem_alloc(size_t size);
 extern void stack_protector_reseed(void);
-extern blkdev_t *rpi_sdhost_init(void);
 
 /* Raspberry Pi 3+ Hardware Addresses */
 
@@ -214,7 +214,8 @@ static void cmd_echo(int argc, char **argv)
     uart_puts("\r\n");
 }
 
-/* Storage: the card in the SD slot (rpi_sdhost.c), its FAT boot partition
+/* Storage: the card in the SD slot (sdhci.c on the Arasan EMMC), its FAT
+ * boot partition
  * as C: and further volumes as \\<partition> - the same shape as
  * beagle_main.c's storage_init, which this was modeled on. The ext4
  * hard-disk partition the SD image ships with mounts as \MMC0P2. */
@@ -287,7 +288,7 @@ static void mount_volume(blkdev_t *dev, int *mounted, int *have_fat, int *have_e
 
 static void storage_init(void)
 {
-    blkdev_t *sd = rpi_sdhost_init();
+    blkdev_t *sd = sdhci_sd_init();
     if (!sd) {
         uart_puts("[SD]     No SD card found - nothing mounted\r\n");
         return;

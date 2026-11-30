@@ -22,11 +22,13 @@ GND on pin 6, the cable's RX on pin 8 (TX), its TX on pin 10 (RX).
 The Pi kernel is small but not just a prompt: its entry code
 (`kernel/src/rpi_boot.S`) drops from EL2/EL3 to EL1 and parks the other
 cores; `rpi_main.c` is a serial shell with VER, HELP, MEM, ECHO, CD,
-DIR, TYPE and EXIT; `rpi_sdhost.c` drives the card slot (the BCM2835
-SDHOST controller - the one QEMU's raspi3b models) and the boot FAT
-partition mounts as C:, the ext4 partition as `\mmc0p2`. No MMU, user
-mode or desktop - and kernel8.img carries only what the shell calls, a
-few tens of KB instead of the aarch64 stack the QEMU kernel links.
+DIR, TYPE and EXIT; sdhci.c's generic backend drives the card slot (the
+Arasan EMMC at 0x3F300000 - a standard SDHCI, and where the card is
+attached by default, in QEMU's raspi3b and on real hardware) and the
+boot FAT partition mounts as C:, the ext4 partition as `\mmc0p2`. No
+MMU, user mode or desktop - and kernel8.img carries only what the shell
+calls, a few tens of KB instead of the aarch64 stack the QEMU kernel
+links.
 QEMU runs it, with the packed image as its card (the CI job boots it
 exactly like this):
 

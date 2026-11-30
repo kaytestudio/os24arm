@@ -8,10 +8,12 @@ if(TARGET_PLATFORM STREQUAL "RPI3")
     # (rpi_boot.S), the serial shell with its own PL011 code (rpi_main.c),
     # the libc layer (string.c), the tiny heap/scheduler/stack-protector
     # modules, the VFS with FAT32 and ext4 (the SD card's boot partition
-    # is C:, its ext4 partition \mmc0p2) and the card driver (rpi_sdhost.c:
-    # the BCM2835/2837 SDHOST - QEMU's raspi3b wires -sd to it). The
-    # aarch64 list below (GUI, USB, the OS/2 API, the LX loader) has no
-    # caller on this board and only bloated kernel8.img.
+    # is C:, its ext4 partition \mmc0p2) and the card driver (sdhci.c's
+    # generic SDHCI backend on the Arasan EMMC at 0x3F300000 - the
+    # controller QEMU's raspi3b attaches -sd to by default; the SDHOST at
+    # 0x3F202000 only gets the card if the guest muxes GPIO48-53 to it).
+    # The aarch64 list below (GUI, USB, the OS/2 API, the LX loader) has
+    # no caller on this board and only bloated kernel8.img.
     set(KERNEL_SOURCES
             src/rpi_boot.S
             src/rpi_main.c
@@ -27,7 +29,7 @@ if(TARGET_PLATFORM STREQUAL "RPI3")
             src/fat32.c
             ${CMAKE_SOURCE_DIR}/fs/ext4/ext4.c
             ${CMAKE_SOURCE_DIR}/fs/ext4/ext4_write.c
-            src/rpi_sdhost.c
+            src/sdhci.c
     )
     set(LINKER_SCRIPT ${CMAKE_SOURCE_DIR}/rpi_linker.ld)
 elseif(TARGET_ARCH STREQUAL "aarch64")

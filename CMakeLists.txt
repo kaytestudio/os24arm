@@ -175,6 +175,10 @@ if(TARGET_PLATFORM STREQUAL "RPI3")
             -DPLATFORM_RPI3
             -DUART_BASE=0x3F201000
             -DBCM2837_PERI_BASE=0x3F000000
+            # The Arasan EMMC (standard SDHCI) - where the card is by
+            # default, in QEMU's raspi3b and on real hardware.
+            -DSD_BASE=0x3F300000
+            -DSD_BASE_CLK_HZ=250000000
     )
     set(KERNEL_LOAD_ADDR "0x80000")
     set(PLATFORM_NAME "Raspberry Pi 3+")
