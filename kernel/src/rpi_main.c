@@ -429,7 +429,7 @@ static void cmd_type(const char *path_arg)
     int n;
     while ((n = vfs_read(fd, buf, sizeof(buf))) > 0)
         for (int i = 0; i < n; i++)
-            uart_putc(buf[i] == '\\n' ? '\\n' : buf[i]);
+            uart_putc(buf[i] == '\n' ? '\n' : buf[i]);
     uart_puts("\r\n");
     (void)vfs_close(fd);
 }
