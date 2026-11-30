@@ -336,16 +336,25 @@ static char g_cwd[VFS_PATH_MAX] = "";
  * the boot FAT is the root). No ".." handling: the prompt says so. */
 static void resolve_path(const char *arg, char *out, unsigned out_size)
 {
-    if (arg[0] == '/') {
-        strncpy(out, arg, out_size - 1);
+    /* The shell speaks OS/2's backslash: normalize to the VFS's forward
+     * slashes first, so "\mmc0p2" is the mount point and not garbage. */
+    char norm[VFS_PATH_MAX];
+    unsigned i = 0;
+    for (; arg[i] != '\0' && i < sizeof(norm) - 1; i++)
+        norm[i] = (arg[i] == '\\') ? '/' : arg[i];
+    norm[i] = '\0';
+
+    if (norm[0] == '/') {
+        strncpy(out, norm, out_size - 1);
         out[out_size - 1] = '\0';
         return;
     }
     strncpy(out, "/", out_size - 1);
-    strncat(out, g_cwd, out_size - strlen(out) - 1);
+    out[out_size - 1] = '\0';
     if (g_cwd[0] != '\0')
-        strncat(out, "/", out_size - strlen(out) - 1);
-    strncat(out, arg, out_size - strlen(out) - 1);
+        strncat(out, g_cwd, out_size - strlen(out) - 1);
+    strncat(out, "/", out_size - strlen(out) - 1);
+    strncat(out, norm, out_size - strlen(out) - 1);
 }
 
 static void cmd_dir(int argc, char **argv)
