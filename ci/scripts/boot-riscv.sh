@@ -3,10 +3,11 @@
 # qemu-system-riscv64 (virt, OpenSBI) with the mksdcard.py test card and
 # asserts over the serial line: the banner, the card mounted (FAT boot
 # partition as C:, ext4 as \mmc0p2), then DIR/TYPE reading real files
-# from both volumes. The RISC-V shell has no write commands - this is
-# the read-path boot smoke; the Pi's (boot-rpi.sh) covers the write
-# path. Failures dump the serial tail as check annotations, the way
-# boot-rpi.sh does.
+# from both volumes and the write commands (COPY/DEL/REN/MD/RD through
+# the OS/2 API) exercising both filesystems. Afterwards it kills QEMU
+# (SIGTERM flushes the card's backing file) and verifies the image from
+# the host, the way boot-rpi.sh does; failures dump the serial tail as
+# check annotations.
 #
 # Usage: boot-riscv.sh <build-dir>
 set -uo pipefail
@@ -83,9 +84,125 @@ wait_log "HELLO\\.TXT" 15 || fail "DIR did not list the ext4 partition"
 send "TYPE \\mmc0p2\\HELLO.TXT"
 wait_log "ext4" 15 || fail "TYPE did not read the ext4 file"
 
+# The write side (COPY/DEL/REN/MD/RD through the OS/2 API): copy inside
+# C:, rename, delete, make and remove a directory, copy across to ext4
+# (the FAT read feeding the ext4 write). One kept file per volume proves
+# persistence host-side below; everything else is deleted again and must
+# be gone from the image.
+send "COPY CONFIG.SYS KEPT.SYS"
+wait_log "1 file.s copied" 15 || fail "COPY on the FAT volume failed"
+
+send "TYPE KEPT.SYS"
+wait_log "PROTSHELL=C:" 15 || fail "the copy differs from the original"
+
+send "COPY CONFIG.SYS TMP.TXT"
+wait_log "1 file.s copied" 15 || fail "COPY (second) failed"
+
+send "REN TMP.TXT TMP2.TXT"
+send "TYPE TMP2.TXT"
+wait_log "PROTSHELL=C:" 15 || fail "REN did not move the content"
+
+send "DEL TMP2.TXT"
+send "TYPE TMP2.TXT"
+wait_log "SYS0002" 15 || fail "DEL did not remove the file"
+
+send "MD WORK"
+send "DIR"
+wait_log "<DIR>  WORK" 15 || fail "DIR does not show the new directory"
+
+send "RD WORK"
+
+send "COPY README.TXT \\mmc0p2\\KEPT.TXT"
+wait_log "1 file.s copied" 15 || fail "cross-volume COPY onto ext4 failed"
+
+send "TYPE \\mmc0p2\\KEPT.TXT"
+wait_log "QEMU RISC-V test card" 15 || fail "ext4 readback of the copy failed"
+
+send "COPY README.TXT \\mmc0p2\\COPIED.TXT"
+wait_log "1 file.s copied" 15 || fail "cross-volume COPY (second) failed"
+
+send "DEL \\mmc0p2\\COPIED.TXT"
+send "TYPE \\mmc0p2\\COPIED.TXT"
+wait_log "SYS0002" 15 || fail "DEL on ext4 did not remove the file"
+
+send "MD \\mmc0p2\\DOCS2"
+send "RD \\mmc0p2\\DOCS2"
+send "ECHO WRITES-DONE"
+wait_log "WRITES-DONE" 15 || fail "the shell never reached the end of the writes"
+
+# Anything panic-shaped that arrived at any point is a failure even if a
+# later wait matched.
 if grep -aqE "PANIC|Bad command or file name" "$LOG"; then
     fail "serial log contains PANIC/Bad command"
 fi
 
-echo "boot-riscv: PASS - booted via OpenSBI, both volumes mounted, DIR/TYPE verified on FAT and ext4"
+# The console said written/deleted - now the image has to agree. Kill
+# QEMU (SIGTERM flushes the card's backing file) and verify from the
+# host: KEPT.SYS/KEPT.TXT present with the right content (persistence),
+# TMP/TMP2/COPIED.TXT/WORK/DOCS2 gone (the deletions). Writes that only
+# reached the serial log fail here.
+kill "$QPID" 2>/dev/null
+wait "$QPID" 2>/dev/null
+
+ORIG="$(mktemp)"
+python3 - "$CARD" "$ORIG" <<'PY' || fail "the FAT on the image does not match what the shell did"
+import struct, sys
+img = open(sys.argv[1], 'rb').read()
+base = struct.unpack_from('<I', img, 446 + 8)[0] * 512
+b = img[base:base+512]
+spc = b[13]
+rsv = struct.unpack_from('<H', b, 14)[0]
+nfats = b[16]
+fat_off = base + rsv * 512
+fat_sz = struct.unpack_from('<I', b, 36)[0]
+def chain(clus):
+    out = []
+    while True:
+        out.append(clus)
+        nxt = struct.unpack_from('<I', img, fat_off + clus*4)[0] & 0x0FFFFFFF
+        if nxt >= 0x0FFFFFF8: return out
+        clus = nxt
+def data(first):
+    return b''.join(img[base + (rsv + nfats*fat_sz + (c-2)*spc)*512:
+                       base + (rsv + nfats*fat_sz + (c-1)*spc)*512] for c in chain(first))
+raw = data(struct.unpack_from('<I', b, 44)[0])
+files = {}
+for i in range(0, len(raw), 32):
+    e = raw[i:i+32]
+    if e[0] == 0: break
+    if e[0] == 0xE5 or e[11] & 0x08: continue
+    name = (e[0:8].decode(errors='replace').rstrip() + '.' +
+            e[8:11].decode(errors='replace').rstrip()).rstrip('.').upper()
+    clus = (struct.unpack_from('<H', e, 20)[0] << 16) | struct.unpack_from('<H', e, 26)[0]
+    files[name] = data(clus)[:struct.unpack_from('<I', e, 28)[0]]
+assert 'KEPT.SYS' in files, 'the kept copy never reached the FAT'
+assert files['KEPT.SYS'] == files['CONFIG.SYS'], 'KEPT.SYS differs from CONFIG.SYS'
+assert 'TMP.TXT' not in files and 'TMP2.TXT' not in files, 'DEL/REN never reached the FAT'
+assert 'WORK' not in files, 'RD never reached the FAT'
+print('host-side FAT check: KEPT.SYS present and identical, deletions landed')
+PY
+if command -v debugfs >/dev/null; then
+    P2="$(python3 -c "
+import struct, sys
+img = open(sys.argv[1], 'rb').read(512)
+print(struct.unpack_from('<I', img, 446 + 16 + 8)[0] * 512,
+      struct.unpack_from('<I', img, 446 + 16 + 12)[0] * 512)" "$CARD")"
+    dd if="$CARD" of="$ORIG.p2" bs=512 \
+        skip=$(($(echo $P2 | cut -d' ' -f1) / 512)) \
+        count=$(($(echo $P2 | cut -d' ' -f2) / 512)) 2>/dev/null
+    debugfs -R "cat /KEPT.TXT" "$ORIG.p2" 2>/dev/null | grep -q "QEMU RISC-V test card" \
+        || fail "the kept copy never reached ext4 (or its content is wrong)"
+    # debugfs exits 0 even when a command fails, so test content, not
+    # status: an unlinked file cats to nothing, a freed directory stats
+    # to nothing - while its raw dirent may still linger with inode 0.
+    debugfs -R "cat /COPIED.TXT" "$ORIG.p2" 2>/dev/null | grep -q "QEMU RISC-V test card" \
+        && fail "DEL never reached the ext4 image (COPIED.TXT still readable)"
+    debugfs -R "stat /DOCS2" "$ORIG.p2" 2>/dev/null | grep -q "Inode:" \
+        && fail "RD never reached the ext4 image (DOCS2 still resolvable)"
+    echo "host-side ext4 check: KEPT.TXT present with the right content, deletions landed"
+    rm -f "$ORIG.p2"
+fi
+rm -f "$ORIG"
+
+echo "boot-riscv: PASS - mounts, reads, the write path, and the image itself all verified"
 exit 0

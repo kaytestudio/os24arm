@@ -29,9 +29,12 @@ build is red.
   dump the serial tail as check annotations.
 - `scripts/boot-riscv.sh <build-dir>`: boots the QEMU RISC-V kernel in
   qemu-system-riscv64 (virt, OpenSBI) with the mksdcard.py test card and
-  asserts over the serial line that both volumes mount and DIR/TYPE read
-  real files from FAT and ext4. Runs in the GitHub Actions QEMU RISC-V
-  job; failures dump the serial tail as check annotations.
+  asserts over the serial line that both volumes mount, DIR/TYPE read
+  real files from FAT and ext4, and the write commands (COPY/DEL/REN/
+  MD/RD through the OS/2 API) work on both; then kills QEMU and
+  verifies the card image from the host (FAT walk + debugfs), the way
+  boot-rpi.sh does. Runs in the GitHub Actions QEMU RISC-V job;
+  failures dump the serial tail as check annotations.
 - `scripts/build-beagle.sh <BBB|BEAGLEV_AHEAD|QEMU_RISCV> [build-dir]`:
   configures and builds the BeagleBone Black (`os2warp-bbb.img`) or
   BeagleV-Ahead (`os2warp-beaglev-ahead.img`) kernel image, plus the

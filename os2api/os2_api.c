@@ -656,6 +656,65 @@ APIRET DosMove(const char *old_name, const char *new_name)
     return vfs_to_os2_error(r);
 }
 
+/* COPY: file contents from one resolved path to another, creating (and
+ * truncating) the target. An existing directory target receives the
+ * source's basename, like CMD.EXE's COPY into a directory; a directory
+ * as the source is XCOPY's job, not this call's. */
+APIRET DosCopy(const char *source, const char *target)
+{
+    os2_api_ensure_init();
+    char src[VFS_PATH_MAX];
+    char dst[VFS_PATH_MAX];
+    DosResolvePath(source ? source : "", src, sizeof(src));
+    DosResolvePath(target ? target : "", dst, sizeof(dst));
+
+    vfs_stat_t st;
+    if (vfs_stat(src, &st) == VFS_OK && (st.attrs & VFS_ATTR_DIR))
+        return ERROR_ACCESS_DENIED;
+    if (vfs_stat(dst, &st) == VFS_OK && (st.attrs & VFS_ATTR_DIR)) {
+        const char *base = strrchr(src, '/');
+        uint32_t used;
+        if (!base || !base[1]) return ERROR_PATH_NOT_FOUND;
+        base++;
+        used = strlen(dst);
+        if (used + strlen(base) + 2 > sizeof(dst))
+            return ERROR_FILENAME_EXCED_RANGE;
+        dst[used++] = '/';
+        strcpy(dst + used, base);
+    }
+
+    int in = vfs_open(src, O_RDONLY);
+    if (in < 0) return vfs_to_os2_error(in);
+    int out = vfs_open(dst, O_WRONLY | O_CREAT | O_TRUNC);
+    if (out < 0) {
+        vfs_close(in);
+        return vfs_to_os2_error(out);
+    }
+
+    /* Sector-sized chunks: the fs drivers copy through their own block
+     * buffers, so a bigger chunk buys nothing. */
+    char buf[512];
+    for (;;) {
+        int n = vfs_read(in, buf, sizeof(buf));
+        if (n < 0) {
+            vfs_close(in);
+            vfs_close(out);
+            return vfs_to_os2_error(n);
+        }
+        if (n == 0)
+            break;
+        int w = vfs_write(out, buf, (uint32_t)n);
+        if (w < 0) {
+            vfs_close(in);
+            vfs_close(out);
+            return vfs_to_os2_error(w);
+        }
+    }
+    vfs_close(in);
+    vfs_close(out);
+    return NO_ERROR;
+}
+
 APIRET DosCreateDir(const char *dirname)
 {
     os2_api_ensure_init();
