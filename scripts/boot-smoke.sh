@@ -214,6 +214,16 @@ if [ "$MODE" = el2 ]; then
     wait_for "Soak: 100/100" 120 || fail
     wait_for "[VM] soak guest done" 60 || fail
 
+    # The other high-volume exit: the preemption path. The guest spins
+    # through 40 vtimer ticks - every exit is the host's slice expiring
+    # plus the vGIC injecting the guest's timer line - and its silent
+    # IRQ handler must preserve the register pattern across all of
+    # them; the guest verifies the pattern, the tick count and sp at
+    # the end.
+    printf 'VM PREEMPT\r' >&3
+    wait_for "Preempt soak: 40/40" 120 || fail
+    wait_for "[VM] preempt guest done" 60 || fail
+
     # No display device and no handoff on this boot: the report says so.
     printf 'DISPLAY\r' >&3
     wait_for "Display: none" 60 || fail
@@ -286,6 +296,8 @@ if [ "$MODE" = el2 ]; then
     check "[VM] sys guest done"
     check "Soak: 100/100 doorbell round trips intact"
     check "[VM] soak guest done"
+    check "Preempt soak: 40/40 ticks, registers intact"
+    check "[VM] preempt guest done"
     check "Display: none (no display device)"
     check "Mode: 1024x768 @ 32 bpp, scale x1 (DPI: 96 DPI fallback)"
 

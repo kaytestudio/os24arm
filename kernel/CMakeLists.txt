@@ -67,6 +67,7 @@ else()
             src/vm_guest_regs.S    # GPR-state integrity guest for VM REGS
             src/vm_guest_sys.S     # EL1 system-register integrity guest for VM SYS
             src/vm_guest_soak.S    # 100-round doorbell soak guest for VM SOAK
+            src/vm_guest_preempt.S # preemption-path soak guest for VM PREEMPT
             src/net/virtio_net.c  # network card: virtio-net (virtio-mmio)
             src/net/net.c         # lwIP glue: lan0, DHCP, polling, PING/IFCONFIG/HOST
             src/net/sock.c        # Internet sockets (TCP, UDP) for the Linux-ABI programs
