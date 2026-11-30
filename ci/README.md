@@ -22,9 +22,11 @@ build is red.
 - `scripts/boot-rpi.sh <kernel8.img> <os2warp-rpi3.img>`: boots the Pi
   kernel in QEMU's raspi3b with the packed card image and asserts over
   the serial line that the shell mounts the boot FAT partition as C: and
-  the ext4 partition, then reads files from both (DIR/TYPE). Runs in the
-  GitHub Actions rpi3 job; failures dump the serial tail as check
-  annotations.
+  the ext4 partition, then reads files from both, drives the write
+  commands (COPY/DEL/MD/RD on both volumes) and - after QEMU exits -
+  verifies on the host that the writes actually landed in the image
+  (FAT walk + debugfs). Runs in the GitHub Actions rpi3 job; failures
+  dump the serial tail as check annotations.
 - `scripts/build-beagle.sh <BBB|BEAGLEV_AHEAD|QEMU_RISCV> [build-dir]`:
   configures and builds the BeagleBone Black (`os2warp-bbb.img`) or
   BeagleV-Ahead (`os2warp-beaglev-ahead.img`) kernel image, plus the
