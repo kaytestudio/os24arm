@@ -147,7 +147,6 @@ guest_main:
     bl      puts
 
 vec_poweroff:
-    msr     daifset, #2
     adr     x1, msg_bye
     bl      puts
     movz    x0, #0x8400, lsl #16

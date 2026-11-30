@@ -182,6 +182,11 @@ if [ "$MODE" = el2 ]; then
     # verify every value - the save/restore is checked for content.
     printf 'VM VEC\r' >&3
     wait_for "Vector check: 32/32" 120 || fail
+    # The guest takes ~1s more (WFI phase + poweroff), so the DISPLAY
+    # command must wait until the guest is gone: typed too soon it
+    # lands in the guest's UART FIFO (dropped, the guest never reads)
+    # and the shell never sees it.
+    wait_for "[VM] vector guest done" 60 || fail
 
     # No display device and no handoff on this boot: the report says so.
     printf 'DISPLAY\r' >&3
@@ -232,6 +237,7 @@ if [ "$MODE" = el2 ]; then
     check "(EC 0x24)"
     check "Vector check: 32/32 registers, FPCR, FPSR intact"
     check_not "MISMATCH"
+    check "[VM] vector guest done"
     check "Display: none (no display device)"
     check "Mode: 1024x768 @ 32 bpp, scale x1 (DPI: 96 DPI fallback)"
 

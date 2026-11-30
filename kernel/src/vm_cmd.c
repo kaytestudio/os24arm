@@ -192,6 +192,11 @@ static void cmd_vm_vec(void)
 
     uart_puts("[VM] vector guest: fill, preempt, verify - the switch must carry the state\r\n");
     vm_loop(vm, &test_uart);
+    /* Unique to this guest: the smoke waits on it before typing the
+     * next command, which must reach the shell and not a guest that
+     * never reads its UART. Also proof the exit path ran with a fully
+     * dirty FP context. */
+    uart_puts("[VM] vector guest done\r\n");
 }
 
 void vm_print_status(void)
