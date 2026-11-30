@@ -97,7 +97,9 @@ static void uart_putc(char c)
     *UART0_DR = (ULONG)c;
 }
 
-static void uart_puts(const char *s)
+/* Not static: stack_protector.c's __stack_chk_fail reports a smashed
+ * stack through it, so it must be reachable from the whole kernel. */
+void uart_puts(const char *s)
 {
     while (*s) {
         if (*s == '\n')

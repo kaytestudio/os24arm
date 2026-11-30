@@ -8,17 +8,24 @@ cmake -B build-rpi -DTARGET_PLATFORM=RPI3 \
 cmake --build build-rpi        # build-rpi/kernel8.img
 ```
 
-`cmake --build build-rpi --target sdcard` collects `kernel8.img`, the Pi
-firmware (`bootcode.bin`, `start.elf`, `fixup.dat`, cloned into
-`/tmp/rpi-firmware` or taken from `$RPI_FIRMWARE`) and
-`bootloader/config.txt` in `build-rpi/sdcard_files`; copy them to a
-FAT32 card. The console is the PL011 UART at 115200 baud:
+`cmake --build build-rpi --target sdcard` packs `build-rpi/os2warp-rpi3.img`:
+a 96 MB flashable image with a FAT32 boot partition (the Pi firmware
+`bootcode.bin`, `start.elf`, `fixup.dat` - fetched from the
+raspberrypi/firmware repo into `$RPI_FIRMWARE` or `/tmp/rpi-firmware` -
+plus `config.txt` and `kernel8.img`) and an ext4 hard-disk partition,
+ready for a storage driver (none yet). Flash it with the Raspberry Pi
+Imager, Etcher or `dd if=build-rpi/os2warp-rpi3.img of=/dev/sdX bs=4M`.
+The loose files stay in `build-rpi/sdcard_files` for copying to a FAT32
+card by hand. The console is the PL011 UART at 115200 baud:
 GND on pin 6, the cable's RX on pin 8 (TX), its TX on pin 10 (RX).
 
 The Pi kernel is small: its entry code (`kernel/src/rpi_boot.S`) drops
 from EL2/EL3 to EL1 and parks the other cores, and `rpi_main.c` is a
 serial prompt with VER, HELP, MEM, ECHO and EXIT. It has no storage, MMU,
-user mode or desktop. QEMU runs it too:
+user mode or desktop - and kernel8.img carries only what the prompt
+calls (entry, shell, libc, heap, scheduler, stack-protector runtime), a
+few KB instead of the aarch64 stack the QEMU kernel links. QEMU runs it
+too:
 
 ```bash
 qemu-system-aarch64 -M raspi3b -kernel build-rpi/kernel8.img -serial stdio -display none

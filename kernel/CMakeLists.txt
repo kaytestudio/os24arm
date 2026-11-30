@@ -3,7 +3,7 @@
 cmake_minimum_required(VERSION 3.21)
 
 # Kernel source files
-if(TARGET_ARCH STREQUAL "aarch64")
+if(TARGET_ARCH STREQUAL "aarch64" AND NOT TARGET_PLATFORM STREQUAL "RPI3")
 set(KERNEL_SOURCES
         src/mem.c
         src/uart.c
@@ -38,9 +38,19 @@ list(APPEND KERNEL_SOURCES src/string.c)
 
 # Platform-specific sources
 if(TARGET_PLATFORM STREQUAL "RPI3")
-    list(APPEND KERNEL_SOURCES
+    # The Pi kernel is the whole prompt: entry (rpi_boot.S), the five-command
+    # serial shell with its own PL011 code (rpi_main.c), the libc layer
+    # (string.c), two tiny heap/scheduler modules and the stack-protector
+    # runtime (-fstack-protector-strong is global). The aarch64 list above
+    # (GUI, USB, filesystems, LX loader) has no caller on this board and only
+    # bloated kernel8.img.
+    set(KERNEL_SOURCES
             src/rpi_boot.S
             src/rpi_main.c
+            src/string.c
+            src/mem.c
+            src/scheduler.c
+            src/stack_protector.c
     )
     set(LINKER_SCRIPT ${CMAKE_SOURCE_DIR}/rpi_linker.ld)
 else()
@@ -147,7 +157,10 @@ if(TARGET_ARCH STREQUAL "aarch64" AND NOT TARGET_PLATFORM STREQUAL "RPI3")
     target_link_libraries(os2warp_kernel lwip)
 endif()
 
-if(TARGET_ARCH STREQUAL "aarch64")
+if(TARGET_PLATFORM STREQUAL "RPI3")
+    # kernel8.img links no libraries: every call the prompt makes is in its
+    # own source set (see the KERNEL_SOURCES branch above).
+elseif(TARGET_ARCH STREQUAL "aarch64")
     target_link_libraries(os2warp_kernel
             os2api
             dos             # DOS command set (calls os2api, not vfs_* directly)
