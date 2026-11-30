@@ -57,7 +57,7 @@ QPID=$!
 # Hold the write end open for the whole run; EOF mid-run could stop QEMU.
 exec 9>"$FIFO"
 
-trap 'kill "$QPID" 2>/dev/null; rm -f "$FIFO" "$LOG"' EXIT
+trap 'kill "$QPID" 2>/dev/null; rm -f "$FIFO" "$LOG" "$ORIG" "$ORIG.p2"' EXIT
 
 # The firmware normally runs first; -kernel boots straight away. The
 # kernel itself is a few KB - but the SD identify can take a moment.
@@ -107,58 +107,85 @@ wait_log "Directory created /mmc0p2/DOCS2" 15 || fail "MD on ext4 failed"
 send "RD \mmc0p2\DOCS2"
 wait_log "Deleted /mmc0p2/DOCS2" 15 || fail "RD on ext4 failed"
 
+# Files the host-side check can demand to SEE: a write that is later
+# deleted proves nothing on its own (absent is also what never-written
+# looks like). KEPT.TXT stays.
+send "COPY CONFIG.TXT KEPT.TXT"
+wait_log "bytes copied /CONFIG.TXT -> /KEPT.TXT" 15 \
+    || fail "final COPY onto C: failed"
+send "COPY CONFIG.TXT \mmc0p2\KEPT.TXT"
+wait_log "bytes copied /CONFIG.TXT -> /mmc0p2/KEPT.TXT" 15 \
+    || fail "final COPY onto ext4 failed"
+
 # Anything panic-shaped that arrived at any point is a failure even if a
 # later wait matched.
 if grep -aqE "PANIC|Bad command or file name" "$LOG"; then
     fail "serial log contains PANIC/Bad command"
 fi
 
-# The console said deleted - now the image has to agree. Kill QEMU
-# (SIGTERM flushes the card's backing file), then walk both file systems
-# from the host: COPYTEST.TXT, CONFIG.CPY and DOCS2 gone, the originals
-# intact. Writes that only reached the serial log fail here.
+# The console said written/deleted - now the image has to agree. Kill
+# QEMU (SIGTERM flushes the card's backing file) and verify from the
+# host: KEPT.TXT present with the right content on BOTH volumes (the
+# write path's persistence), COPYTEST.TXT/CONFIG.CPY/WORK/DOCS2 gone
+# (the deletions). Writes that only reached the serial log fail here.
 kill "$QPID" 2>/dev/null
 wait "$QPID" 2>/dev/null
 
-FAT_FAILED=0
-python3 - "$CARD" <<'PY' || FAT_FAILED=1
+ORIG="$(mktemp)"
+python3 - "$CARD" "$ORIG" <<'PY' || fail "the FAT on the image does not match what the shell did"
 import struct, sys
 img = open(sys.argv[1], 'rb').read()
 base = struct.unpack_from('<I', img, 446 + 8)[0] * 512
 b = img[base:base+512]
-spc, rsv, nfats = b[13], struct.unpack_from('<H', b, 14)[0], b[16]
+spc = b[13]
+rsv = struct.unpack_from('<H', b, 14)[0]
+nfats = b[16]
 fat_off = base + rsv * 512
+fat_sz = struct.unpack_from('<I', b, 36)[0]
 def chain(clus):
+    out = []
     while True:
-        yield clus
+        out.append(clus)
         nxt = struct.unpack_from('<I', img, fat_off + clus*4)[0] & 0x0FFFFFFF
-        if nxt >= 0x0FFFFFF8: return
+        if nxt >= 0x0FFFFFF8: return out
         clus = nxt
-def data(clus):
-    return b''.join(img[base + (rsv + nfats*struct.unpack_from('<I', b, 36)[0] + (c-2)*spc)*512:
-                       base + (rsv + nfats*struct.unpack_from('<I', b, 36)[0] + (c-1)*spc)*512]
-                    for c in chain(clus))
+def data(first):
+    return b''.join(img[base + (rsv + nfats*fat_sz + (c-2)*spc)*512:
+                       base + (rsv + nfats*fat_sz + (c-1)*spc)*512] for c in chain(first))
 raw = data(struct.unpack_from('<I', b, 44)[0])
-names = set()
+files = {}
 for i in range(0, len(raw), 32):
     e = raw[i:i+32]
     if e[0] == 0: break
-    if e[0] in (0xE5,) or e[11] & 0x08: continue
-    names.add((e[0:8].decode(errors='replace').rstrip() + '.' +
-               e[8:11].decode(errors='replace').rstrip()).rstrip('.').upper())
-assert 'CONFIG.TXT' in names, 'original lost from the FAT'
-assert 'COPYTEST.TXT' not in names, 'DEL never reached the FAT'
-assert 'WORK' not in names, 'RD never reached the FAT'
-print('host-side FAT check: COPYTEST.TXT and WORK absent, CONFIG.TXT intact')
+    if e[0] == 0xE5 or e[11] & 0x08: continue
+    name = (e[0:8].decode(errors='replace').rstrip() + '.' +
+            e[8:11].decode(errors='replace').rstrip()).rstrip('.').upper()
+    clus = (struct.unpack_from('<H', e, 20)[0] << 16) | struct.unpack_from('<H', e, 26)[0]
+    files[name] = data(clus)[:struct.unpack_from('<I', e, 28)[0]]
+open(sys.argv[2], 'wb').write(files['CONFIG.TXT'])
+assert 'KEPT.TXT' in files, 'the kept copy never reached the FAT'
+assert files['KEPT.TXT'] == files['CONFIG.TXT'], 'KEPT.TXT differs from CONFIG.TXT'
+assert 'COPYTEST.TXT' not in files, 'DEL never reached the FAT'
+assert 'WORK' not in files, 'RD never reached the FAT'
+print('host-side FAT check: KEPT.TXT present and identical, deletions landed')
 PY
-[ "$FAT_FAILED" = 0 ] || fail "the FAT on the image does not match what the shell did"
-
 if command -v debugfs >/dev/null; then
-    debugfs -R "cat /CONFIG.CPY" "$CARD" >/dev/null 2>&1 \
+    P2="$(python3 -c "
+import struct, sys
+img = open(sys.argv[1], 'rb').read(512)
+print(struct.unpack_from('<I', img, 446 + 16 + 8)[0] * 512,
+      struct.unpack_from('<I', img, 446 + 16 + 12)[0] * 512)" "$CARD")"
+    dd if="$CARD" of="$ORIG.p2" bs=512 \
+        skip=$(($(echo $P2 | cut -d' ' -f1) / 512)) \
+        count=$(($(echo $P2 | cut -d' ' -f2) / 512)) 2>/dev/null
+    debugfs -R "cat /KEPT.TXT" "$ORIG.p2" 2>/dev/null | grep -q "arm_64bit=1" \
+        || fail "the kept copy never reached ext4 (or its content is wrong)"
+    debugfs -R "cat /CONFIG.CPY" "$ORIG.p2" >/dev/null 2>&1 \
         && fail "DEL never reached the ext4 image (CONFIG.CPY still there)"
-    debugfs -R "ls -l /" "$CARD" 2>/dev/null | grep -q DOCS2 \
+    debugfs -R "ls -l /" "$ORIG.p2" 2>/dev/null | grep -q DOCS2 \
         && fail "RD never reached the ext4 image (DOCS2 still there)"
-    echo "host-side ext4 check: CONFIG.CPY and DOCS2 absent"
+    echo "host-side ext4 check: KEPT.TXT present with the right content, deletions landed"
+    rm -f "$ORIG.p2"
 fi
 
 echo "boot-rpi: PASS - mounts, reads, the write path, and the image itself all verified"
