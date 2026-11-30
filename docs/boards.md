@@ -9,7 +9,7 @@ cmake --build build-rpi        # build-rpi/kernel8.img
 ```
 
 `cmake --build build-rpi --target sdcard` packs `build-rpi/os2warp-rpi3.img`:
-a 96 MB flashable image with a FAT32 boot partition (the Pi firmware
+a 128 MB flashable image with a FAT32 boot partition (the Pi firmware
 `bootcode.bin`, `start.elf`, `fixup.dat` - fetched from the
 raspberrypi/firmware repo into `$RPI_FIRMWARE` or `/tmp/rpi-firmware` -
 plus `config.txt` and `kernel8.img`) and an ext4 hard-disk partition.

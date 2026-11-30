@@ -24,7 +24,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from mksdcard import FIRST_LBA, SECTOR, build_ext4, build_fat32
 
-CARD_BYTES = 96 * 1024 * 1024
+CARD_BYTES = 128 * 1024 * 1024      # power of two: QEMU's SD model requires it
 FAT_BYTES = 40 * 1024 * 1024        # >= 65525 clusters at 512 B/cluster: FAT32
 
 README = """OS/2 Warp 4.52 for ARM64 - Raspberry Pi 3+
