@@ -126,31 +126,32 @@ guest_main:
     mov     x0, #1                  /* ENABLE, not IMASK */
     msr     cntv_ctl_el0, x0
     msr     daifclr, #2             /* take IRQs */
-    adr     x1, msg_armed
-    bl      puts
 
     /* Spin until 40 ticks - and, because not one tick was ever
      * delivered to this guest while every other guest's ticks work,
-     * poll every 10s and print what the guest itself sees: the
-     * timer's own ISTATUS and the vGIC's IAR. ISTATUS stuck at 0 =
-     * the timer never expired; IAR = 0x1B = the vGIC holds the tick
-     * and the delivery (HCR_VI) is what's broken; IAR spurious = the
-     * guest's enable state is. The poll's IAR read consumes a pending
-     * tick, so it EOIs it back without counting - only the real
-     * handler advances the count. */
-    movz    x1, #100
-    mul     x0, x24, x1             /* poll period: 10s */
+     * poll three times early on and print what the guest itself sees:
+     * the timer's raw CNTV_CTL and the vGIC's IAR. The delay is a pure
+     * counting loop (no counter reads): if these lines appear at all,
+     * the guest is executing and cntpct was the earlier stall; if the
+     * timer expired but IAR holds 0x1B, the delivery (HCR_VI) is what
+     * is broken; a spurious IAR means the guest's own enable state.
+     * The poll EOIs a consumed tick back without counting it - only
+     * the real handler advances the count. */
 1:  cmp     x21, #TICKS
     b.hs    9f
-    mrs     x1, cntpct_el0
-    add     x1, x1, x0
-2:  mrs     x0, cntpct_el0
-    cmp     x0, x1
-    b.lo    2b
+    ldr     x1, [x22, #8]
+    cmp     x1, #3
+    b.hs    1b                      /* three polls said enough */
     sub     sp, sp, #48
     stp     x0, x1, [sp]
     stp     x2, x3, [sp, #16]
     stp     x29, x30, [sp, #32]
+    movz    x0, #10000
+2:  movz    x1, #10000
+3:  subs    x1, x1, #1
+    b.ne    3b
+    subs    x0, x0, #1
+    b.ne    2b
     adr     x1, msg_poll
     bl      puts
     mrs     x1, cntv_ctl_el0
@@ -166,7 +167,10 @@ guest_main:
     b.ne    4f
     movz    x1, #IRQ_VTIMER
     str     w1, [x23, #GICC_EOIR]   /* give the polled tick back */
-4:  ldp     x29, x30, [sp, #32]
+4:  ldr     x1, [x22, #8]
+    add     x1, x1, #1
+    str     x1, [x22, #8]
+    ldp     x29, x30, [sp, #32]
     ldp     x2, x3, [sp, #16]
     ldp     x0, x1, [sp]
     add     sp, sp, #48
@@ -307,8 +311,6 @@ preempt_bad:
 
 msg_fill:
     .asciz  "  Preempt soak guest: spinning through 40 vtimer ticks\r\n"
-msg_armed:
-    .asciz  "  GIC + vtimer armed, spinning\r\n"
 msg_poll:
     .asciz  "  poll ctl=0x"
 msg_poll_iar:
