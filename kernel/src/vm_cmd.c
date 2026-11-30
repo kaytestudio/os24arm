@@ -44,6 +44,10 @@ extern const uint8_t vm_guest_sys_end[];
 extern const uint8_t vm_guest_soak_start[];
 extern const uint8_t vm_guest_soak_end[];
 
+/* Built-in preemption-soak guest (vm_guest_preempt.S) */
+extern const uint8_t vm_guest_preempt_start[];
+extern const uint8_t vm_guest_preempt_end[];
+
 #define TEST_RAM_IPA   0x40000000UL
 #define TEST_RAM_SIZE  (2UL * 1024 * 1024)
 #define GUEST_UART     0x09000000UL   /* same spot as on the virt board */
@@ -352,6 +356,26 @@ static void cmd_vm_soak(void)
     uart_puts("[VM] soak guest done\r\n");
 }
 
+static void cmd_vm_preempt(void)
+{
+    struct vm *vm = &test_vm;
+    size_t len = (size_t)(vm_guest_preempt_end - vm_guest_preempt_start);
+
+    if (vm_create(vm, TEST_RAM_IPA, TEST_RAM_SIZE) != 0 ||
+        vm_load(vm, TEST_RAM_IPA, vm_guest_preempt_start, len) != 0) {
+        uart_puts("[VM] could not set up the preempt guest\r\n");
+        return;
+    }
+    vm_set_entry(vm, TEST_RAM_IPA);
+    vm_pl011_init(&test_uart, vm, GUEST_UART, VGIC_IRQ_UART);
+
+    uart_puts("[VM] preempt soak: 40 vtimer ticks through the preemption path\r\n");
+    vm_loop(vm, &test_uart);
+    /* Unique to this guest (like the other guests' markers): the smoke
+     * waits on it before typing the next command. */
+    uart_puts("[VM] preempt guest done\r\n");
+}
+
 void vm_print_status(void)
 {
     uart_puts("Hypervisor: ");
@@ -411,6 +435,12 @@ void cmd_vm(int argc, char **argv)
             return;
         }
         cmd_vm_soak();
+    } else if (strcmp(argv[1], "PREEMPT") == 0) {
+        if (!hyp_available()) {
+            vm_print_status();
+            return;
+        }
+        cmd_vm_preempt();
     } else {
         uart_puts("Usage: VM [STATUS]  - show hypervisor state\r\n");
         uart_puts("       VM TEST      - boot the built-in test guest (Ctrl-] stops it)\r\n");
@@ -420,5 +450,6 @@ void cmd_vm(int argc, char **argv)
         uart_puts("       VM REGS      - verify the GPR state survives the switch\r\n");
         uart_puts("       VM SYS       - verify the EL1 system registers survive the switch\r\n");
         uart_puts("       VM SOAK      - 100 doorbell round trips, verified each time\r\n");
+        uart_puts("       VM PREEMPT   - soak the preemption path (40 ticks, verified)\r\n");
     }
 }

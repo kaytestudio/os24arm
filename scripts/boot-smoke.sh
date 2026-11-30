@@ -67,12 +67,14 @@ wait_for() {
     while ! grep -qF -- "$1" "$LOG"; do
         if ! kill -0 "$QEMU_PID" 2>/dev/null; then
             echo "FAIL: QEMU exited while waiting for: $1" >&2
+            printf '::error::QEMU exited while waiting for: %s\n' "$1"
             console_error
             return 1
         fi
         i=$(( i + 1 ))
         if [ "$i" -ge "$limit" ]; then
             echo "FAIL: timed out after $2s waiting for: $1" >&2
+            printf '::error::timed out after %ss waiting for: %s\n' "$2" "$1"
             console_error
             return 1
         fi
@@ -81,8 +83,11 @@ wait_for() {
 }
 
 console_error() {
-    tail -15 "$LOG" | sed 's/^/  | /'
-    tail -15 "$LOG" | grep -a . | head -12 | while IFS= read -r line; do
+    tail -80 "$LOG" | sed 's/^/  | /'
+    # Newest first: GitHub keeps only the first annotations sent, and
+    # serves them reversed - emitting oldest-first showed the boot's
+    # early lines and hid whatever the failure looked like.
+    tail -80 "$LOG" | grep -a . | tac | head -40 | while IFS= read -r line; do
         printf '::error::console: %s\n' "$(printf '%s' "$line" | cut -c1-200)"
     done
 }
@@ -214,6 +219,16 @@ if [ "$MODE" = el2 ]; then
     wait_for "Soak: 100/100" 120 || fail
     wait_for "[VM] soak guest done" 60 || fail
 
+    # The other high-volume exit: the preemption path. The guest spins
+    # through 40 vtimer ticks - every exit is the host's slice expiring
+    # plus the vGIC injecting the guest's timer line - and its silent
+    # IRQ handler must preserve the register pattern across all of
+    # them; the guest verifies the pattern, the tick count and sp at
+    # the end.
+    printf 'VM PREEMPT\r' >&3
+    wait_for "Preempt soak: 40/40" 120 || fail
+    wait_for "[VM] preempt guest done" 60 || fail
+
     # No display device and no handoff on this boot: the report says so.
     printf 'DISPLAY\r' >&3
     wait_for "Display: none" 60 || fail
@@ -286,6 +301,8 @@ if [ "$MODE" = el2 ]; then
     check "[VM] sys guest done"
     check "Soak: 100/100 doorbell round trips intact"
     check "[VM] soak guest done"
+    check "Preempt soak: 40/40 ticks, registers intact"
+    check "[VM] preempt guest done"
     check "Display: none (no display device)"
     check "Mode: 1024x768 @ 32 bpp, scale x1 (DPI: 96 DPI fallback)"
 
