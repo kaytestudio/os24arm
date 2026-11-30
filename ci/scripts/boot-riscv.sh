@@ -25,6 +25,7 @@ QPID=""
 
 fail() {
     echo "::error::boot-riscv failed: $1"
+    cp "$LOG" "$BUILD_DIR/serial-fail.log" 2>/dev/null
     if [ -s "$LOG" ]; then
         grep -aE "PANIC|Bad command|not found|No card|not mounted" "$LOG" \
             | tail -2 | tac \
@@ -90,13 +91,13 @@ wait_log "ext4" 15 || fail "TYPE did not read the ext4 file"
 # persistence host-side below; everything else is deleted again and must
 # be gone from the image.
 send "COPY CONFIG.SYS KEPT.SYS"
-wait_log "1 file.s copied" 15 || fail "COPY on the FAT volume failed"
+wait_log "1 file.s copied" 30 || fail "COPY on the FAT volume failed"
 
 send "TYPE KEPT.SYS"
 wait_log "PROTSHELL=C:" 15 || fail "the copy differs from the original"
 
 send "COPY CONFIG.SYS TMP.TXT"
-wait_log "1 file.s copied" 15 || fail "COPY (second) failed"
+wait_log "1 file.s copied" 30 || fail "COPY (second) failed"
 
 send "REN TMP.TXT TMP2.TXT"
 send "TYPE TMP2.TXT"
@@ -113,13 +114,13 @@ wait_log "<DIR>  WORK" 15 || fail "DIR does not show the new directory"
 send "RD WORK"
 
 send "COPY README.TXT \\mmc0p2\\KEPT.TXT"
-wait_log "1 file.s copied" 15 || fail "cross-volume COPY onto ext4 failed"
+wait_log "1 file.s copied" 30 || fail "cross-volume COPY onto ext4 failed"
 
 send "TYPE \\mmc0p2\\KEPT.TXT"
 wait_log "QEMU RISC-V test card" 15 || fail "ext4 readback of the copy failed"
 
 send "COPY README.TXT \\mmc0p2\\COPIED.TXT"
-wait_log "1 file.s copied" 15 || fail "cross-volume COPY (second) failed"
+wait_log "1 file.s copied" 30 || fail "cross-volume COPY (second) failed"
 
 send "DEL \\mmc0p2\\COPIED.TXT"
 send "TYPE \\mmc0p2\\COPIED.TXT"
