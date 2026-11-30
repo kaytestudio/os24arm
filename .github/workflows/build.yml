@@ -124,6 +124,13 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      # The tree audit (tools/aidetect.py): machine vocabulary, stub
+      # markers, emoji, assistant trailers in the history. A merge that
+      # reads like generated slop is a red build. Stdlib-only, so it
+      # needs no install step and runs before the heavy ones.
+      - name: Audit the tree (aidetect)
+        run: python3 tools/aidetect.py . --threshold 25
+
       - name: Install build dependencies
         run: ci/scripts/install-deps-linux.sh
 

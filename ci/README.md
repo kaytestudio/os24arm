@@ -4,6 +4,11 @@ Builds the os24arm kernel images and an ISO holding the QEMU one, on both GitHub
 Actions (`.github/workflows/build.yml`) and Jenkins (`Jenkinsfile` at the
 repo root). Both run the scripts here:
 
+Every GitHub Actions job also runs `tools/aidetect.py` over the tree - the
+in-house audit for machine-generated-looking content (vocabulary, stub
+markers, emoji, assistant trailers; see the file). Over the threshold the
+build is red.
+
 - `scripts/install-deps-linux.sh`: installs the pinned clang/lld/llvm,
   cmake, and xorriso on a Debian/Ubuntu runner.
 - `scripts/build-qemu.sh [build-dir]`: configures and builds the
