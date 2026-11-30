@@ -117,8 +117,12 @@ def build_ext4(mke2fs, files):
             with open(path, 'wb') as f:
                 f.write(content)
         img = os.path.join(tmp, 'ext4.img')
-        subprocess.run([mke2fs, '-q', '-F', '-t', 'ext4', '-d', root, img,
-                        '%dk' % (EXT4_BYTES // 1024)], check=True)
+        subprocess.run([mke2fs, '-q', '-F', '-t', 'ext4',
+                        # The write driver (fs/ext4/ext4_write.c) mounts
+                        # read-only over these: it would have to keep
+                        # checksums over every change.
+                        '-O', '^64bit,^metadata_csum,^uninit_bg',
+                        '-d', root, img, '%dk' % (EXT4_BYTES // 1024)], check=True)
         with open(img, 'rb') as f:
             return f.read()
 

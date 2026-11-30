@@ -11,8 +11,9 @@ processes, the desktop with its folders, editor, browser and terminals,
 USB keyboards, mice and sticks, networking, packages and a compiler on
 the system, x86 OS/2 text and PM programs. The kernel is developed in
 QEMU. The other ports are early and serial-only: the Raspberry Pi one
-has five commands and no storage, and the BeagleBoard and RISC-V ones
-are smoke-tested in QEMU only.
+mounts the card's FAT boot partition as C: and its ext4 partition, with
+CD/DIR/TYPE and COPY/DEL/REN/MD/RD; the BeagleBone Black and RISC-V
+ones are smoke-tested in QEMU only.
 
 ## Not there yet
 

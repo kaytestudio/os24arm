@@ -185,6 +185,13 @@ static void cmd_help(void)
     uart_puts("  HELP   this list\r\n");
     uart_puts("  MEM    the memory\r\n");
     uart_puts("  ECHO   print its arguments\r\n");
+    uart_puts("  CD     show or change the directory\r\n");
+    uart_puts("  DIR    list a directory\r\n");
+    uart_puts("  TYPE   show a text file\r\n");
+    uart_puts("  COPY   duplicate a file\r\n");
+    uart_puts("  DEL    remove a file (RD removes an empty directory)\r\n");
+    uart_puts("  REN    rename a file\r\n");
+    uart_puts("  MD     make a directory\r\n");
     uart_puts("  EXIT   stop (the CPU waits)\r\n");
     uart_puts("\r\n");
 }
@@ -351,9 +358,10 @@ static void resolve_path(const char *arg, char *out, unsigned out_size)
     }
     strncpy(out, "/", out_size - 1);
     out[out_size - 1] = '\0';
-    if (g_cwd[0] != '\0')
+    if (g_cwd[0] != '\0') {
         strncat(out, g_cwd, out_size - strlen(out) - 1);
-    strncat(out, "/", out_size - strlen(out) - 1);
+        strncat(out, "/", out_size - strlen(out) - 1);
+    }
     strncat(out, norm, out_size - strlen(out) - 1);
 }
 
@@ -434,6 +442,119 @@ static void cmd_type(const char *path_arg)
     (void)vfs_close(fd);
 }
 
+static void cmd_copy(const char *src_arg, const char *dst_arg)
+{
+    char src[VFS_PATH_MAX], dst[VFS_PATH_MAX];
+    resolve_path(src_arg, src, sizeof(src));
+    resolve_path(dst_arg, dst, sizeof(dst));
+
+    int in = vfs_open(src, 0 /* O_RDONLY */);
+    if (in < 0) {
+        uart_puts("\r\nFile not found: ");
+        uart_puts(src);
+        uart_puts("\r\n");
+        return;
+    }
+    int out = vfs_open(dst, O_WRONLY | O_CREAT | O_TRUNC);
+    if (out < 0) {
+        uart_puts("\r\nCannot create: ");
+        uart_puts(dst);
+        uart_puts("\r\n");
+        (void)vfs_close(in);
+        return;
+    }
+
+    char buf[512];
+    int n, total = 0, err = 0;
+    while ((n = vfs_read(in, buf, sizeof(buf))) > 0) {
+        if (vfs_write(out, buf, (uint32_t)n) != n) {
+            err = 1;
+            break;
+        }
+        total += n;
+    }
+    (void)vfs_close(in);
+    (void)vfs_close(out);
+
+    uart_puts("\r\n");
+    if (err) {
+        uart_puts("Copy failed writing ");
+        uart_puts(dst);
+        uart_puts("\r\n");
+        return;
+    }
+    uart_puthex((ULONG)total);
+    uart_puts(" bytes copied ");
+    uart_puts(src);
+    uart_puts(" -> ");
+    uart_puts(dst);
+    uart_puts("\r\n");
+}
+
+static void cmd_del(const char *path_arg)
+{
+    char path[VFS_PATH_MAX];
+    resolve_path(path_arg, path, sizeof(path));
+
+    vfs_stat_t st;
+    if (vfs_stat(path, &st) != VFS_OK) {
+        uart_puts("\r\nFile not found: ");
+        uart_puts(path);
+        uart_puts("\r\n");
+        return;
+    }
+    /* An empty directory removes like a file: that is RD. */
+    int r = vfs_unlink(path);
+    uart_puts("\r\n");
+    if (r != VFS_OK) {
+        uart_puts("Cannot delete ");
+        uart_puts(path);
+        uart_puts("\r\n");
+        return;
+    }
+    uart_puts("Deleted ");
+    uart_puts(path);
+    uart_puts("\r\n");
+}
+
+static void cmd_ren(const char *from_arg, const char *to_arg)
+{
+    char from[VFS_PATH_MAX], to[VFS_PATH_MAX];
+    resolve_path(from_arg, from, sizeof(from));
+    resolve_path(to_arg, to, sizeof(to));
+
+    int r = vfs_rename(from, to);
+    uart_puts("\r\n");
+    if (r != VFS_OK) {
+        uart_puts("Cannot rename ");
+        uart_puts(from);
+        uart_puts("\r\n");
+        return;
+    }
+    uart_puts(from);
+    uart_puts(" -> ");
+    uart_puts(to);
+    uart_puts("\r\n");
+}
+
+static void cmd_md(const char *path_arg)
+{
+    char path[VFS_PATH_MAX];
+    resolve_path(path_arg, path, sizeof(path));
+
+    int r = vfs_mkdir(path);
+    uart_puts("\r\n");
+    if (r != VFS_OK) {
+        uart_puts("Cannot create directory ");
+        uart_puts(path);
+        uart_puts("\r\n");
+        return;
+    }
+    uart_puts("Directory created ");
+    uart_puts(path);
+    uart_puts("\r\n");
+}
+
 static void cmd_cd(int argc, char **argv)
 {
     if (argc < 2) {
@@ -495,6 +616,36 @@ static void execute_command(char *cmdline)
     }
     else if (strcmp(argv[0], "CD") == 0 || strcmp(argv[0], "CHDIR") == 0) {
         cmd_cd(argc, argv);
+    }
+    else if (strcmp(argv[0], "COPY") == 0) {
+        if (argc < 3)
+            uart_puts("\r\nUsage: COPY <source> <destination>\r\n");
+        else
+            cmd_copy(argv[1], argv[2]);
+    }
+    else if (strcmp(argv[0], "DEL") == 0 || strcmp(argv[0], "ERASE") == 0) {
+        if (argc < 2)
+            uart_puts("\r\nUsage: DEL <file>\r\n");
+        else
+            cmd_del(argv[1]);
+    }
+    else if (strcmp(argv[0], "REN") == 0 || strcmp(argv[0], "RENAME") == 0) {
+        if (argc < 3)
+            uart_puts("\r\nUsage: REN <old> <new>\r\n");
+        else
+            cmd_ren(argv[1], argv[2]);
+    }
+    else if (strcmp(argv[0], "MD") == 0 || strcmp(argv[0], "MKDIR") == 0) {
+        if (argc < 2)
+            uart_puts("\r\nUsage: MD <directory>\r\n");
+        else
+            cmd_md(argv[1]);
+    }
+    else if (strcmp(argv[0], "RD") == 0 || strcmp(argv[0], "RMDIR") == 0) {
+        if (argc < 2)
+            uart_puts("\r\nUsage: RD <directory>\r\n");
+        else
+            cmd_del(argv[1]);   /* an empty directory unlinks like a file */
     }
     else if (strcmp(argv[0], "EXIT") == 0) {
         uart_puts("\r\nStopped.\r\n");

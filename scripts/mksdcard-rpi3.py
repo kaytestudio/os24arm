@@ -38,7 +38,7 @@ The console is the PL011 UART at 115200 baud on the GPIO header:
   pin 10 GPIO15 (RXD) -> the cable's TX
 
 The shell mounts the boot partition as C: and the ext4 partition as
-\\mmc0p2. Try: DIR, TYPE CONFIG.SYS, DIR \\mmc0p2, TYPE \\mmc0p2\\HELLO.TXT.
+\\mmc0p2. Try: DIR, TYPE CONFIG.TXT, COPY CONFIG.TXT \\mmc0p2\\NOTE.TXT.
 """
 
 
@@ -74,8 +74,7 @@ def main():
     parts = [(0x0C, True, fat)]                      # FAT32 (LBA), active
     if args.mke2fs:
         parts.append((0x83, False, build_ext4(args.mke2fs, {
-            'HELLO.TXT': b'The hard-disk partition. The serial prompt has no '
-                         b'storage driver yet; this is where one will mount.\n',
+            'HELLO.TXT': b'The hard-disk partition (ext4), mounted as \\mmc0p2.\nCOPY a file here from C:, DIR and TYPE it back.\n',
             'docs/NOTE.TXT': b'ext4 is case-sensitive: this is docs\\NOTE.TXT.\n',
         })))
 

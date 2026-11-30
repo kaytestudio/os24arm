@@ -62,21 +62,45 @@ trap 'kill "$QPID" 2>/dev/null; rm -f "$FIFO" "$LOG"' EXIT
 # The firmware normally runs first; -kernel boots straight away. The
 # kernel itself is a few KB - but the SD identify can take a moment.
 wait_log "Type HELP" 30 || fail "no shell prompt (banner/prompt missing)"
-wait_log "mounted at / \\(C:\\)" 15 || fail "boot FAT partition not mounted as C:"
+wait_log "mounted at / \(C:\)" 15 || fail "boot FAT partition not mounted as C:"
 
 send "DIR"
-wait_log "BOOTCODE\\.BIN" 15 || fail "DIR did not list the boot partition"
-wait_log "CONFIG\\.TXT" 15 || fail "DIR did not list CONFIG.TXT"
+wait_log "BOOTCODE\.BIN" 15 || fail "DIR did not list the boot partition"
+wait_log "CONFIG\.TXT" 15 || fail "DIR did not list CONFIG.TXT"
 
 send "TYPE CONFIG.TXT"
 wait_log "arm_64bit=1" 15 || fail "TYPE CONFIG.TXT did not show config.txt content"
 
-send "DIR \\mmc0p2"
+send "DIR \mmc0p2"
 wait_log "mmc0p2 mounted" 15 || fail "ext4 hard-disk partition not mounted"
-wait_log "HELLO\\.TXT" 15 || fail "DIR did not list the ext4 partition"
+wait_log "read/write" 15 || fail "ext4 mounted read-only (mke2fs feature flags?)"
+wait_log "HELLO\.TXT" 15 || fail "DIR did not list the ext4 partition"
 
-send "TYPE \\mmc0p2\\HELLO.TXT"
+send "TYPE \mmc0p2\HELLO.TXT"
 wait_log "hard-disk partition" 15 || fail "TYPE did not read the ext4 file"
+
+# The write path: copy, read back, delete - on both volumes - and a
+# directory created and removed on ext4.
+send "COPY CONFIG.TXT COPYTEST.TXT"
+wait_log "bytes copied /CONFIG.TXT -> /COPYTEST.TXT" 15 \
+    || fail "COPY onto C: (FAT) failed"
+send "TYPE COPYTEST.TXT"
+wait_log "arm_64bit=1" 15 || fail "FAT readback of the copy failed"
+send "DEL COPYTEST.TXT"
+wait_log "Deleted /COPYTEST.TXT" 15 || fail "DEL on C: (FAT) failed"
+
+send "COPY CONFIG.TXT \mmc0p2\CONFIG.CPY"
+wait_log "bytes copied /CONFIG.TXT -> /mmc0p2/CONFIG.CPY" 15 \
+    || fail "COPY onto the ext4 partition failed"
+send "TYPE \mmc0p2\CONFIG.CPY"
+wait_log "arm_64bit=1" 15 || fail "ext4 readback of the copy failed"
+send "DEL \mmc0p2\CONFIG.CPY"
+wait_log "Deleted /mmc0p2/CONFIG.CPY" 15 || fail "DEL on ext4 failed"
+
+send "MD \mmc0p2\DOCS2"
+wait_log "Directory created /mmc0p2/DOCS2" 15 || fail "MD on ext4 failed"
+send "RD \mmc0p2\DOCS2"
+wait_log "Deleted /mmc0p2/DOCS2" 15 || fail "RD on ext4 failed"
 
 # Anything panic-shaped that arrived at any point is a failure even if a
 # later wait matched.
@@ -84,5 +108,5 @@ if grep -aqE "PANIC|Bad command or file name" "$LOG"; then
     fail "serial log contains PANIC/Bad command"
 fi
 
-echo "boot-rpi: PASS - prompt mounted C: (FAT boot) and \\mmc0p2 (ext4), DIR/TYPE verified on both"
+echo "boot-rpi: PASS - prompt mounted C: (FAT boot) and \mmc0p2 (ext4), DIR/TYPE and the COPY/DEL/MD/RD write path verified on both volumes"
 exit 0
