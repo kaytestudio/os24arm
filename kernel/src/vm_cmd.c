@@ -111,10 +111,11 @@ static void vm_dump_gprs(struct vm *vm)
 }
 
 /* The saved EL1 system-register bank at the sys doorbell exit: the
- * fifteen registers the sys guest filled, in its index order, plus the
- * PC of the doorbell store itself - complete_mmio hasn't stepped it
- * yet. The smoke pairs that pc with the guest's own announcement of
- * the same address. */
+ * twelve registers the sys guest fills (AMAIR/AFSR0/AFSR1 are absent:
+ * implementation-defined, QEMU's TCG doesn't retain their writes), in
+ * its index order, plus the PC of the doorbell store itself -
+ * complete_mmio hasn't stepped it yet. The smoke pairs that pc with
+ * the guest's own announcement of the same address. */
 static void vm_dump_sysregs(struct vm *vm)
 {
     struct hyp_ctx *g = &vm->vcpu.hv.guest;
@@ -128,8 +129,6 @@ static void vm_dump_sysregs(struct vm *vm)
     put_hex64(g->sys[CTX_SYS_TPIDRRO_EL0]);
     uart_puts("\r\n  cntkctl_el1 = ");
     put_hex64(g->sys[CTX_SYS_CNTKCTL]);
-    uart_puts("\r\n  amair_el1 = ");
-    put_hex64(g->sys[CTX_SYS_AMAIR]);
     uart_puts("\r\n  par_el1 = ");
     put_hex64(g->sys[CTX_SYS_PAR]);
     uart_puts("\r\n  mdscr_el1 = ");
@@ -142,10 +141,6 @@ static void vm_dump_sysregs(struct vm *vm)
     put_hex64(g->sys[CTX_SYS_FAR]);
     uart_puts("\r\n  contextidr_el1 = ");
     put_hex64(g->sys[CTX_SYS_CONTEXTIDR]);
-    uart_puts("\r\n  afsr0_el1 = ");
-    put_hex64(g->sys[CTX_SYS_AFSR0]);
-    uart_puts("\r\n  afsr1_el1 = ");
-    put_hex64(g->sys[CTX_SYS_AFSR1]);
     uart_puts("\r\n  spsr_el1 = ");
     put_hex64(g->sys[CTX_SYS_SPSR]);
     uart_puts("\r\n  esr_el1 = ");

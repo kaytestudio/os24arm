@@ -197,12 +197,12 @@ if [ "$MODE" = el2 ]; then
     wait_for "GPR check: 31/31" 60 || fail
     wait_for "[VM] regs guest done" 60 || fail
 
-    # The EL1 system-register half: same doorbell shape - fill fifteen
+    # The EL1 system-register half: same doorbell shape - fill twelve
     # writable-but-inert EL1 sysregs, exit, the host dumps the saved
     # bank, the guest verifies everything came back.
     printf 'VM SYS\r' >&3
     wait_for "guest system registers at the doorbell exit" 60 || fail
-    wait_for "Sysreg check: 15/15" 60 || fail
+    wait_for "Sysreg check: 12/12" 60 || fail
     wait_for "[VM] sys guest done" 60 || fail
 
     # No display device and no handoff on this boot: the report says so.
@@ -265,18 +265,15 @@ if [ "$MODE" = el2 ]; then
     check "  tpidr_el0 = 0x5359000000000002"
     check "  tpidrro_el0 = 0x5359000000000003"
     check "  cntkctl_el1 = 0x5359000000000004"
-    check "  amair_el1 = 0x5359000000000005"
-    check "  par_el1 = 0x5359000000000006"
-    check "  mdscr_el1 = 0x5359000000000007"
-    check "  sp_el0 = 0x5359000000000008"
-    check "  elr_el1 = 0x5359000000000009"
-    check "  far_el1 = 0x535900000000000A"
-    check "  contextidr_el1 = 0x000000005359000B"
-    check "  afsr0_el1 = 0x000000005359000C"
-    check "  afsr1_el1 = 0x000000005359000D"
+    check "  par_el1 = 0x5359000000000005"
+    check "  mdscr_el1 = 0x5359000000000006"
+    check "  sp_el0 = 0x5359000000000007"
+    check "  elr_el1 = 0x5359000000000008"
+    check "  far_el1 = 0x5359000000000009"
+    check "  contextidr_el1 = 0x000000005359000A"
     check "  spsr_el1 = 0x00000000000003C5"
-    check "  esr_el1 = 0x000000005359000F"
-    check "Sysreg check: 15/15 registers intact"
+    check "  esr_el1 = 0x000000005359000C"
+    check "Sysreg check: 12/12 registers intact"
     check "[VM] sys guest done"
     check "Display: none (no display device)"
     check "Mode: 1024x768 @ 32 bpp, scale x1 (DPI: 96 DPI fallback)"

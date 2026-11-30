@@ -5,27 +5,29 @@
  * VM REGS checks what the switch carries for the GPRs, VM VEC for the
  * vector state; this one does the EL1 system-register bank
  * (save_sysregs/restore_sysregs switch it on every entry/exit, and
- * nothing asserts what arrives). Fifteen writable-but-inert registers
+ * nothing asserts what arrives). Twelve writable-but-inert registers
  * get a tagged value - top half 0x5359 ("SY"), low half the register's
  * index - then a doorbell store to an IPA no device claims (its own,
  * distinct from the regs guest's): the host dumps the saved bank
  * instead of stopping the guest, steps the PC, and the guest verifies
  * every value after resuming.
  *
- * Register choices: TPIDR_EL1/EL0/TPIDRRO_EL0, CNTKCTL_EL1, AMAIR_EL1,
- * PAR_EL1, MDSCR_EL1, SP_EL0, ELR_EL1, FAR_EL1, CONTEXTIDR_EL1,
- * AFSR0/AFSR1_EL1, SPSR_EL1 (a real EL1h|DAIF-masked value, 0x3C5 -
- * data only, no eret consumes it), ESR_EL1. Deliberately absent:
- * CSSELR_EL1 (RES0 bits are masked on write, so the stored value is
- * implementation-defined and cannot be content-checked portably), and
- * the functional set - SCTLR/TTBR/TCR/MAIR/VBAR - which this guest
- * needs or whose contents gate the MMU.
+ * Register choices: TPIDR_EL1/EL0/TPIDRRO_EL0, CNTKCTL_EL1, PAR_EL1,
+ * MDSCR_EL1, SP_EL0, ELR_EL1, FAR_EL1, CONTEXTIDR_EL1, SPSR_EL1 (a
+ * real EL1h|DAIF-masked value, 0x3C5 - data only, no eret consumes
+ * it), ESR_EL1. Deliberately absent: AMAIR_EL1 and AFSR0/AFSR1_EL1 -
+ * implementation-defined registers whose writes QEMU's TCG does not
+ * retain (the guest read AMAIR back as 0 and the host's saved AFSR0/1
+ * dumped 0: the first CI run caught it), so they are not
+ * content-checkable on this platform - the same reasoning that
+ * excludes CSSELR_EL1 (RES0 bits masked on write); and the functional
+ * set - SCTLR/TTBR/TCR/MAIR/VBAR - which this guest needs or whose
+ * contents gate the MMU.
  *
  * Index -> register (the host dump names them in the same order):
- * 1 tpidr_el1   2 tpidr_el0   3 tpidrro_el0  4 cntkctl_el1  5 amair_el1
- * 6 par_el1     7 mdscr_el1   8 sp_el0       9 elr_el1     10 far_el1
- * 11 contextidr_el1           12 afsr0_el1  13 afsr1_el1   14 spsr_el1
- * 15 esr_el1
+ * 1 tpidr_el1   2 tpidr_el0   3 tpidrro_el0  4 cntkctl_el1  5 par_el1
+ * 6 mdscr_el1   7 sp_el0      8 elr_el1      9 far_el1
+ * 10 contextidr_el1           11 spsr_el1   12 esr_el1
  *
  * Unlike the regs guest, the helpers may clobber GPRs freely: the GPR
  * half is VM REGS's job, so bl is allowed outside the verify macros
@@ -96,18 +98,15 @@ guest_main:
     SYS_FILL64(tpidr_el0, #0x2)
     SYS_FILL64(tpidrro_el0, #0x3)
     SYS_FILL64(cntkctl_el1, #0x4)
-    SYS_FILL64(amair_el1, #0x5)
-    SYS_FILL64(par_el1, #0x6)
-    SYS_FILL64(mdscr_el1, #0x7)
-    SYS_FILL64(sp_el0, #0x8)
-    SYS_FILL64(elr_el1, #0x9)
-    SYS_FILL64(far_el1, #0xA)
-    SYS_FILL32(contextidr_el1, #0xB)
-    SYS_FILL32(afsr0_el1, #0xC)
-    SYS_FILL32(afsr1_el1, #0xD)
-    movz    x1, #0x3C5              /* SPSR: EL1h, DAIF masked (index 14) */
+    SYS_FILL64(par_el1, #0x5)
+    SYS_FILL64(mdscr_el1, #0x6)
+    SYS_FILL64(sp_el0, #0x7)
+    SYS_FILL64(elr_el1, #0x8)
+    SYS_FILL64(far_el1, #0x9)
+    SYS_FILL32(contextidr_el1, #0xA)
+    movz    x1, #0x3C5              /* SPSR: EL1h, DAIF masked (index 11) */
     msr     spsr_el1, x1
-    SYS_FILL32(esr_el1, #0xF)
+    SYS_FILL32(esr_el1, #0xC)
 
     movz    x20, #0xD00D, lsl #16
     add     x20, x20, #0x1000       /* the sys doorbell, not the regs one */
@@ -119,23 +118,20 @@ doorbell_here:
     SYS_CHECK64(tpidr_el0, #0x2)
     SYS_CHECK64(tpidrro_el0, #0x3)
     SYS_CHECK64(cntkctl_el1, #0x4)
-    SYS_CHECK64(amair_el1, #0x5)
-    SYS_CHECK64(par_el1, #0x6)
-    SYS_CHECK64(mdscr_el1, #0x7)
-    SYS_CHECK64(sp_el0, #0x8)
-    SYS_CHECK64(elr_el1, #0x9)
-    SYS_CHECK64(far_el1, #0xA)
-    SYS_CHECK32(contextidr_el1, #0xB)
-    SYS_CHECK32(afsr0_el1, #0xC)
-    SYS_CHECK32(afsr1_el1, #0xD)
+    SYS_CHECK64(par_el1, #0x5)
+    SYS_CHECK64(mdscr_el1, #0x6)
+    SYS_CHECK64(sp_el0, #0x7)
+    SYS_CHECK64(elr_el1, #0x8)
+    SYS_CHECK64(far_el1, #0x9)
+    SYS_CHECK32(contextidr_el1, #0xA)
     mrs     x1, spsr_el1
     movz    x2, #0x3C5
     cmp     x1, x2
     b.eq    1f
     mov     x10, x1
-    movz    x9, #0xE
+    movz    x9, #0xB
     b       sys_bad
-1:  SYS_CHECK32(esr_el1, #0xF)
+1:  SYS_CHECK32(esr_el1, #0xC)
 
     movz    x20, #0x0900, lsl #16   /* the PL011 back, for the report */
     adr     x1, msg_ok
@@ -202,11 +198,11 @@ put_dec2:
     ret
 
 msg_fill:
-    .asciz  "  Sysregs guest: 15 EL1 system registers, tag 0x5359 + index\r\n"
+    .asciz  "  Sysregs guest: 12 EL1 system registers, tag 0x5359 + index\r\n"
 msg_at:
     .asciz  "  sys doorbell will be at PC 0x"
 msg_ok:
-    .asciz  "  Sysreg check: 15/15 registers intact\r\n"
+    .asciz  "  Sysreg check: 12/12 registers intact\r\n"
 msg_bad_reg:
     .asciz  "  MISMATCH sys"
 msg_bad_got:
