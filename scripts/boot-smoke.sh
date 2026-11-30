@@ -205,6 +205,15 @@ if [ "$MODE" = el2 ]; then
     wait_for "Sysreg check: 12/12" 60 || fail
     wait_for "[VM] sys guest done" 60 || fail
 
+    # Steady state: 100 doorbell round trips with everything verified
+    # each round - the switch must not degrade across repeated cycles
+    # (context slots reused, the MMIO-completion machinery cycling,
+    # state leaking from the previous round - x0/x1 carry the round
+    # number, so round 2 catches a leak).
+    printf 'VM SOAK\r' >&3
+    wait_for "Soak: 100/100" 120 || fail
+    wait_for "[VM] soak guest done" 60 || fail
+
     # No display device and no handoff on this boot: the report says so.
     printf 'DISPLAY\r' >&3
     wait_for "Display: none" 60 || fail
@@ -275,6 +284,8 @@ if [ "$MODE" = el2 ]; then
     check "  esr_el1 = 0x000000005359000C"
     check "Sysreg check: 12/12 registers intact"
     check "[VM] sys guest done"
+    check "Soak: 100/100 doorbell round trips intact"
+    check "[VM] soak guest done"
     check "Display: none (no display device)"
     check "Mode: 1024x768 @ 32 bpp, scale x1 (DPI: 96 DPI fallback)"
 
