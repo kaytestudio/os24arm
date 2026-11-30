@@ -102,8 +102,9 @@ guest_main:
 
     FOR_X_PREEMPT(PRE_FILL)
 
-    /* GIC + virtual timer, 10 ms ticks - the VM VEC guest's shape,
-     * minus the UART prints in the handler (silent ticks). */
+    /* GIC + virtual timer, 100 ms ticks - the VM VEC guest's shape,
+     * minus the per-tick UART prints (this guest prints every tick
+     * anyway, zero-padded, so a stall is visible in the console). */
     movz    x9, #0x0800, lsl #16    /* GICD */
     mov     w0, #1
     str     w0, [x9]                /* GICD_CTLR */
@@ -115,8 +116,12 @@ guest_main:
     str     w0, [x23]               /* GICC_CTLR */
 
     mrs     x24, cntfrq_el0
-    mov     x0, #100
-    udiv    x24, x24, x0            /* 10 ms */
+    mov     x0, #10
+    udiv    x24, x24, x0            /* 100 ms - the interval every guest
+                                     * that ever ticked uses; at 10ms
+                                     * (== the host slice) not one tick
+                                     * was ever delivered and the guest
+                                     * spun silently for the whole wait */
     msr     cntv_tval_el0, x24
     mov     x0, #1                  /* ENABLE, not IMASK */
     msr     cntv_ctl_el0, x0
