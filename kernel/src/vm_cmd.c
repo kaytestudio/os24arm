@@ -40,6 +40,10 @@ extern const uint8_t vm_guest_regs_end[];
 extern const uint8_t vm_guest_sys_start[];
 extern const uint8_t vm_guest_sys_end[];
 
+/* Built-in soak guest (vm_guest_soak.S) */
+extern const uint8_t vm_guest_soak_start[];
+extern const uint8_t vm_guest_soak_end[];
+
 #define TEST_RAM_IPA   0x40000000UL
 #define TEST_RAM_SIZE  (2UL * 1024 * 1024)
 #define GUEST_UART     0x09000000UL   /* same spot as on the virt board */
@@ -51,6 +55,7 @@ extern const uint8_t vm_guest_sys_end[];
  * (complete_mmio steps the PC) and the guest resumes verifying. */
 #define REGS_DOORBELL_IPA 0xD00D0000UL
 #define SYS_DOORBELL_IPA  0xD00D1000UL
+#define SOAK_DOORBELL_IPA 0xD00D2000UL
 
 static struct vm test_vm;
 static struct vm_pl011 test_uart;
@@ -171,6 +176,9 @@ static void vm_loop(struct vm *vm, struct vm_pl011 *uart)
                 vm_dump_sysregs(vm);
                 continue;
             }
+            if (run->mmio.phys_addr == SOAK_DOORBELL_IPA && run->mmio.is_write)
+                continue;   /* the soak guest: silent doorbell, it verifies
+                             * each round itself - 100 dumps would flood */
             if (vm_pl011_mmio(uart, run) == 0)
                 continue;
             uart_puts("\r\n[VM] guest stopped: access to unmapped address ");
@@ -324,6 +332,26 @@ static void cmd_vm_sys(void)
     uart_puts("[VM] sys guest done\r\n");
 }
 
+static void cmd_vm_soak(void)
+{
+    struct vm *vm = &test_vm;
+    size_t len = (size_t)(vm_guest_soak_end - vm_guest_soak_start);
+
+    if (vm_create(vm, TEST_RAM_IPA, TEST_RAM_SIZE) != 0 ||
+        vm_load(vm, TEST_RAM_IPA, vm_guest_soak_start, len) != 0) {
+        uart_puts("[VM] could not set up the soak guest\r\n");
+        return;
+    }
+    vm_set_entry(vm, TEST_RAM_IPA);
+    vm_pl011_init(&test_uart, vm, GUEST_UART, VGIC_IRQ_UART);
+
+    uart_puts("[VM] soak guest: 100 doorbell round trips - the switch must not degrade\r\n");
+    vm_loop(vm, &test_uart);
+    /* Unique to this guest (like the other guests' markers): the smoke
+     * waits on it before typing the next command. */
+    uart_puts("[VM] soak guest done\r\n");
+}
+
 void vm_print_status(void)
 {
     uart_puts("Hypervisor: ");
@@ -377,6 +405,12 @@ void cmd_vm(int argc, char **argv)
             return;
         }
         cmd_vm_sys();
+    } else if (strcmp(argv[1], "SOAK") == 0) {
+        if (!hyp_available()) {
+            vm_print_status();
+            return;
+        }
+        cmd_vm_soak();
     } else {
         uart_puts("Usage: VM [STATUS]  - show hypervisor state\r\n");
         uart_puts("       VM TEST      - boot the built-in test guest (Ctrl-] stops it)\r\n");
@@ -385,5 +419,6 @@ void cmd_vm(int argc, char **argv)
         uart_puts("       VM VEC       - verify the vector state survives preemption\r\n");
         uart_puts("       VM REGS      - verify the GPR state survives the switch\r\n");
         uart_puts("       VM SYS       - verify the EL1 system registers survive the switch\r\n");
+        uart_puts("       VM SOAK      - 100 doorbell round trips, verified each time\r\n");
     }
 }
