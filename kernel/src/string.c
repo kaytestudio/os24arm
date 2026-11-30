@@ -158,6 +158,19 @@ char* strchr(const char *str, int c)
     return (c == '\0') ? (char *)str : NULL;
 }
 
+char* strrchr(const char *str, int c)
+{
+    /* Scan to the NUL first, then walk back - the string can be long and
+     * the last match near its start. */
+    const char *end = str;
+    while (*end) end++;
+    while (end >= str) {
+        if (*end == (char)c) return (char *)end;
+        end--;
+    }
+    return NULL;
+}
+
 void* memmove(void *dst, const void *src, size_t n)
 {
     unsigned char *d = (unsigned char *)dst;
