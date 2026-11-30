@@ -47,10 +47,15 @@ jobs:
       - name: Build kernel8.img
         run: ci/scripts/build-rpi.sh build-rpi
 
+      - name: Pack the SD card image
+        run: cmake --build build-rpi --target sdcard
+
       - uses: actions/upload-artifact@v6
         with:
           name: os24arm-rpi3
-          path: build-rpi/kernel8.img
+          path: |
+            build-rpi/kernel8.img
+            build-rpi/os2warp-rpi3.img
           if-no-files-found: error
 
   beagle-images:

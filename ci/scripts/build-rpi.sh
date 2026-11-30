@@ -22,7 +22,16 @@ cmake -S "${REPO_ROOT}" -B "${BUILD_DIR}" \
     -DCMAKE_ASM_COMPILER="${CC}"
 
 echo "==> Building kernel8.img"
-cmake --build "${BUILD_DIR}" --target kernel8.img -j"${NPROC}"
+# The compile errors go to ::error:: annotations (newest first, so the last
+# errors win the ~10 GitHub keeps and are the first served): the job log is
+# not reachable in some debugging setups, the annotations always are.
+LOG="$(mktemp)"
+if ! cmake --build "${BUILD_DIR}" --target kernel8.img -j"${NPROC}" 2>&1 | tee "${LOG}"; then
+    grep -iE "error:|undefined symbol|undefined reference" "${LOG}" \
+        | tail -10 | tac \
+        | while IFS= read -r line; do printf '::error::%.300s\n' "$line"; done
+    exit 1
+fi
 
 echo ""
 echo "Kernel image: ${BUILD_DIR}/kernel8.img"

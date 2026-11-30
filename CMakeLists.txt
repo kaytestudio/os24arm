@@ -1238,7 +1238,7 @@ if(TARGET_PLATFORM STREQUAL "RPI3")
                 COMMAND ${CMAKE_BINARY_DIR}/create_sdcard.sh ${CMAKE_BINARY_DIR} ${CMAKE_SOURCE_DIR}
                 DEPENDS kernel8.img
                 WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
-                COMMENT "Preparing SD card files for Raspberry Pi 3+"
+                COMMENT "Building the Raspberry Pi 3+ SD card image (os2warp-rpi3.img)"
         )
     endif()
 endif()

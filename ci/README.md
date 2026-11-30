@@ -11,7 +11,9 @@ repo root). Both run the scripts here:
   (`os2warp-arm64.iso`, via CMake's `iso` target and `scripts/build_iso.sh`
   at the repo root). The ISO doesn't boot by itself: there's no EFI loader.
 - `scripts/build-rpi.sh [build-dir]`: configures and builds the
-  Raspberry Pi 3+ kernel image (`kernel8.img`).
+  Raspberry Pi 3+ kernel image (`kernel8.img`). The CI job then runs the
+  `sdcard` target, which packs `os2warp-rpi3.img` (flashable SD card
+  image) alongside it.
 - `scripts/build-beagle.sh <BBB|BEAGLEV_AHEAD|QEMU_RISCV> [build-dir]`:
   configures and builds the BeagleBone Black (`os2warp-bbb.img`) or
   BeagleV-Ahead (`os2warp-beaglev-ahead.img`) kernel image, plus the
