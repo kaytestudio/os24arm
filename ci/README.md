@@ -14,6 +14,12 @@ repo root). Both run the scripts here:
   Raspberry Pi 3+ kernel image (`kernel8.img`). The CI job then runs the
   `sdcard` target, which packs `os2warp-rpi3.img` (flashable SD card
   image) alongside it.
+- `scripts/boot-rpi.sh <kernel8.img> <os2warp-rpi3.img>`: boots the Pi
+  kernel in QEMU's raspi3b with the packed card image and asserts over
+  the serial line that the shell mounts the boot FAT partition as C: and
+  the ext4 partition, then reads files from both (DIR/TYPE). Runs in the
+  GitHub Actions rpi3 job; failures dump the serial tail as check
+  annotations.
 - `scripts/build-beagle.sh <BBB|BEAGLEV_AHEAD|QEMU_RISCV> [build-dir]`:
   configures and builds the BeagleBone Black (`os2warp-bbb.img`) or
   BeagleV-Ahead (`os2warp-beaglev-ahead.img`) kernel image, plus the
