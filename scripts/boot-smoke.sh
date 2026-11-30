@@ -197,6 +197,14 @@ if [ "$MODE" = el2 ]; then
     wait_for "GPR check: 31/31" 60 || fail
     wait_for "[VM] regs guest done" 60 || fail
 
+    # The EL1 system-register half: same doorbell shape - fill twelve
+    # writable-but-inert EL1 sysregs, exit, the host dumps the saved
+    # bank, the guest verifies everything came back.
+    printf 'VM SYS\r' >&3
+    wait_for "guest system registers at the doorbell exit" 60 || fail
+    wait_for "Sysreg check: 12/12" 60 || fail
+    wait_for "[VM] sys guest done" 60 || fail
+
     # No display device and no handoff on this boot: the report says so.
     printf 'DISPLAY\r' >&3
     wait_for "Display: none" 60 || fail
@@ -253,6 +261,20 @@ if [ "$MODE" = el2 ]; then
     check "  sp = 0x0000000040200000"
     check "GPR check: 31/31 registers intact"
     check "[VM] regs guest done"
+    check "  tpidr_el1 = 0x5359000000000001"
+    check "  tpidr_el0 = 0x5359000000000002"
+    check "  tpidrro_el0 = 0x5359000000000003"
+    check "  cntkctl_el1 = 0x5359000000000004"
+    check "  par_el1 = 0x5359000000000005"
+    check "  mdscr_el1 = 0x5359000000000006"
+    check "  sp_el0 = 0x5359000000000007"
+    check "  elr_el1 = 0x5359000000000008"
+    check "  far_el1 = 0x5359000000000009"
+    check "  contextidr_el1 = 0x000000005359000A"
+    check "  spsr_el1 = 0x00000000000003C5"
+    check "  esr_el1 = 0x000000005359000C"
+    check "Sysreg check: 12/12 registers intact"
+    check "[VM] sys guest done"
     check "Display: none (no display device)"
     check "Mode: 1024x768 @ 32 bpp, scale x1 (DPI: 96 DPI fallback)"
 
@@ -279,13 +301,23 @@ if [ "$MODE" = el2 ]; then
     fi
     # The regs guest: the pc the host dumped at the doorbell exit (the
     # un-stepped store) must be the store's own announced address.
-    regs_expected=$(grep -a "doorbell will be at PC" "$LOG" | tail -1 | sed 's/.*PC 0x\([0-9A-F]*\).*/\1/')
+    # Anchored forms: the sys guest's lines start "  sys doorbell ..."
+    # and "  doorbell pc", which must not match these greps.
+    regs_expected=$(grep -a "^  doorbell will be at PC" "$LOG" | tail -1 | sed 's/.*PC 0x\([0-9A-F]*\).*/\1/')
     regs_reported=$(grep -a "^  pc = 0x" "$LOG" | tail -1 | sed 's/.*pc = 0x\([0-9A-F]*\).*/\1/')
     if [ -n "$regs_expected" ] && [ "$regs_expected" = "$regs_reported" ]; then
         echo "  ok   doorbell PC attributed exactly ($regs_expected)"
     else
         echo "  FAIL doorbell PC: guest announced '$regs_expected', host dumped '$regs_reported'"; STATUS=1
         printf '::error::doorbell PC mismatch: guest announced %s, host dumped %s\n' "$regs_expected" "$regs_reported"
+    fi
+    sys_expected=$(grep -a "^  sys doorbell will be at PC" "$LOG" | tail -1 | sed 's/.*PC 0x\([0-9A-F]*\).*/\1/')
+    sys_reported=$(grep -a "^  doorbell pc = 0x" "$LOG" | tail -1 | sed 's/.*pc = 0x\([0-9A-F]*\).*/\1/')
+    if [ -n "$sys_expected" ] && [ "$sys_expected" = "$sys_reported" ]; then
+        echo "  ok   sys doorbell PC attributed exactly ($sys_expected)"
+    else
+        echo "  FAIL sys doorbell PC: guest announced '$sys_expected', host dumped '$sys_reported'"; STATUS=1
+        printf '::error::sys doorbell PC mismatch: guest announced %s, host dumped %s\n' "$sys_expected" "$sys_reported"
     fi
 elif [ "$MODE" = fwfb ] || [ "$MODE" = fwfb-nogpu ]; then
     # The firmware handoff: the node's mode was found, the buffer

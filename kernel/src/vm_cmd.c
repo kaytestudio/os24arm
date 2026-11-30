@@ -36,6 +36,10 @@ extern const uint8_t vm_guest_vec_end[];
 extern const uint8_t vm_guest_regs_start[];
 extern const uint8_t vm_guest_regs_end[];
 
+/* Built-in system-register-integrity guest (vm_guest_sys.S) */
+extern const uint8_t vm_guest_sys_start[];
+extern const uint8_t vm_guest_sys_end[];
+
 #define TEST_RAM_IPA   0x40000000UL
 #define TEST_RAM_SIZE  (2UL * 1024 * 1024)
 #define GUEST_UART     0x09000000UL   /* same spot as on the virt board */
@@ -46,6 +50,7 @@ extern const uint8_t vm_guest_regs_end[];
  * stopping the guest - the next vcpu_run() completes the exit
  * (complete_mmio steps the PC) and the guest resumes verifying. */
 #define REGS_DOORBELL_IPA 0xD00D0000UL
+#define SYS_DOORBELL_IPA  0xD00D1000UL
 
 static struct vm test_vm;
 static struct vm_pl011 test_uart;
@@ -105,6 +110,46 @@ static void vm_dump_gprs(struct vm *vm)
     uart_puts("\r\n");
 }
 
+/* The saved EL1 system-register bank at the sys doorbell exit: the
+ * twelve registers the sys guest fills (AMAIR/AFSR0/AFSR1 are absent:
+ * implementation-defined, QEMU's TCG doesn't retain their writes), in
+ * its index order, plus the PC of the doorbell store itself -
+ * complete_mmio hasn't stepped it yet. The smoke pairs that pc with
+ * the guest's own announcement of the same address. */
+static void vm_dump_sysregs(struct vm *vm)
+{
+    struct hyp_ctx *g = &vm->vcpu.hv.guest;
+
+    uart_puts("[VM] guest system registers at the doorbell exit:\r\n");
+    uart_puts("  tpidr_el1 = ");
+    put_hex64(g->sys[CTX_SYS_TPIDR_EL1]);
+    uart_puts("\r\n  tpidr_el0 = ");
+    put_hex64(g->sys[CTX_SYS_TPIDR_EL0]);
+    uart_puts("\r\n  tpidrro_el0 = ");
+    put_hex64(g->sys[CTX_SYS_TPIDRRO_EL0]);
+    uart_puts("\r\n  cntkctl_el1 = ");
+    put_hex64(g->sys[CTX_SYS_CNTKCTL]);
+    uart_puts("\r\n  par_el1 = ");
+    put_hex64(g->sys[CTX_SYS_PAR]);
+    uart_puts("\r\n  mdscr_el1 = ");
+    put_hex64(g->sys[CTX_SYS_MDSCR]);
+    uart_puts("\r\n  sp_el0 = ");
+    put_hex64(g->sys[CTX_SYS_SP_EL0]);
+    uart_puts("\r\n  elr_el1 = ");
+    put_hex64(g->sys[CTX_SYS_ELR]);
+    uart_puts("\r\n  far_el1 = ");
+    put_hex64(g->sys[CTX_SYS_FAR]);
+    uart_puts("\r\n  contextidr_el1 = ");
+    put_hex64(g->sys[CTX_SYS_CONTEXTIDR]);
+    uart_puts("\r\n  spsr_el1 = ");
+    put_hex64(g->sys[CTX_SYS_SPSR]);
+    uart_puts("\r\n  esr_el1 = ");
+    put_hex64(g->sys[CTX_SYS_ESR]);
+    uart_puts("\r\n  doorbell pc = ");
+    put_hex64(g->pc);
+    uart_puts("\r\n");
+}
+
 static void vm_loop(struct vm *vm, struct vm_pl011 *uart)
 {
     struct vm_stats st = {0};
@@ -120,6 +165,10 @@ static void vm_loop(struct vm *vm, struct vm_pl011 *uart)
             st.mmio++;
             if (run->mmio.phys_addr == REGS_DOORBELL_IPA && run->mmio.is_write) {
                 vm_dump_gprs(vm);
+                continue;
+            }
+            if (run->mmio.phys_addr == SYS_DOORBELL_IPA && run->mmio.is_write) {
+                vm_dump_sysregs(vm);
                 continue;
             }
             if (vm_pl011_mmio(uart, run) == 0)
@@ -255,6 +304,26 @@ static void cmd_vm_regs(void)
     uart_puts("[VM] regs guest done\r\n");
 }
 
+static void cmd_vm_sys(void)
+{
+    struct vm *vm = &test_vm;
+    size_t len = (size_t)(vm_guest_sys_end - vm_guest_sys_start);
+
+    if (vm_create(vm, TEST_RAM_IPA, TEST_RAM_SIZE) != 0 ||
+        vm_load(vm, TEST_RAM_IPA, vm_guest_sys_start, len) != 0) {
+        uart_puts("[VM] could not set up the sysregs guest\r\n");
+        return;
+    }
+    vm_set_entry(vm, TEST_RAM_IPA);
+    vm_pl011_init(&test_uart, vm, GUEST_UART, VGIC_IRQ_UART);
+
+    uart_puts("[VM] sysregs guest: fill, doorbell, verify - the switch must carry the system registers too\r\n");
+    vm_loop(vm, &test_uart);
+    /* Unique to this guest (like the other guests' markers): the smoke
+     * waits on it before typing the next command. */
+    uart_puts("[VM] sys guest done\r\n");
+}
+
 void vm_print_status(void)
 {
     uart_puts("Hypervisor: ");
@@ -302,6 +371,12 @@ void cmd_vm(int argc, char **argv)
             return;
         }
         cmd_vm_regs();
+    } else if (strcmp(argv[1], "SYS") == 0) {
+        if (!hyp_available()) {
+            vm_print_status();
+            return;
+        }
+        cmd_vm_sys();
     } else {
         uart_puts("Usage: VM [STATUS]  - show hypervisor state\r\n");
         uart_puts("       VM TEST      - boot the built-in test guest (Ctrl-] stops it)\r\n");
@@ -309,5 +384,6 @@ void cmd_vm(int argc, char **argv)
         uart_puts("       VM FAULT FP  - the same, with a SIMD store (no syndrome decode)\r\n");
         uart_puts("       VM VEC       - verify the vector state survives preemption\r\n");
         uart_puts("       VM REGS      - verify the GPR state survives the switch\r\n");
+        uart_puts("       VM SYS       - verify the EL1 system registers survive the switch\r\n");
     }
 }
