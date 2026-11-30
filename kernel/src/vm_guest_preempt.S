@@ -129,9 +129,49 @@ guest_main:
     adr     x1, msg_armed
     bl      puts
 
-1:  cmp     x21, #TICKS             /* only the preemption path ends this */
-    b.lo    1b
-    msr     cntv_ctl_el0, xzr       /* timer off before the verify */
+    /* Spin until 40 ticks - and, because not one tick was ever
+     * delivered to this guest while every other guest's ticks work,
+     * poll every 10s and print what the guest itself sees: the
+     * timer's own ISTATUS and the vGIC's IAR. ISTATUS stuck at 0 =
+     * the timer never expired; IAR = 0x1B = the vGIC holds the tick
+     * and the delivery (HCR_VI) is what's broken; IAR spurious = the
+     * guest's enable state is. The poll's IAR read consumes a pending
+     * tick, so it EOIs it back without counting - only the real
+     * handler advances the count. */
+    movz    x1, #100
+    mul     x0, x24, x1             /* poll period: 10s */
+1:  cmp     x21, #TICKS
+    b.hs    9f
+    mrs     x1, cntpct_el0
+    add     x1, x1, x0
+2:  mrs     x0, cntpct_el0
+    cmp     x0, x1
+    b.lo    2b
+    sub     sp, sp, #48
+    stp     x0, x1, [sp]
+    stp     x2, x3, [sp, #16]
+    stp     x29, x30, [sp, #32]
+    adr     x1, msg_poll
+    bl      puts
+    mrs     x1, cntv_ctl_el0
+    bl      put_hex64
+    adr     x1, msg_poll_iar
+    bl      puts
+    ldr     w1, [x23, #GICC_IAR]
+    and     x1, x1, #0x3FF
+    bl      put_hex64
+    adr     x1, msg_crlf
+    bl      puts
+    cmp     x1, #IRQ_VTIMER
+    b.ne    4f
+    movz    x1, #IRQ_VTIMER
+    str     w1, [x23, #GICC_EOIR]   /* give the polled tick back */
+4:  ldp     x29, x30, [sp, #32]
+    ldp     x2, x3, [sp, #16]
+    ldp     x0, x1, [sp]
+    add     sp, sp, #48
+    b       1b
+9:  msr     cntv_ctl_el0, xzr       /* timer off before the verify */
 
     /* Verify: counter register and RAM copy first (x0/x1 scratch),
      * then the pattern, then sp. */
@@ -269,6 +309,10 @@ msg_fill:
     .asciz  "  Preempt soak guest: spinning through 40 vtimer ticks\r\n"
 msg_armed:
     .asciz  "  GIC + vtimer armed, spinning\r\n"
+msg_poll:
+    .asciz  "  poll ctl=0x"
+msg_poll_iar:
+    .asciz  " iar=0x"
 msg_tick:
     .asciz  "  preempt tick "
 msg_ok:
