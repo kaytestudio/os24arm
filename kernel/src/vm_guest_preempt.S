@@ -177,20 +177,17 @@ guest_irq:
     add     x1, x1, #1
     str     x1, [x22]
     mov     x21, x1
-    cmp     x1, #10
-    b.eq    2f
-    cmp     x1, #20
-    b.eq    2f
-    cmp     x1, #40
-    b.eq    2f
-    b       3f
-2:  adr     x1, msg_tick
+    /* Every tick, zero-padded: where the count stalls is the failing
+     * half of the mechanism. The padding also keeps these lines from
+     * matching the smoke's "tick 3"/"tick 6" checks (a bare 30 or 60
+     * would). */
+    adr     x1, msg_tick
     bl      puts
     mov     x1, x21
-    bl      put_dec2
+    bl      put_dec2p
     adr     x1, msg_crlf
     bl      puts
-3:  msr     cntv_tval_el0, x24      /* next deadline; drops the line now */
+    msr     cntv_tval_el0, x24      /* next deadline; drops the line now */
 1:  str     w0, [x23, #GICC_EOIR]
     ldp     x29, x30, [sp, #32]
     ldp     x2, x3, [sp, #16]
@@ -231,6 +228,18 @@ put_dec2:
     add     w3, w2, #'0'
     strb    w3, [x20]
 1:  add     w3, w1, #'0'
+    strb    w3, [x20]
+    ret
+
+/* Same, zero-padded to two digits - the tick lines must not contain
+ * "tick 3" or "tick 6", which the smoke asserts for the hello guest. */
+put_dec2p:
+    mov     x3, #10
+    udiv    x2, x1, x3              /* tens */
+    msub    x1, x2, x3, x1          /* ones */
+    add     w3, w2, #'0'
+    strb    w3, [x20]
+    add     w3, w1, #'0'
     strb    w3, [x20]
     ret
 
