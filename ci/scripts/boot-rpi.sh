@@ -16,17 +16,23 @@ LOG="$(mktemp)"
 FIFO="$(mktemp -u)"
 mkfifo "$FIFO"
 
-console_error() {
+fail() {
     # GitHub keeps only the first ~10 check-run annotations per job and
-    # serves them reversed - print newest first so the tail wins.
-    grep -aE "PANIC|Bad command|MISMATCH|not found|No card|not mounted" \
-        "$LOG" | tail -10 | tac \
-        | while IFS= read -r line; do printf '::error::%.300s\n' "$line"; done
-    echo "::error::boot-rpi failed: $1 (serial log:)"
-    tail -30 "$LOG"
+    # serves them reversed; GitHub's own exit-code annotation is newest.
+    # So: reason first, then the serial log's last lines as annotations -
+    # newest first - and say so plainly when QEMU wrote nothing at all.
+    echo "::error::boot-rpi failed: $1"
+    if [ -s "$LOG" ]; then
+        grep -aE "PANIC|Bad command|not found|No card" "$LOG" \
+            | tail -2 | tac \
+            | while IFS= read -r line; do printf '::error::hit| %.240s\n' "$line"; done
+        tail -6 "$LOG" | tac \
+            | while IFS= read -r line; do printf '::error::serial| %.240s\n' "$line"; done
+    else
+        echo "::error::serial log is EMPTY - the kernel produced no output at all"
+    fi
+    rm -f "$FIFO" "$LOG"; kill "$QPID" 2>/dev/null; wait 2>/dev/null; exit 1
 }
-
-fail() { console_error "$1"; rm -f "$FIFO" "$LOG"; kill "$QPID" 2>/dev/null; wait 2>/dev/null; exit 1; }
 
 # wait_log PATTERN TIMEOUT_S - poll the serial log for an extended grep
 wait_log() {
