@@ -32,7 +32,7 @@
 
 #define IRQ_VTIMER 27
 #define TICKS      40
-#define GICC_IAR   0x000
+#define GICC_IAR   0x00C
 #define GICC_EOIR  0x010
 
 .section ".rodata.vm_guest", "a"
