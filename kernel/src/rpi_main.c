@@ -358,9 +358,10 @@ static void resolve_path(const char *arg, char *out, unsigned out_size)
     }
     strncpy(out, "/", out_size - 1);
     out[out_size - 1] = '\0';
-    if (g_cwd[0] != '\0')
+    if (g_cwd[0] != '\0') {
         strncat(out, g_cwd, out_size - strlen(out) - 1);
-    strncat(out, "/", out_size - strlen(out) - 1);
+        strncat(out, "/", out_size - strlen(out) - 1);
+    }
     strncat(out, norm, out_size - strlen(out) - 1);
 }
 

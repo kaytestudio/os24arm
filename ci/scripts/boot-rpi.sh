@@ -81,7 +81,7 @@ wait_log "hard-disk partition" 15 || fail "TYPE did not read the ext4 file"
 # The write path: copy, read back, delete - on both volumes - and a
 # directory created and removed on ext4.
 send "COPY CONFIG.TXT COPYTEST.TXT"
-wait_log "bytes copied CONFIG.TXT -> COPYTEST.TXT" 15 \
+wait_log "bytes copied /CONFIG.TXT -> /COPYTEST.TXT" 15 \
     || fail "COPY onto C: (FAT) failed"
 send "TYPE COPYTEST.TXT"
 wait_log "arm_64bit=1" 15 || fail "FAT readback of the copy failed"
@@ -89,7 +89,7 @@ send "DEL COPYTEST.TXT"
 wait_log "Deleted /COPYTEST.TXT" 15 || fail "DEL on C: (FAT) failed"
 
 send "COPY CONFIG.TXT \mmc0p2\CONFIG.CPY"
-wait_log "bytes copied CONFIG.TXT -> /mmc0p2/CONFIG.CPY" 15 \
+wait_log "bytes copied /CONFIG.TXT -> /mmc0p2/CONFIG.CPY" 15 \
     || fail "COPY onto the ext4 partition failed"
 send "TYPE \mmc0p2\CONFIG.CPY"
 wait_log "arm_64bit=1" 15 || fail "ext4 readback of the copy failed"
