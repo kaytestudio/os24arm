@@ -32,10 +32,20 @@ extern const uint8_t vm_guest_fp_fault_end[];
 extern const uint8_t vm_guest_vec_start[];
 extern const uint8_t vm_guest_vec_end[];
 
+/* Built-in register-integrity guest (vm_guest_regs.S) */
+extern const uint8_t vm_guest_regs_start[];
+extern const uint8_t vm_guest_regs_end[];
+
 #define TEST_RAM_IPA   0x40000000UL
 #define TEST_RAM_SIZE  (2UL * 1024 * 1024)
 #define GUEST_UART     0x09000000UL   /* same spot as on the virt board */
 #define ESCAPE_CHAR    0x1D           /* Ctrl-] */
+
+/* The regs guest's doorbell (vm_guest_regs.S): an IPA no device
+ * claims. vm_loop answers it by dumping the saved context instead of
+ * stopping the guest - the next vcpu_run() completes the exit
+ * (complete_mmio steps the PC) and the guest resumes verifying. */
+#define REGS_DOORBELL_IPA 0xD00D0000UL
 
 static struct vm test_vm;
 static struct vm_pl011 test_uart;
@@ -73,6 +83,28 @@ struct vm_stats {
     uint32_t mmio, intr, idle;
 };
 
+/* The saved context at the doorbell exit: x0..x30 as the guest left
+ * them, the SP_EL1 the switch carries, and the PC of the doorbell store
+ * itself - complete_mmio hasn't stepped it yet. The smoke pairs the pc
+ * line with the guest's own announcement of the same address. */
+static void vm_dump_gprs(struct vm *vm)
+{
+    struct hyp_ctx *g = &vm->vcpu.hv.guest;
+
+    uart_puts("[VM] guest registers at the doorbell exit:\r\n");
+    for (unsigned i = 0; i <= 30; i++) {
+        uart_puts("  x");
+        kprintf("%u = ", i);
+        put_hex64(g->x[i]);
+        uart_puts("\r\n");
+    }
+    uart_puts("  sp = ");
+    put_hex64(g->sys[CTX_SYS_SP_EL1]);
+    uart_puts("\r\n  pc = ");
+    put_hex64(g->pc);
+    uart_puts("\r\n");
+}
+
 static void vm_loop(struct vm *vm, struct vm_pl011 *uart)
 {
     struct vm_stats st = {0};
@@ -86,6 +118,10 @@ static void vm_loop(struct vm *vm, struct vm_pl011 *uart)
         switch (run->reason) {
         case VM_EXIT_MMIO:
             st.mmio++;
+            if (run->mmio.phys_addr == REGS_DOORBELL_IPA && run->mmio.is_write) {
+                vm_dump_gprs(vm);
+                continue;
+            }
             if (vm_pl011_mmio(uart, run) == 0)
                 continue;
             uart_puts("\r\n[VM] guest stopped: access to unmapped address ");
@@ -199,6 +235,26 @@ static void cmd_vm_vec(void)
     uart_puts("[VM] vector guest done\r\n");
 }
 
+static void cmd_vm_regs(void)
+{
+    struct vm *vm = &test_vm;
+    size_t len = (size_t)(vm_guest_regs_end - vm_guest_regs_start);
+
+    if (vm_create(vm, TEST_RAM_IPA, TEST_RAM_SIZE) != 0 ||
+        vm_load(vm, TEST_RAM_IPA, vm_guest_regs_start, len) != 0) {
+        uart_puts("[VM] could not set up the regs guest\r\n");
+        return;
+    }
+    vm_set_entry(vm, TEST_RAM_IPA);
+    vm_pl011_init(&test_uart, vm, GUEST_UART, VGIC_IRQ_UART);
+
+    uart_puts("[VM] regs guest: fill, doorbell, verify - the switch must carry the GPRs too\r\n");
+    vm_loop(vm, &test_uart);
+    /* Unique to this guest (like cmd_vm_vec's marker): the smoke
+     * waits on it before typing the next command. */
+    uart_puts("[VM] regs guest done\r\n");
+}
+
 void vm_print_status(void)
 {
     uart_puts("Hypervisor: ");
@@ -240,11 +296,18 @@ void cmd_vm(int argc, char **argv)
             return;
         }
         cmd_vm_vec();
+    } else if (strcmp(argv[1], "REGS") == 0) {
+        if (!hyp_available()) {
+            vm_print_status();
+            return;
+        }
+        cmd_vm_regs();
     } else {
         uart_puts("Usage: VM [STATUS]  - show hypervisor state\r\n");
         uart_puts("       VM TEST      - boot the built-in test guest (Ctrl-] stops it)\r\n");
         uart_puts("       VM FAULT     - boot a guest that touches unmapped memory\r\n");
         uart_puts("       VM FAULT FP  - the same, with a SIMD store (no syndrome decode)\r\n");
         uart_puts("       VM VEC       - verify the vector state survives preemption\r\n");
+        uart_puts("       VM REGS      - verify the GPR state survives the switch\r\n");
     }
 }

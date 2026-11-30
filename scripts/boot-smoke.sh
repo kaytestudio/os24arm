@@ -188,6 +188,15 @@ if [ "$MODE" = el2 ]; then
     # and the shell never sees it.
     wait_for "[VM] vector guest done" 60 || fail
 
+    # The GPR half of what VM VEC does for the vector half: the guest
+    # fills x0..x30 and stores to a doorbell IPA; the host dumps the
+    # saved context instead of stopping it, steps the PC, and the
+    # guest verifies everything - SP included - came back.
+    printf 'VM REGS\r' >&3
+    wait_for "guest registers at the doorbell exit" 60 || fail
+    wait_for "GPR check: 31/31" 60 || fail
+    wait_for "[VM] regs guest done" 60 || fail
+
     # No display device and no handoff on this boot: the report says so.
     printf 'DISPLAY\r' >&3
     wait_for "Display: none" 60 || fail
@@ -238,6 +247,12 @@ if [ "$MODE" = el2 ]; then
     check "Vector check: 32/32 registers, FPCR, FPSR intact"
     check_not "MISMATCH"
     check "[VM] vector guest done"
+    check "  x1 = 0x0000000000000001"
+    check "  x20 = 0x00000000D00D0000"
+    check "  x30 = 0x000000000000001E"
+    check "  sp = 0x0000000040200000"
+    check "GPR check: 31/31 registers intact"
+    check "[VM] regs guest done"
     check "Display: none (no display device)"
     check "Mode: 1024x768 @ 32 bpp, scale x1 (DPI: 96 DPI fallback)"
 
@@ -261,6 +276,16 @@ if [ "$MODE" = el2 ]; then
     else
         echo "  FAIL fp fault PC: guest announced '$fp_expected', host reported '$fp_reported'"; STATUS=1
         printf '::error::fp fault PC mismatch: guest announced %s, host reported %s\n' "$fp_expected" "$fp_reported"
+    fi
+    # The regs guest: the pc the host dumped at the doorbell exit (the
+    # un-stepped store) must be the store's own announced address.
+    regs_expected=$(grep -a "doorbell will be at PC" "$LOG" | tail -1 | sed 's/.*PC 0x\([0-9A-F]*\).*/\1/')
+    regs_reported=$(grep -a "^  pc = 0x" "$LOG" | tail -1 | sed 's/.*pc = 0x\([0-9A-F]*\).*/\1/')
+    if [ -n "$regs_expected" ] && [ "$regs_expected" = "$regs_reported" ]; then
+        echo "  ok   doorbell PC attributed exactly ($regs_expected)"
+    else
+        echo "  FAIL doorbell PC: guest announced '$regs_expected', host dumped '$regs_reported'"; STATUS=1
+        printf '::error::doorbell PC mismatch: guest announced %s, host dumped %s\n' "$regs_expected" "$regs_reported"
     fi
 elif [ "$MODE" = fwfb ] || [ "$MODE" = fwfb-nogpu ]; then
     # The firmware handoff: the node's mode was found, the buffer
