@@ -53,9 +53,12 @@ send() { printf '%s\r' "$1" >&9; }
 
 # Same recipe as the run target in CMakeLists.txt: OpenSBI (-bios default)
 # enters the kernel at DDR + 0x200000; the card rides the PCI sdhci.
+# No explicit -device sd-card: 8.2's virt auto-attaches an if=none drive
+# to the machine's SD bus, and a second card would collide on the id
+# ("Device with id 'sd0' already exists", as CI's first run showed).
 qemu-system-riscv64 -machine virt -smp 4 -m 512M -bios default \
     -kernel "$KERNEL" -device sdhci-pci \
-    -drive if=none,id=sd0,file="$CARD",format=raw -device sd-card,drive=sd0 \
+    -drive if=none,id=sd0,file="$CARD",format=raw \
     -nographic -serial mon:stdio <"$FIFO" >"$LOG" 2>&1 &
 QPID=$!
 
