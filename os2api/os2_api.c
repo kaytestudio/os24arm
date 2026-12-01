@@ -287,7 +287,9 @@ APIRET DosSetCurrentDir(const char *dirname)
 
     vfs_stat_t st;
     int r = vfs_stat(resolved, &st);
-    if (r != VFS_OK) return vfs_to_os2_error(r);
+    /* IBM's DosSetCurrentDir documents ERROR_PATH_NOT_FOUND, not
+     * ERROR_FILE_NOT_FOUND: a missing path is a path problem. */
+    if (r != VFS_OK) return ERROR_PATH_NOT_FOUND;
     if (!(st.attrs & VFS_ATTR_DIR)) return ERROR_PATH_NOT_FOUND;
 
     strncpy(current_dir, resolved, sizeof(current_dir) - 1);
