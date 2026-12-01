@@ -69,7 +69,7 @@ run_suite() {
     fi
 }
 
-ALL="display ext4 fat vfs f2fs os2x86 os2x86-arm64 a64"
+ALL="display ext4 fat vfs hpfs f2fs os2x86 os2x86-arm64 a64"
 WANT="$*"
 [ $# -eq 0 ] && WANT="$ALL"
 
@@ -111,6 +111,14 @@ if suite_wanted vfs; then
     [ -z "$R" ] && { e2fsprogs_ok || R="e2fsprogs (mke2fs) not found"; }
     run_suite "vfs: mounts, the current directory and cross-volume COPY" "$R" \
         scripts/test_vfs_driver.sh
+fi
+
+if suite_wanted hpfs; then
+    R=""
+    cc_ok || R="no C compiler (clang, cc or gcc)"
+    [ -z "$R" ] && { have python3 || R="python3 not found"; }
+    run_suite "hpfs: OS/2's HPFS write path through the VFS and the OS/2 API" "$R" \
+        scripts/test_hpfs_driver.sh
 fi
 
 if suite_wanted f2fs; then
