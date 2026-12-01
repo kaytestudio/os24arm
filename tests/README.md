@@ -13,6 +13,7 @@ Tests section covers the same ground from the build's point of view.
 |---|---|---|
 | `display` | drivers/display unit tests: HiDPI metrics and the 96 DPI fallback, EDID/CTA-861 parsing, the DDC bit-bang against a simulated open-drain bus, GOP and device-tree handoffs, blitter clipping, fractional-scale seams, damage tracking, glyphs | any C compiler |
 | `ext4` | fs/ext4 read/write against an image made by mke2fs, then `e2fsck -f` as the independent oracle | clang, e2fsprogs |
+| `fat` | kernel/src/fat32.c's FAT16 and FAT32 write path (COPY/REN/DEL/MD/RD) through the VFS and the OS/2 API, against images built by the repo's own mkfat_image.py and mksdcard.py, verified by a python FAT walk | cc, python3 |
 | `f2fs` | fs/f2fs formats its own image, writes, remounts and re-reads (self-consistency; no fsck.f2fs oracle exists) | clang |
 | `os2x86` | the x86 emulator runs OS2TEST.EXE; real OpenWatcom C, C++, DLL and PM programs when OpenWatcom is there | cc, clang, python3 |
 | `os2x86-arm64` | the same suite with the emulator built for aarch64-linux-musl - the build the OS ships - executed under qemu-aarch64; the build leg runs wherever zig is, the run leg needs qemu | zig (`pip install ziglang`), qemu-aarch64 (`qemu-user-static`), python3 |
