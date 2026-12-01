@@ -68,7 +68,7 @@ run_suite() {
     fi
 }
 
-ALL="display ext4 f2fs os2x86 os2x86-arm64 a64"
+ALL="display ext4 fat f2fs os2x86 os2x86-arm64 a64"
 WANT="$*"
 [ $# -eq 0 ] && WANT="$ALL"
 
@@ -93,6 +93,14 @@ if suite_wanted ext4; then
     [ -z "$R" ] && { e2fsprogs_ok || R="e2fsprogs (mkfs.ext4) not found"; }
     run_suite "ext4: driver against mke2fs and e2fsck" "$R" \
         scripts/test_ext4_driver.sh
+fi
+
+if suite_wanted fat; then
+    R=""
+    cc_ok || R="no C compiler (clang, cc or gcc)"
+    [ -z "$R" ] && { have python3 || R="python3 not found"; }
+    run_suite "fat: FAT16+FAT32 write path through the VFS and the OS/2 API" "$R" \
+        scripts/test_fat_driver.sh
 fi
 
 if suite_wanted f2fs; then
