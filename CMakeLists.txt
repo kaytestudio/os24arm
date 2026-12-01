@@ -1060,7 +1060,7 @@ if(TARGET_PLATFORM STREQUAL "QEMU")
         # testdisk.img (scripts/mktestdisk.sh), with CMD.EXE, HELLO.EXE,
         # KAYTEVM.EXE and KAYTE.BC on C:.
         add_custom_target(mktestdisk
-                COMMAND ${CMAKE_COMMAND} -E env C_FS=${TESTDISK_C_FS}
+                COMMAND ${CMAKE_COMMAND} -E env C_FS=${TESTDISK_C_FS} BUILD_DIR=${CMAKE_BINARY_DIR}
                         ${CMAKE_SOURCE_DIR}/scripts/mktestdisk.sh ${CMAKE_BINARY_DIR}/testdisk.img
                 WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
                 COMMENT "Building GPT test disk: BOOT (FAT16) + C: (${TESTDISK_C_FS})"

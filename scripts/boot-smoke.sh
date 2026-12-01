@@ -3,8 +3,10 @@
 # serial console: the banner, a command's reply, and - with a virtio-gpu
 # attached - the GUI's framebuffer init (fb_init, the HiDPI metrics, the
 # compositor) on the real boot path. This is the lighter cousin of
-# run-vm.sh --test: no EL2, no disk, no guest program, just "the kernel
-# comes up and its display stack initializes".
+# run-vm.sh --test: no EL2, no guest program, just "the kernel comes up
+# and its display stack initializes" - plus, when the GPT test disk has
+# been built into the build dir, a real C: to run the shell's file
+# commands and program-by-name dispatch against.
 #
 # Usage: scripts/boot-smoke.sh [build-dir] [mode]     (default: build/,
 # virtio - the image must exist; ci/scripts/build-qemu.sh makes it)
@@ -29,6 +31,15 @@ KERNEL="$BUILD/os2warp.img"
 [ -f "$KERNEL" ] || { echo "$KERNEL missing - build it (ci/scripts/build-qemu.sh)" >&2; exit 1; }
 command -v qemu-system-aarch64 >/dev/null 2>&1 || {
     echo "qemu-system-aarch64 not found (Debian: apt install qemu-system-arm)" >&2; exit 1; }
+
+# The GPT test disk (cmake --build <dir> --target mktestdisk), when it
+# has been built: attached as virtio-blk disk0, it gives the boot a real
+# C: (CONFIG.SYS and all) and the shell probes below something to run.
+DISK="$BUILD/testdisk.img"
+DISK_ARGS=()
+if [ -f "$DISK" ]; then
+    DISK_ARGS=(-drive "if=none,id=cdisk,file=$DISK,format=raw" -device virtio-blk-device,drive=cdisk)
+fi
 
 DTB=
 case "$MODE" in
@@ -135,6 +146,7 @@ qemu-system-aarch64 \
     -kernel "$KERNEL" \
     ${DTB:+-dtb "$DTB"} \
     -global virtio-mmio.force-legacy=false \
+    ${DISK_ARGS[@]+"${DISK_ARGS[@]}"} \
     ${GPU_OPT[@]+"${GPU_OPT[@]}"} \
     -display none \
     -serial mon:stdio \
@@ -375,6 +387,33 @@ else
     check "[GPU] EDID captured"
     check "Display: virtio-gpu device"
     check "Mode: 1280x800 @ 32 bpp, scale x1 (DPI: EDID)"
+fi
+
+# Programs run by name, the way CMD.EXE does: the current directory
+# first, then the SET PATH= directories, then /usr/bin under the
+# UNIXROOT drive. With the test disk attached, C: is real: KAYTEVM.EXE
+# goes into usr\bin (created here if the boot-time unixroot tree didn't
+# make it: D:, its default drive, resolves to nothing on this disk) the
+# way `rpm -i` fills the directory - and then BINHELLO is typed: the
+# shell must find it there and RUN it. KAYTEVM has no bytecode file at
+# that name, so it runs, prints its own complaint and exits non-zero -
+# both lines prove the run; no "Bad command" proves the search. An
+# unknown name must still report as it did. Without a disk there is
+# nothing to run at all.
+if [ -f "$DISK" ]; then
+    printf 'MD usr\r' >&3
+    printf 'MD usr\\bin\r' >&3
+    printf 'COPY KAYTEVM.EXE usr\\bin\\BINHELLO.EXE\r' >&3
+    wait_for "1 file(s) copied" 120 || fail
+    printf 'BINHELLO\r' >&3
+    wait_for "could not open" 120 || fail
+    wait_for "returned 0x" 60 || fail
+    check_not "Bad command or file name: BINHELLO"
+    printf 'NOSUCHCMD\r' >&3
+    wait_for "Bad command or file name: NOSUCHCMD" 60 || fail
+else
+    printf 'NOSUCHCMD\r' >&3
+    wait_for "Bad command or file name: NOSUCHCMD" 60 || fail
 fi
 
 kill "$QEMU_PID" 2>/dev/null || true

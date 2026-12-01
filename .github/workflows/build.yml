@@ -197,6 +197,14 @@ jobs:
       - name: Build os2warp.img
         run: ci/scripts/build-qemu.sh build-smoke
 
+      - name: Build the test disk
+        # The boot smoke attaches it when present: a real C: (ext4 -
+        # mke2fs ships with the runner; btrfs-progs would not) for the
+        # shell's file commands and the program-by-name probes.
+        run: |
+          cmake -S . -B build-smoke -DTESTDISK_C_FS=ext4
+          cmake --build build-smoke --target mktestdisk
+
       - name: Boot and check the console (virtio-gpu display)
         run: scripts/boot-smoke.sh build-smoke virtio
 

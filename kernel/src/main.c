@@ -36,6 +36,12 @@
  * desktop at boot, CMD.EXE/CMD the console - see desktop_at_boot() */
 static int run_desktop_at_boot = 1;
 
+/* SET PATH= from CONFIG.SYS, read once at boot (CONFIG.SYS itself is
+ * freed when startup finishes). Where the shell looks for a program by
+ * name after the current directory; /usr/bin - where `rpm -i` installs
+ * the RPM command launchers - is searched as well, see shell_search(). */
+static char shell_path[256] = "C:\\OS2;C:\\OS2\\BIN;C:\\OS2\\APPS;C:\\;";
+
 /* Memory heap configuration */
 extern uint8_t _bss_end;
 #define HEAP_START  ((uintptr_t)&_bss_end + 0x1000u)
@@ -301,6 +307,8 @@ static void cmd_help(void)
     uart_puts("  JOIN      - JOIN D: C:\\D: drive D: also as the directory C:\\D (JOIN D: /D undoes it)\r\n");
     uart_puts("  IFS       - List loaded filesystem drivers\r\n");
     uart_puts("  RUN       - Load and run an OS/2 LX .EXE (e.g. RUN CMD.EXE)\r\n");
+    uart_puts("  (any program also runs by name alone: the current directory\r\n");
+    uart_puts("   first, then the SET PATH= directories, then /usr/bin)\r\n");
     uart_puts("  PING      - Send echo requests to a host (PING 10.0.2.2, PING example.com)\r\n");
     uart_puts("  IFCONFIG  - The network interface: address, gateway, name servers\r\n");
     uart_puts("  HOST      - Look up a host name (DNS)\r\n");
@@ -794,6 +802,135 @@ static void cmd_desktop(int argc, char **argv)
 
 /* Command dispatcher */
 
+/* uart output is rerouted into a /dev/os2cmd window's read-back buffer
+ * while one of its lines is being served (kernel/src/linux/linux.c,
+ * os2_run); that's also how the shell knows it's serving a window. */
+extern void (*console_capture)(char c);                /* kernel/src/uart.c */
+
+/* Stat a VFS path: a hit only if it's a regular file (VFS_ATTR_DIR,
+ * DOS-style attributes - vfs_stat_t has no mode). */
+static int shell_stat_file(const char *path)
+{
+    vfs_stat_t st;
+    return vfs_stat(path, &st) == VFS_OK && !(st.attrs & VFS_ATTR_DIR);
+}
+
+/* One candidate (DIR\NAME[EXT]; a null DIR is the current directory),
+ * resolved to its VFS path. Fills out only on a hit. */
+static int shell_try(const char *dir, const char *base, const char *ext,
+                     char *out, size_t out_size)
+{
+    char path[VFS_PATH_MAX];
+    uint32_t n = 0;
+    if (dir) {
+        for (; *dir && n < sizeof path - 1; dir++) path[n++] = *dir;
+        if (n < sizeof path - 1) path[n++] = '\\';
+    }
+    for (const char *c = base; *c && n < sizeof path - 1; c++) path[n++] = *c;
+    for (const char *c = ext; *c && n < sizeof path - 1; c++) path[n++] = *c;
+    path[n] = '\0';
+    DosResolvePath(path, out, out_size);
+    return shell_stat_file(out);
+}
+
+/* CMD.EXE-style program lookup for a name typed at the prompt: the
+ * current directory first, then each SET PATH= directory, then /usr/bin
+ * - where `rpm -i` installs the RPM command launchers (clang among
+ * them) under the UNIXROOT drive, a VFS path so it's found whatever
+ * CONFIG.SYS says. Candidates NAME and NAME.EXE, case both ways: the
+ * disks keep OS/2's upper-case names, /usr/bin's launchers are
+ * lower-case. A name with its own drive or directory resolves as typed.
+ * Returns 1 and fills out (the VFS path) on a hit. */
+static int shell_search(const char *name, char *out, size_t out_size)
+{
+    int has_dot = strchr(name, '.') != 0;
+
+    /* a name with its own drive or directory: as typed (plus .EXE) */
+    if (strchr(name, ':') || strchr(name, '\\')) {
+        if (shell_try(0, name, "", out, out_size)) return 1;
+        if (!has_dot && shell_try(0, name, ".EXE", out, out_size)) return 1;
+        return 0;
+    }
+
+    char up[VFS_NAME_MAX + 5];
+    kstrncpy(up, name, sizeof up);
+    for (char *c = up; *c; c++) if (*c >= 'a' && *c <= 'z') *c -= 32;
+
+    /* the current directory first, as CMD.EXE */
+    for (int b = 0; b < 2; b++) {
+        if (shell_try(0, b ? up : name, "", out, out_size)) return 1;
+        if (!has_dot && shell_try(0, b ? up : name, ".EXE", out, out_size)) return 1;
+    }
+
+    /* then the SET PATH= directories (semicolon-separated) */
+    for (const char *p = shell_path; *p; ) {
+        char dir[VFS_PATH_MAX];
+        uint32_t n = 0;
+        while (*p == ' ') p++;
+        while (*p && *p != ';' && n < sizeof dir - 1) dir[n++] = *p++;
+        while (n > 0 && dir[n - 1] == ' ') n--;
+        dir[n] = '\0';
+        if (*p == ';') p++;
+        if (!n) continue;
+        for (int b = 0; b < 2; b++) {
+            if (shell_try(dir, b ? up : name, "", out, out_size)) return 1;
+            if (!has_dot && shell_try(dir, b ? up : name, ".EXE", out, out_size)) return 1;
+        }
+    }
+
+    /* /usr/bin, last: the RPM command launchers. They live under the
+     * UNIXROOT drive (SET UNIXROOT= - what `rpm -i` installs into and
+     * what programs see as /), which mounts somewhere else than C: here
+     * (/h for a stick); D:, the default, may not resolve at all - then
+     * the fallback is this root, like a C:-shaped UNIXROOT. */
+    char usrbin[VFS_PATH_MAX];
+    const char *ur = unixroot_root();
+    if (!ur || !*ur) ur = "/";
+    uint32_t un = 0;
+    for (; *ur && un < sizeof usrbin - 9; ur++) usrbin[un++] = *ur;
+    while (un > 1 && usrbin[un - 1] == '/') un--;
+    usrbin[un++] = '/';
+    kstrncpy(usrbin + un, "usr/bin", sizeof usrbin - un);
+    for (int b = 0; b < 2; b++) {
+        if (shell_try(usrbin, b ? up : name, "", out, out_size)) return 1;
+        if (!has_dot && shell_try(usrbin, b ? up : name, ".EXE", out, out_size)) return 1;
+    }
+    return 0;
+}
+
+/* The shell's last fallback before "Bad command or file name": a program
+ * found by name (shell_search). As a process first - linux_run
+ * (kernel/src/linux: its own address space at EL0, a crashed program
+ * ends alone) - the LX loader as the fallback, as RUN does. Not while a
+ * /dev/os2cmd window is being served: that shell line's programs are
+ * run by the window's own os2cmd (fork+execve), and the "Bad command"
+ * message below is what tells it to. */
+static int shell_run_program(const char *name, int argc, char **argv)
+{
+    if (console_capture) return 0;                     /* serving a window */
+    char found[VFS_PATH_MAX];
+    if (!shell_search(name, found, sizeof found)) return 0;
+
+    uart_puts("\r\n");
+    argv[0] = found;
+    int status = linux_run(found, argc, argv);
+    if (status >= 0) {
+        if (status != 0) kprintf("\n[LX] %s ended with status %d\n", found, status);
+        return 1;
+    }
+    int rc = lx_exec_file(found);
+    uart_puts("\r\n[LX] ");
+    uart_puts(found);
+    if (rc < 0) {
+        uart_puts(": load failed\r\n");
+    } else {
+        uart_puts(": returned ");
+        uart_puthex((ULONG)rc);
+        uart_puts("\r\n");
+    }
+    return 1;
+}
+
 static void execute_command(char *cmdline)
 {
     char *argv[16];
@@ -803,6 +940,11 @@ static void execute_command(char *cmdline)
     if (argc == 0)
         return;
 
+    /* The name as typed, for the program search in the fallback below
+     * (argv[0] is uppercased for the builtins; /usr/bin's launchers are
+     * lower-case, so the search needs the original case too). */
+    char typed[VFS_NAME_MAX + 1];
+    kstrncpy(typed, argv[0], sizeof typed);
     str_toupper(argv[0]);
     ai_record_command(argv[0]);
 
@@ -891,6 +1033,10 @@ static void execute_command(char *cmdline)
         if (argc > 1)
             str_toupper(argv[1]);
         cmd_vm(argc, argv);
+    }
+    else if (shell_run_program(typed, argc, argv)) {
+        /* found by name and run: the current directory, then SET PATH=,
+         * then /usr/bin (as CMD.EXE) */
     }
     else {
         uart_puts("\r\nBad command or file name: ");
@@ -1212,6 +1358,12 @@ void kernel_main(void)
 
         /* SET JOIN=D: C:\D: JOIN that drive there whenever it's mounted */
         if (cfg_text) config_sys_value(cfg_text, "JOIN", join_at_mount, sizeof join_at_mount);
+
+        /* SET PATH=...: the shells' program search after the current
+         * directory (the default stands when the line is absent) */
+        char sp[sizeof shell_path];
+        if (cfg_text && config_sys_value(cfg_text, "PATH", sp, sizeof sp) == 0)
+            kstrncpy(shell_path, sp, sizeof shell_path);
 
         unixroot_configure(cfg_text);
         kprintf("[UNIXROOT] Drive: %s\n", unixroot_drive());
