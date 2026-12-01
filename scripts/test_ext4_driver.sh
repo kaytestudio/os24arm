@@ -23,6 +23,10 @@ fi
 # Locate e2fsprogs (same search order as scripts/mktestdisk.sh)
 if command -v mkfs.ext4 >/dev/null 2>&1; then
     E2FS_BIN="$(dirname "$(command -v mkfs.ext4)")"
+elif [ -x /sbin/mke2fs ]; then
+    E2FS_BIN=/sbin                      # Debian/Ubuntu: sbin isn't always on PATH
+elif [ -x /usr/sbin/mke2fs ]; then
+    E2FS_BIN=/usr/sbin
 elif [ -x /opt/homebrew/opt/e2fsprogs/sbin/mkfs.ext4 ]; then
     E2FS_BIN=/opt/homebrew/opt/e2fsprogs/sbin
 elif [ -x /usr/local/opt/e2fsprogs/sbin/mkfs.ext4 ]; then
