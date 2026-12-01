@@ -11,6 +11,11 @@ evidence, because a score without evidence is a vibe.
 
 Exit 0 under the score threshold, 1 over it (default 25), so CI can gate.
 
+The external stock detector (is-this-vibecoded 0.2.0) scored this tree
+32/100 "Looks clean" - code 0/100, the rest history facts and two of its
+own bugs (it reads the HEAD commit's date as the repo's age). For scale,
+it scores torvalds/linux 38 and git/git 35.
+
     aidetect.py [path] [--threshold N]
 """
 
