@@ -47,20 +47,9 @@ done
 cp "$SRC_DIR/bootloader/config.txt" "$OUT/"
 cp "$BUILD_DIR/kernel8.img" "$OUT/"
 
-cat > "$OUT/README.txt" << 'TXT'
-OS/2 Warp 4.52 for ARM64 - Raspberry Pi 3+
-
-Either flash os2warp-rpi3.img (the whole card, FAT32 boot + ext4 data)
-or copy these files to the root of a FAT32 SD card.
-
-The console is the PL011 UART at 115200 baud on the GPIO header:
-  pin 6  GND
-  pin 8  GPIO14 (TXD) -> the cable's RX
-  pin 10 GPIO15 (RXD) -> the cable's TX
-
-The shell mounts the boot partition as C: and the ext4 partition as
-\mmc0p2. Try: DIR, TYPE CONFIG.SYS, DIR \mmc0p2, TYPE \mmc0p2\HELLO.TXT.
-TXT
+# The README.TXT in the card comes from mksdcard-rpi3.py - a second README
+# here would collide with it on the FAT (same 8.3 name, two dirents, and
+# whichever the kernel finds first wins).
 
 MKE2FS="$(command -v mke2fs || true)"
 python3 "$SRC_DIR/scripts/mksdcard-rpi3.py" \

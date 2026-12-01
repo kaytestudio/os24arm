@@ -52,6 +52,33 @@ wait_log() {
     return 0
 }
 
+# Cumulative-log-proof wait: match PATTERN only after the LAST line
+# containing ANCHOR (the command just echoed) - a bare grep would also
+# match the response of an earlier, similar command, and a whole round
+# of green checks once passed that way without seeing their own failure.
+wait_log_after() {
+    local anchor="$1" pattern="$2" t="${3:-15}" n=0 start
+    until grep -aqF "$anchor" "$LOG"; do
+        sleep 0.5
+        n=$((n + 1))
+        if [ "$n" -ge $((t * 2)) ]; then
+            echo "(no anchor: $anchor)"
+            return 1
+        fi
+    done
+    start=$(grep -anF "$anchor" "$LOG" | tail -1 | cut -d: -f1)
+    n=0
+    while ! tail -n +"$start" "$LOG" | grep -aqE "$pattern"; do
+        sleep 0.5
+        n=$((n + 1))
+        if [ "$n" -ge $((t * 2)) ]; then
+            echo "(wait_after timeout: $pattern)"
+            return 1
+        fi
+    done
+    return 0
+}
+
 send() { printf '%s\r' "$1" >&9; }
 
 # Same recipe as the run target in CMakeLists.txt: OpenSBI (-bios default)
@@ -92,45 +119,78 @@ wait_log "ext4" 15 || fail "TYPE did not read the ext4 file"
 # persistence host-side below; everything else is deleted again and must
 # be gone from the image.
 send "COPY CONFIG.SYS KEPT.SYS"
-wait_log "1 file\(s\) copied" 30 || fail "COPY on the FAT volume failed"
+wait_log_after "COPY CONFIG.SYS KEPT.SYS" "1 file\(s\) copied" 30 \
+    || fail "COPY on the FAT volume failed"
 
 send "TYPE KEPT.SYS"
-wait_log "PROTSHELL=C:" 15 || fail "the copy differs from the original"
+wait_log_after "TYPE KEPT.SYS" "PROTSHELL=C:" 15 \
+    || fail "the copy differs from the original"
 
 send "COPY CONFIG.SYS TMP.TXT"
-wait_log "1 file\(s\) copied" 30 || fail "COPY (second) failed"
+wait_log_after "COPY CONFIG.SYS TMP.TXT" "1 file\(s\) copied" 30 \
+    || fail "COPY (second) failed"
 
 send "REN TMP.TXT TMP2.TXT"
 send "TYPE TMP2.TXT"
-wait_log "PROTSHELL=C:" 15 || fail "REN did not move the content"
+wait_log_after "TYPE TMP2.TXT" "PROTSHELL=C:" 15 \
+    || fail "REN did not move the content"
 
 send "DEL TMP2.TXT"
 send "TYPE TMP2.TXT"
-wait_log "SYS0002" 15 || fail "DEL did not remove the file"
+wait_log_after "TYPE TMP2.TXT" "SYS0002" 15 \
+    || fail "DEL did not remove the file"
 
 send "MD WORK"
 send "DIR"
-wait_log "<DIR>  WORK" 15 || fail "DIR does not show the new directory"
+wait_log_after "DIR" "<DIR>  WORK" 15 \
+    || fail "DIR does not show the new directory"
 
 send "RD WORK"
 
 send "COPY README.TXT \\mmc0p2\\KEPT.TXT"
-wait_log "1 file\(s\) copied" 30 || fail "cross-volume COPY onto ext4 failed"
+wait_log_after "COPY README.TXT \\mmc0p2\\KEPT.TXT" "1 file\(s\) copied" 30 \
+    || fail "cross-volume COPY onto ext4 failed"
 
 send "TYPE \\mmc0p2\\KEPT.TXT"
-wait_log "QEMU RISC-V test card" 15 || fail "ext4 readback of the copy failed"
+wait_log_after "TYPE \\mmc0p2\\KEPT.TXT" "QEMU RISC-V test card" 15 \
+    || fail "ext4 readback of the copy failed"
 
 send "COPY README.TXT \\mmc0p2\\COPIED.TXT"
-wait_log "1 file\(s\) copied" 30 || fail "cross-volume COPY (second) failed"
+wait_log_after "COPY README.TXT \\mmc0p2\\COPIED.TXT" "1 file\(s\) copied" 30 \
+    || fail "cross-volume COPY (second) failed"
 
 send "DEL \\mmc0p2\\COPIED.TXT"
 send "TYPE \\mmc0p2\\COPIED.TXT"
-wait_log "SYS0002" 15 || fail "DEL on ext4 did not remove the file"
+wait_log_after "TYPE \\mmc0p2\\COPIED.TXT" "SYS0002" 15 \
+    || fail "DEL on ext4 did not remove the file"
 
 send "MD \\mmc0p2\\DOCS2"
 send "RD \\mmc0p2\\DOCS2"
+
+# REN keeps its file (the one write command whose persistence was only
+# ever checked in-session): the old name must vanish, the content must
+# not. On ext4, via a file copied purely to be renamed - while its FAT
+# source README.TXT still exists ...
+send "COPY README.TXT \\mmc0p2\\REN.TXT"
+wait_log_after "COPY README.TXT \\mmc0p2\\REN.TXT" "1 file\(s\) copied" 30 \
+    || fail "COPY for the ext4 rename failed"
+send "REN \\mmc0p2\\REN.TXT \\mmc0p2\\RENAMED.TXT"
+send "TYPE \\mmc0p2\\RENAMED.TXT"
+wait_log_after "TYPE \\mmc0p2\\RENAMED.TXT" "QEMU RISC-V test card" 15 \
+    || fail "the ext4 rename lost the content"
+send "TYPE \\mmc0p2\\REN.TXT"
+wait_log_after "TYPE \\mmc0p2\\REN.TXT" "SYS0002" 15 \
+    || fail "the old name still resolves after REN"
+
+# ... and on the FAT, renamed last, when nothing else needs it anymore.
+send "REN README.TXT RENAMED.TXT"
+send "TYPE RENAMED.TXT"
+wait_log_after "TYPE RENAMED.TXT" "QEMU RISC-V test card" 15 \
+    || fail "the FAT rename lost the content"
+
 send "ECHO WRITES-DONE"
-wait_log "WRITES-DONE" 15 || fail "the shell never reached the end of the writes"
+wait_log_after "ECHO WRITES-DONE" "WRITES-DONE" 15 \
+    || fail "the shell never reached the end of the writes"
 
 # Anything panic-shaped that arrived at any point is a failure even if a
 # later wait matched.
@@ -181,6 +241,9 @@ assert 'KEPT.SYS' in files, 'the kept copy never reached the FAT'
 assert files['KEPT.SYS'] == files['CONFIG.SYS'], 'KEPT.SYS differs from CONFIG.SYS'
 assert 'TMP.TXT' not in files and 'TMP2.TXT' not in files, 'DEL/REN never reached the FAT'
 assert 'WORK' not in files, 'RD never reached the FAT'
+assert 'RENAMED.TXT' in files and b'QEMU RISC-V test card' in files['RENAMED.TXT'], \
+    'the FAT rename never landed (or its content is wrong)'
+assert 'README.TXT' not in files, 'the old README.TXT name still exists in the FAT'
 print('host-side FAT check: KEPT.SYS present and identical, deletions landed')
 PY
 if command -v debugfs >/dev/null; then
@@ -201,10 +264,21 @@ print(struct.unpack_from('<I', img, 446 + 16 + 8)[0] * 512,
         && fail "DEL never reached the ext4 image (COPIED.TXT still readable)"
     debugfs -R "stat /DOCS2" "$ORIG.p2" 2>/dev/null | grep -q "Inode:" \
         && fail "RD never reached the ext4 image (DOCS2 still resolvable)"
+    if ! debugfs -R "cat /RENAMED.TXT" "$ORIG.p2" 2>/dev/null | grep -q "QEMU RISC-V test card"; then
+        # Forensics: the root inode (size, i_block[]) tells whether the
+        # dir inserts went to a block debugfs is not looking at.
+        debugfs -R "stat <2>" "$ORIG.p2" 2>/dev/null | grep -aE "Size:|Type:|Links:|BLOCKS" | head -6 \
+            | while IFS= read -r line; do printf '::error::ino2| %.200s\n' "$line"; done
+        debugfs -R "ls -l /" "$ORIG.p2" 2>/dev/null | head -4 \
+            | while IFS= read -r line; do printf '::error::ext4| %.200s\n' "$line"; done
+        fail "the ext4 rename never landed (or its content is wrong)"
+    fi
+    debugfs -R "cat /REN.TXT" "$ORIG.p2" 2>/dev/null | grep -q "QEMU RISC-V test card" \
+        && fail "REN never reached the ext4 image (REN.TXT still readable)"
     echo "host-side ext4 check: KEPT.TXT present with the right content, deletions landed"
     rm -f "$ORIG.p2"
 fi
 rm -f "$ORIG"
 
-echo "boot-riscv: PASS - mounts, reads, the write path, and the image itself all verified"
+echo "boot-riscv: PASS - mounts, reads, the write path (copies, deletes, renames, directories), and the image itself all verified"
 exit 0

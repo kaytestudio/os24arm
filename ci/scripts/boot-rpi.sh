@@ -48,6 +48,33 @@ wait_log() {
     return 0
 }
 
+# Cumulative-log-proof wait: match PATTERN only after the LAST line
+# containing ANCHOR (the command just echoed) - a bare grep would also
+# match the response of an earlier, similar command, and a whole round
+# of green checks once passed that way without seeing their own failure.
+wait_log_after() {
+    local anchor="$1" pattern="$2" t="${3:-15}" n=0 start
+    until grep -aqF "$anchor" "$LOG"; do
+        sleep 0.5
+        n=$((n + 1))
+        if [ "$n" -ge $((t * 2)) ]; then
+            echo "(no anchor: $anchor)"
+            return 1
+        fi
+    done
+    start=$(grep -anF "$anchor" "$LOG" | tail -1 | cut -d: -f1)
+    n=0
+    while ! tail -n +"$start" "$LOG" | grep -aqE "$pattern"; do
+        sleep 0.5
+        n=$((n + 1))
+        if [ "$n" -ge $((t * 2)) ]; then
+            echo "(wait_after timeout: $pattern)"
+            return 1
+        fi
+    done
+    return 0
+}
+
 send() { printf '%s\r' "$1" >&9; }
 
 qemu-system-aarch64 -M raspi3b -kernel "$KERNEL" -sd "$CARD" \
@@ -85,7 +112,8 @@ send "COPY CONFIG.TXT COPYTEST.TXT"
 wait_log "bytes copied /CONFIG.TXT -> /COPYTEST.TXT" 15 \
     || fail "COPY onto C: (FAT) failed"
 send "TYPE COPYTEST.TXT"
-wait_log "arm_64bit=1" 15 || fail "FAT readback of the copy failed"
+wait_log_after "TYPE COPYTEST.TXT" "arm_64bit=1" 15 \
+    || fail "FAT readback of the copy failed"
 send "DEL COPYTEST.TXT"
 wait_log "Deleted /COPYTEST.TXT" 15 || fail "DEL on C: (FAT) failed"
 
@@ -94,11 +122,27 @@ wait_log "Directory created /WORK" 15 || fail "MD on C: (FAT) failed"
 send "RD WORK"
 wait_log "Deleted /WORK" 15 || fail "RD on C: (FAT) failed"
 
+# REN keeps its file: the old name must vanish, the content must not.
+send "REN README.TXT RENAMED.TXT"
+wait_log "/README.TXT -> /RENAMED.TXT" 15 || fail "REN on C: (FAT) failed"
+send "TYPE RENAMED.TXT"
+wait_log "flashable SD card image" 15 || fail "the FAT rename lost the content"
+
 send "COPY CONFIG.TXT \mmc0p2\CONFIG.CPY"
 wait_log "bytes copied /CONFIG.TXT -> /mmc0p2/CONFIG.CPY" 15 \
     || fail "COPY onto the ext4 partition failed"
 send "TYPE \mmc0p2\CONFIG.CPY"
-wait_log "arm_64bit=1" 15 || fail "ext4 readback of the copy failed"
+wait_log_after "TYPE \mmc0p2\CONFIG.CPY" "arm_64bit=1" 15 \
+    || fail "ext4 readback of the copy failed"
+send "COPY CONFIG.TXT \mmc0p2\REN.TXT"
+wait_log "bytes copied /CONFIG.TXT -> /mmc0p2/REN.TXT" 15 \
+    || fail "COPY for the ext4 rename failed"
+send "REN \mmc0p2\REN.TXT \mmc0p2\RENAMED.TXT"
+wait_log "/mmc0p2/REN.TXT -> /mmc0p2/RENAMED.TXT" 15 || fail "REN on ext4 failed"
+send "TYPE \mmc0p2\RENAMED.TXT"
+wait_log_after "TYPE \mmc0p2\RENAMED.TXT" "arm_64bit=1" 15 \
+    || fail "ext4 readback of the rename failed"
+
 send "DEL \mmc0p2\CONFIG.CPY"
 wait_log "Deleted /mmc0p2/CONFIG.CPY" 15 || fail "DEL on ext4 failed"
 
@@ -167,6 +211,9 @@ assert 'KEPT.TXT' in files, 'the kept copy never reached the FAT'
 assert files['KEPT.TXT'] == files['CONFIG.TXT'], 'KEPT.TXT differs from CONFIG.TXT'
 assert 'COPYTEST.TXT' not in files, 'DEL never reached the FAT'
 assert 'WORK' not in files, 'RD never reached the FAT'
+assert 'RENAMED.TXT' in files and b'flashable SD card image' in files['RENAMED.TXT'], \
+    'the FAT rename never landed (or its content is wrong)'
+assert 'README.TXT' not in files, 'the old README.TXT name still exists in the FAT'
 print('host-side FAT check: KEPT.TXT present and identical, deletions landed')
 PY
 if command -v debugfs >/dev/null; then
@@ -187,9 +234,13 @@ print(struct.unpack_from('<I', img, 446 + 16 + 8)[0] * 512,
         && fail "DEL never reached the ext4 image (CONFIG.CPY still readable)"
     debugfs -R "stat /DOCS2" "$ORIG.p2" 2>/dev/null | grep -q "Inode:" \
         && fail "RD never reached the ext4 image (DOCS2 still resolvable)"
+    debugfs -R "cat /RENAMED.TXT" "$ORIG.p2" 2>/dev/null | grep -q "arm_64bit=1" \
+        || fail "the ext4 rename never landed (or its content is wrong)"
+    debugfs -R "cat /REN.TXT" "$ORIG.p2" 2>/dev/null | grep -q "arm_64bit=1" \
+        && fail "REN never reached the ext4 image (REN.TXT still readable)"
     echo "host-side ext4 check: KEPT.TXT present with the right content, deletions landed"
     rm -f "$ORIG.p2"
 fi
 
-echo "boot-rpi: PASS - mounts, reads, the write path, and the image itself all verified"
+echo "boot-rpi: PASS - mounts, reads, the write path (copies, deletes, renames, directories), and the image itself all verified"
 exit 0
