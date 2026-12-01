@@ -8,11 +8,14 @@
 # mkfs.btrfs or tool to fill a FAT image, so scripts/mkbtrfs_image.py
 # and scripts/mkfat_image.py build those; ext4 uses mkfs.ext4 -d.
 #
-# Usage: [C_FS=btrfs|ext4] scripts/mktestdisk.sh [output.img]
+# Usage: [C_FS=btrfs|ext4] [BUILD_DIR=build] scripts/mktestdisk.sh [output.img]
 
 set -e
 
 DISK="${1:-build/testdisk.img}"
+# Where the just-built programs are (the CMake target passes its own
+# binary dir; a plain "build" keeps the manual invocation working).
+BUILD_DIR="${BUILD_DIR:-build}"
 C_FS="${C_FS:-btrfs}"
 BOOT_SIZE_MB=4
 C_SIZE_MB=8
@@ -71,15 +74,15 @@ add_file() {
         echo "  (skipped $1: $2 not built yet)"
     fi
 }
-add_file CMD.EXE build/CMD.EXE
-add_file HELLO.EXE build/HELLO.EXE
-add_file KAYTEVM.EXE build/KAYTEVM.EXE
+add_file CMD.EXE "$BUILD_DIR/CMD.EXE"
+add_file HELLO.EXE "$BUILD_DIR/HELLO.EXE"
+add_file KAYTEVM.EXE "$BUILD_DIR/KAYTEVM.EXE"
 
 # KAYTE.BC: a demo .kayte script compiled to bytecode with the host
 # `kayte` tool (kayte/CMakeLists.txt), for KAYTEVM.EXE to run on-target
 # (KAYTEVM.EXE always runs this fixed filename, see kayte/kaytevm_main.c).
-if [ -x build/kayte/kayte ] && [ -f kayte/examples/hello.kayte ]; then
-    build/kayte/kayte --compile kayte/examples/hello.kayte -o "$WORK/kayte.bytecode" >/dev/null 2>&1
+if [ -x "$BUILD_DIR/kayte/kayte" ] && [ -f kayte/examples/hello.kayte ]; then
+    "$BUILD_DIR/kayte/kayte" --compile kayte/examples/hello.kayte -o "$WORK/kayte.bytecode" >/dev/null 2>&1
     if [ -f "$WORK/kayte.bytecode" ]; then
         C_FILES+=("KAYTE.BC:$WORK/kayte.bytecode")
         echo "  + KAYTE.BC (compiled from kayte/examples/hello.kayte)"
@@ -87,7 +90,7 @@ if [ -x build/kayte/kayte ] && [ -f kayte/examples/hello.kayte ]; then
         echo "  (skipped KAYTE.BC: compile failed)"
     fi
 else
-    echo "  (skipped KAYTE.BC: build/kayte/kayte not built yet)"
+    echo "  (skipped KAYTE.BC: $BUILD_DIR/kayte/kayte not built yet)"
 fi
 
 # CONFIG.SYS: read from the root of C: by kernel/src/main.c at boot.

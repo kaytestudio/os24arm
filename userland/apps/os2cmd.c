@@ -127,17 +127,33 @@ static int find_program(const char *name, char *path, size_t size)
     }
     if (has_dir) return 0;
 
-    /* $PATH, then the directory os2cmd itself is in (on the stick: /h) */
+    /* $PATH, then /usr/bin - where `rpm -i` installs the RPM command
+     * launchers (clang among them, on the UNIXROOT drive) - then the
+     * directory os2cmd itself is in (on the stick: /h) and /h/OS2
+     * (busybox). NAME.EXE as well, case both ways: the disks keep OS/2's
+     * upper-case names. */
+    char up[300];
+    snprintf(up, sizeof up, "%s", name);
+    for (char *c = up; *c; c++) if (*c >= 'a' && *c <= 'z') *c -= 32;
+    int want_exe = !strchr(name, '.') && strlen(name) < 250;
     const char *env = getenv("PATH");
     char self[512], dirs[1100];
     ssize_t sl = readlink("/proc/self/exe", self, sizeof self - 1);
     self[sl > 0 ? sl : 0] = '\0';
     char *slash = strrchr(self, '/');
     if (slash) *slash = '\0';
-    snprintf(dirs, sizeof dirs, "%s:%s", env ? env : "", self[0] ? self : "/h");
+    snprintf(dirs, sizeof dirs, "%s:/usr/bin:%s:/h/OS2", env ? env : "",
+             self[0] ? self : "/h");
     for (char *d = strtok(dirs, ":"); d; d = strtok(NULL, ":")) {
-        snprintf(p, sizeof p, "%s/%s", d, name);
-        if (is_file(p)) { snprintf(path, size, "%s", p); return 1; }
+        const char *base[2] = { name, up };
+        for (int i = 0; i < 2; i++) {
+            snprintf(p, sizeof p, "%s/%s", d, base[i]);
+            if (is_file(p)) { snprintf(path, size, "%s", p); return 1; }
+            if (want_exe) {
+                snprintf(p, sizeof p, "%s/%s.EXE", d, base[i]);
+                if (is_file(p)) { snprintf(path, size, "%s", p); return 1; }
+            }
+        }
     }
     return 0;
 }
