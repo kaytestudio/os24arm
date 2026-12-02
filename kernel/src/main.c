@@ -1020,7 +1020,12 @@ static void execute_command(char *cmdline)
         cmd_runtest();
     }
 #endif
-    else if (my_strcmp(argv[0], "BASIC") == 0) {
+    else if (my_strcmp(argv[0], "BASIC") == 0 && !console_capture) {
+        /* the console's interpreter. A window's `basic` skips this and
+         * reports "Bad command" below, which tells its os2cmd to run
+         * \OS2\BASIC.EXE as a process (the terminal is raw for it) -
+         * this one can't serve a window: it reads the console's keys
+         * itself and would block the line being served. */
         cmd_basic();
     }
     else if (my_strcmp(argv[0], "AI") == 0) {
@@ -1095,7 +1100,7 @@ void os2_shell_prompt(void)
 void os2_shell_line(const char *line)
 {
     static const char *const refused[] = {
-        "RUN", "RUNELF", "RUNTEST", "BASIC", "DEBUG", "GUI", "VM", "MORE",
+        "RUN", "RUNELF", "RUNTEST", "DEBUG", "GUI", "VM", "MORE",
         "DOSKEY", "UMOUNT", "UNMOUNT", "EXIT", "DESKTOP",
     };
     char buffer[256], word[16];

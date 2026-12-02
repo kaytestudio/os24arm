@@ -75,6 +75,7 @@ add_file() {
     fi
 }
 add_file CMD.EXE "$BUILD_DIR/CMD.EXE"
+add_file BASIC.EXE "$BUILD_DIR/BASIC.EXE"
 add_file HELLO.EXE "$BUILD_DIR/HELLO.EXE"
 add_file KAYTEVM.EXE "$BUILD_DIR/KAYTEVM.EXE"
 

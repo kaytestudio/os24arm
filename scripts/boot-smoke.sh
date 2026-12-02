@@ -411,6 +411,20 @@ if [ -f "$DISK" ]; then
     check_not "Bad command or file name: BINHELLO"
     printf 'NOSUCHCMD\r' >&3
     wait_for "Bad command or file name: NOSUCHCMD" 60 || fail
+    # BASIC.EXE - the interpreter as an OS/2 LX program - runs from the
+    # console's RUN with the console as its terminal (the same image the
+    # desktop's BASIC window and a Command Prompt's `basic` run): enter
+    # a line in direct mode, quit, and the shell must take over again
+    # (RUN's process exits 0 quietly, so the next command's output is
+    # the proof it did).
+    printf 'RUN \\BASIC.EXE\r' >&3
+    wait_for "OS/2 Warp BASIC" 120 || fail
+    printf 'PRINT "BASIC-AS-A-PROCESS"\r' >&3
+    wait_for "BASIC-AS-A-PROCESS" 120 || fail
+    printf 'QUIT\r' >&3
+    printf 'ECHO BACK-FROM-BASIC\r' >&3
+    wait_for "BACK-FROM-BASIC" 60 || fail
+    check_not "?Syntax error"
 else
     printf 'NOSUCHCMD\r' >&3
     wait_for "Bad command or file name: NOSUCHCMD" 60 || fail

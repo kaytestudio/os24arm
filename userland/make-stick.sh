@@ -32,6 +32,10 @@ tar xjf "$DJV_TAR" -C "$SYS/fonts" --strip-components=2 \
     "dejavu-fonts-ttf-$DJV/ttf/DejaVuSans.ttf" "dejavu-fonts-ttf-$DJV/ttf/DejaVuSans-Bold.ttf"
 [ -d "$W/bin" ] && cp "$W"/bin/* "$SYS"/
 [ -d "$W/tests" ] && find "$W/tests" -maxdepth 1 -type f -perm -u+x -exec cp {} "$SYS"/ \;
+# BASIC.EXE (the top-level build's LX interpreter): the desktop's BASIC
+# object, the window it opens with the desktop and a Command Prompt's
+# `basic` all run it
+if [ -f "$ROOT/build/BASIC.EXE" ]; then cp "$ROOT/build/BASIC.EXE" "$SYS"/; fi
 cp -R "$ROOT"/userland/rootfs/* "$SYS"/
 if [ -d "$W/xkb-data" ]; then cp -R "$W/xkb-data" "$SYS/xkb"; fi   # keyboard layouts
 if [ -f "$W/Compose" ]; then cp "$W/Compose" "$SYS/Compose"; fi    # dead keys, compose
