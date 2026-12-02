@@ -1774,8 +1774,9 @@ void basic_run(void)
 
         if(!line[0]) continue;
 
-        /* Direct-mode commands */
-        if(bstrcmp(line,"BYE")==0||bstrcmp(line,"QUIT")==0||bstrcmp(line,"SYSTEM")==0) break;
+        /* Direct-mode commands. EXIT too: it's how a session ends
+         * everywhere else in this system (CMD.EXE, windows). */
+        if(bstrcmp(line,"BYE")==0||bstrcmp(line,"QUIT")==0||bstrcmp(line,"SYSTEM")==0||bstrcmp(line,"EXIT")==0) break;
         if(bstrcmp(line,"NEW")==0)  { cmd_new();  continue; }
         if(bstrcmp(line,"RUN")==0)  { bye_flag=false; stopped=false; run_program(); if(bye_flag) break; continue; }
         if(bstrncmp(line,"LIST",4)==0)  { cmd_list(line+4);  continue; }

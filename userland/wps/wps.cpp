@@ -3,8 +3,10 @@
  * wlroots 0.19, in the style of OS/2 Warp 4.
  *
  *   - the desktop: OS/2 blue, a column of objects (OS/2 System, Drives,
- *     Command Prompt, Drive C, Drive D, Programs) and Shut Down; double-
- *     click opens one
+ *     Command Prompt, BASIC, Drive C, Drive D, Programs) and Shut Down;
+ *     double-click opens one. A Command Prompt and BASIC open with the
+ *     desktop, so the console is in the GUI from the start; the Startup
+ *     folder runs whatever is dropped into it
  *   - the WarpCenter along the top: the system menu, Window List, Command
  *     Prompt, Drives, Programs, and the clock
  *   - every window gets an OS/2 frame (server-side decoration): a 3D
@@ -358,7 +360,7 @@ static void draw_icon(pixman_image_t *im, int i, int x, int y, int s)
 }
 
 /* objects: what an icon stands for */
-enum Action { A_NONE, A_HELP, A_EDITOR, A_WEB, A_VIEW, A_NETSTATUS, A_PING, A_TELNET, A_APP, A_FOLDER, A_RUN, A_OS2RUN, A_PMRUN, A_EDIT, A_SHREDDER, A_SCRIPT, A_PROMPT, A_PROGRAMS, A_WINLIST,
+enum Action { A_NONE, A_HELP, A_EDITOR, A_WEB, A_VIEW, A_NETSTATUS, A_PING, A_TELNET, A_APP, A_FOLDER, A_RUN, A_OS2RUN, A_PMRUN, A_EDIT, A_SHREDDER, A_SCRIPT, A_PROMPT, A_BASIC, A_PROGRAMS, A_WINLIST,
               A_SHUTDOWN };
 struct Object {
     std::string label;
@@ -530,6 +532,14 @@ static std::vector<std::string> terminal(bool hold = false)
     return v;
 }
 
+/* BASIC in a terminal window: os2cmd's one-shot runs \OS2\BASIC.EXE with
+ * the terminal raw (an OS/2 program reads keys and echoes itself), and
+ * the window closes when it quits. */
+static std::vector<std::string> basic_window()
+{
+    return { sys("foot"), "-c", sys("foot.ini"), sys("os2cmd"), "basic" };
+}
+
 static void open_folder(const std::string &path, const std::string &name, int view = 0);
 static void close_menu();
 static std::vector<Object> program_objects();
@@ -558,6 +568,7 @@ static void run_object(const Object &o)
     switch (o.action) {
     case A_FOLDER:   open_folder(o.path, o.label); break;
     case A_PROMPT:   spawn(terminal()); break;
+    case A_BASIC:    spawn(basic_window()); break;
     case A_PROGRAMS: spawn({ sys("fuzzel"), "--config", sys("fuzzel.ini") }); break;
     case A_APP:      run_app(o); break;
     case A_HELP:     open_help(0); break;
@@ -5866,6 +5877,12 @@ static void new_output(wlr_output *o)
         draw_bar();
         restore_folders();
         for (const Object &o : S.startup) run_object(o);     /* the Startup folder */
+        /* The console in the GUI: a Command Prompt opens with the
+         * desktop (dwl starts with one too), and the stick's BASIC.EXE
+         * with it, so the desktop boots with a prompt and a BASIC
+         * window; the Startup folder holds what the user adds. */
+        spawn(terminal());
+        if (access(sys("BASIC.EXE").c_str(), X_OK) == 0) spawn(basic_window());
     }
 }
 
@@ -5943,6 +5960,7 @@ int main(int argc, char **argv)
         { "WebExplorer", I_WEB, A_WEB, "" },
         { "Drives", I_DRIVES, A_FOLDER, "::drives" },
         { "Command Prompt", I_PROMPT, A_PROMPT, "" },
+        { "BASIC", I_PROGRAM, A_BASIC, "" },
         { "Drive D", I_DRIVE, A_FOLDER, "/h" },
         { "Programs", I_PROGRAMS, A_FOLDER, "::programs" },
         { "Window List", I_WINLIST, A_WINLIST, "" },

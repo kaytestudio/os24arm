@@ -391,6 +391,34 @@ static void line_cmd(int fd, char *line, int interactive)
                     exit(1);
                 }
                 if (chdir(cwd) != 0) { /* the caller's directory, then */ }
+                /* An OS/2 program reads keys one at a time and echoes
+                 * them itself: the terminal is raw for it, as in
+                 * run_here. Forked rather than exec'd so the terminal
+                 * setting is restored for whoever shares it, and this
+                 * process still ends with the program's status. */
+                struct termios saved, raw;
+                int os2 = is_os2_program(path) && tcgetattr(0, &saved) == 0;
+                if (os2) {
+                    raw = saved;
+                    raw.c_lflag &= ~(ICANON | ECHO);
+                    raw.c_iflag &= ~ICRNL;                /* Enter is CR, as on the console */
+                    raw.c_cc[VMIN] = 1;
+                    raw.c_cc[VTIME] = 0;
+                    tcsetattr(0, TCSANOW, &raw);
+                    pid_t pid = fork();
+                    if (pid == 0) {
+                        execve(path, run, environ);
+                        fprintf(stderr, "%s: %s\n", argv[0], strerror(errno));
+                        _exit(127);
+                    }
+                    if (pid > 0) {
+                        int status;
+                        while (waitpid(pid, &status, 0) < 0 && errno == EINTR) { }
+                        tcsetattr(0, TCSANOW, &saved);
+                        exit(WIFEXITED(status) ? WEXITSTATUS(status) : 128 + WTERMSIG(status));
+                    }
+                    tcsetattr(0, TCSANOW, &saved);        /* no fork: exec it below, cooked */
+                }
                 execve(path, run, environ);
                 perror(argv[0]);
                 exit(127);

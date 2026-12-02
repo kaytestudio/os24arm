@@ -869,6 +869,45 @@ add_custom_command(
 add_custom_target(kaytevm_exe ALL DEPENDS ${KAYTEVM_EXE_FILE})
 add_dependencies(kaytevm_exe lx_host_tools DOSCALLS_lxdll)
 
+# BASIC.EXE: the BASIC interpreter (kernel/src/basic.c) as an OS/2 LX
+# program, built like CMD.EXE but with no DOSCALLS.DLL - it is pure
+# console I/O, and uart.c (the same source the kernel builds) does that
+# through the lx_services table at entry: stdin/stdout as a process.
+# RUN \BASIC.EXE at the console, `basic` in a Command Prompt window and
+# the desktop's BASIC object all run it.
+set(BASIC_EXE_SOURCES
+        ${CMAKE_CURRENT_SOURCE_DIR}/userland/basic/basic_main.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/kernel/src/basic.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/kernel/src/uart.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/kernel/src/string.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/kernel/src/kprintf.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/kernel/src/kio.c
+)
+
+set(BASIC_EXE_ELF ${CMAKE_CURRENT_BINARY_DIR}/BASIC.elf)
+set(BASIC_EXE_CODE_BIN ${CMAKE_CURRENT_BINARY_DIR}/BASIC.code.bin)
+set(BASIC_EXE_DATA_BIN ${CMAKE_CURRENT_BINARY_DIR}/BASIC.data.bin)
+set(BASIC_EXE_FILE ${CMAKE_CURRENT_BINARY_DIR}/BASIC.EXE)
+
+add_custom_command(
+        OUTPUT ${BASIC_EXE_FILE}
+        COMMAND ${CMAKE_C_COMPILER} ${ARCH_FLAGS}
+        -fno-stack-protector
+        -I${CMAKE_CURRENT_SOURCE_DIR}/kernel/include
+        ${LX_LINKER_FLAGS} -T ${LX_APP_LD}
+        -o ${BASIC_EXE_ELF}
+        ${BASIC_EXE_SOURCES}
+        COMMAND ${CMAKE_OBJCOPY} -O binary --only-section=.text --only-section=.rodata ${BASIC_EXE_ELF} ${BASIC_EXE_CODE_BIN}
+        COMMAND ${CMAKE_OBJCOPY} -O binary --only-section=.data --only-section=.bss ${BASIC_EXE_ELF} ${BASIC_EXE_DATA_BIN}
+        COMMAND bash -c "\"${MAKEEXE}\" \"${BASIC_EXE_CODE_BIN}\" \"${BASIC_EXE_DATA_BIN}\" \"${BASIC_EXE_FILE}\" $(\"${Python3_EXECUTABLE}\" \"${LX_ENTRY_OFFSET_SCRIPT}\" \"${BASIC_EXE_ELF}\" main ${LX_LOAD_BASE_HEX} \"${LLVM_NM_EXECUTABLE}\")"
+        DEPENDS ${BASIC_EXE_SOURCES} ${LX_APP_LD}
+        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+        COMMENT "Building standalone BASIC.EXE (OS/2 LX) - the BASIC interpreter"
+        VERBATIM
+)
+add_custom_target(basic_exe ALL DEPENDS ${BASIC_EXE_FILE})
+add_dependencies(basic_exe lx_host_tools)
+
 endif()
 # End AArch64-only section
 
@@ -1067,6 +1106,9 @@ if(TARGET_PLATFORM STREQUAL "QEMU")
         )
         if(TARGET cmd_exe)
             add_dependencies(mktestdisk cmd_exe)
+        endif()
+        if(TARGET basic_exe)
+            add_dependencies(mktestdisk basic_exe)
         endif()
         if(TARGET HELLO_lxexe)
             add_dependencies(mktestdisk HELLO_lxexe)

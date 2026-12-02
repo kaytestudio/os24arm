@@ -7,7 +7,9 @@ run and test.
 ## Works
 
 Boot in QEMU to the console or the desktop, Linux and OS/2 programs as
-processes, the desktop with its folders, editor, browser and terminals,
+processes, the desktop with its folders, editor, browser and terminals
+- it opens with a Command Prompt and a BASIC window, and OS/2 programs
+run in its windows -, BASIC at the console and as an OS/2 program,
 USB keyboards, mice and sticks, networking, packages and a compiler on
 the system (programs run by name at the command prompt: the current
 directory, then the SET PATH= directories, then /usr/bin), x86 OS/2
