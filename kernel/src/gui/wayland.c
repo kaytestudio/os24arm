@@ -78,21 +78,21 @@ void wl_compositor_init(int width, int height)
 wl_surface_t *wl_compositor_create_surface(int width, int height)
 {
     if (surface_count >= MAX_SURFACES) {
-        kprintf("[WL] ERROR: Too many surfaces (max %d)\r\n", MAX_SURFACES);
+        kprintf("[WL] no more than %d windows\r\n", MAX_SURFACES);
         return NULL;
     }
     if (width <= 0 || height <= 0) return NULL;
 
     wl_surface_t *s = (wl_surface_t *)mem_alloc(sizeof(wl_surface_t));
     if (!s) {
-        kprintf("[WL] ERROR: Failed to allocate surface\r\n");
+        kprintf("[WL] no memory for a window\r\n");
         return NULL;
     }
     memset(s, 0, sizeof(*s));
 
     s->buffer = (fb_color_t *)mem_alloc((size_t)width * (size_t)height * sizeof(fb_color_t));
     if (!s->buffer) {
-        kprintf("[WL] ERROR: Failed to allocate surface buffer\r\n");
+        kprintf("[WL] no memory for a %dx%d window\r\n", width, height);
         mem_free(s);
         return NULL;
     }

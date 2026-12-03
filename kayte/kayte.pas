@@ -31,12 +31,15 @@ var
 begin
   Process := TProcess.Create(nil);
   try
-    Process.Executable := '/usr/bin/curl'; // Path to the curl executable
-    Process.Parameters.Add('-LOk'); // -LOk flags to download files and follow redirects
-    Process.Parameters.Add(RepoURL); // GitHub repository URL
+    Process.Executable := '/usr/bin/curl';
+    Process.Parameters.Add('-LOk');   // follow redirects, keep the remote name, accept any certificate
+    Process.Parameters.Add(RepoURL);
     Process.Options := Process.Options + [poWaitOnExit];
     Process.Execute;
-    Writeln('Maps downloaded successfully from GitHub repository.');
+    if Process.ExitStatus = 0 then
+      Writeln('Downloaded the maps.')
+    else
+      Writeln('curl failed (exit status ', Process.ExitStatus, ').');
   finally
     Process.Free;
   end;
@@ -110,7 +113,7 @@ begin
   end;
 end;
 
-(* Procedure to save .kayte files *)
+(* Compiles a .kayte script to a bytecode file. *)
 procedure SaveKayteFileToBytecode(const SourceFile, OutputFile: string);
 var
   BytecodeGen: TBytecodeGenerator;

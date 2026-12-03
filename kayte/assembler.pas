@@ -88,13 +88,10 @@ begin
     NewInstruction.Operand2 := AOperands[1];
   if OperandCount > 2 then
     NewInstruction.Operand3 := AOperands[2];
-  // Get current instructions array
-  TempInstructions := FProgram.Instructions;
+  TempInstructions := FProgram.Instructions;   { (a property: append to a copy) }
   CurrentLength := Length(TempInstructions);
-  // Expand the instructions array
   SetLength(TempInstructions, CurrentLength + 1);
   TempInstructions[CurrentLength] := NewInstruction;
-  // Write back to the program
   FProgram.Instructions := TempInstructions;
   FCurrentInstructionIndex := CurrentLength + 1;
 end;

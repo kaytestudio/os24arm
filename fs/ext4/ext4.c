@@ -22,13 +22,13 @@
 #include "uart.h"
 #include "blkdev.h"
 
-/* Forward declarations */
 static int ext4_mount_impl(vfs_mount_t *mnt);
 static int ext4_unmount_impl(vfs_mount_t *mnt);
 static int ext4_open(vfs_mount_t *mnt, const char *path, int flags, void **fpriv);
 static int ext4_close(vfs_mount_t *mnt, void *fpriv);
 static int ext4_read(vfs_mount_t *mnt, void *fpriv, void *buf, uint32_t len, uint32_t *actual);
 static int ext4_write(vfs_mount_t *mnt, void *fpriv, const void *buf, uint32_t len, uint32_t *actual);
+static int ext4_seek(vfs_mount_t *mnt, void *fpriv, int32_t offset, int whence, uint32_t *newpos);
 static int ext4_opendir(vfs_mount_t *mnt, const char *path, void **dpriv);
 static int ext4_readdir(vfs_mount_t *mnt, void *dpriv, vfs_dirent_t *ent);
 static int ext4_closedir(vfs_mount_t *mnt, void *dpriv);
@@ -46,6 +46,7 @@ static vfs_fs_t ext4_fs_ops = {
     .close    = ext4_close,
     .read     = ext4_read,
     .write    = ext4_write,
+    .seek     = ext4_seek,
     .opendir  = ext4_opendir,
     .readdir  = ext4_readdir,
     .closedir = ext4_closedir,
@@ -496,6 +497,24 @@ static int ext4_read(vfs_mount_t *mnt, void *fpriv, void *buf, uint32_t len, uin
     return r;
 }
 
+/* Anywhere from 0 to the end, as in btrfs: writes only append
+ * (ext4_write.c), so a position past the end could never be written. */
+static int ext4_seek(vfs_mount_t *mnt, void *fpriv, int32_t offset, int whence, uint32_t *newpos)
+{
+    (void)mnt;
+    ext4_file_t *f = (ext4_file_t *)fpriv;
+    if (!f) return VFS_ERR_BADFD;
+    int64_t size = (int64_t)ext4_inode_size(&f->inode);
+    int64_t base = whence == SEEK_SET ? 0 : whence == SEEK_CUR ? (int64_t)f->pos
+                 : whence == SEEK_END ? size : -1;
+    if (base < 0) return VFS_ERR_INVAL;
+    int64_t p = base + offset;
+    if (p < 0 || p > size || p > 0xFFFFFFFFLL) return VFS_ERR_INVAL;
+    f->pos = (uint32_t)p;
+    *newpos = (uint32_t)p;
+    return VFS_OK;
+}
+
 static int ext4_write(vfs_mount_t *mnt, void *fpriv, const void *buf, uint32_t len, uint32_t *actual)
 {
     (void)mnt;
@@ -656,9 +675,8 @@ int ext4_init(const char *params)
      * (mounted at "/BOOT" by fat32_init()) and the main "/" drive on
      * partition "C", which may be ext4 or btrfs: try it here as ext4 -
      * the superblock magic check in the mount rejects a btrfs "C", which
-     * btrfs_init() then mounts instead. Only without a "C" partition does
-     * this fall back to the raw "disk0" device, so flat, unpartitioned
-     * ext4-only test images keep working exactly as before. */
+     * btrfs_init() then mounts instead. Without a "C" partition it tries
+     * the whole "disk0" device: a flat, unpartitioned ext4 image. */
     blkdev_t *dev = blkdev_get_by_name("C");
     const char *mount_point = "/";
     if (!dev && !blkdev_get_by_name("BOOT")) {

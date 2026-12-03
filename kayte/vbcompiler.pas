@@ -14,14 +14,14 @@ type
     ErrorMessage: String; // Summary of errors if compilation fails
   end;
 
-  // Function to compile the interpreter project into a shared library (DLL/SO)
+  // The interpreter project as a shared library (DLL/SO)
   function CompileToSharedLibrary(
     const ProjectSourceFile: String; // e.g., 'vb6interpreter.lpr' or 'your_main_unit.pas'
     const OutputDir: String;        // Directory for the compiled output
     const TargetName: String        // Desired name of the output file (e.g., 'vb6interpreter')
   ): TVBCompilerResult;
 
-  // Function to compile a unit into a static library (.a)
+  // A unit as a static library (.a)
   function CompileToStaticLibrary(
     const UnitSourceFile: String;   // e.g., 'interpretercore.pas'
     const OutputDir: String;        // Directory for the compiled output

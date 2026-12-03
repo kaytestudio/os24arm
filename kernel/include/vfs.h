@@ -53,7 +53,6 @@
 #define SEEK_CUR    1
 #define SEEK_END    2
 
-/* Forward declarations */
 
 typedef struct vfs_mount    vfs_mount_t;
 typedef struct vfs_file     vfs_file_t;

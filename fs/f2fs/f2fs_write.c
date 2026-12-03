@@ -216,11 +216,10 @@ static int f2fs_write_inode(f2fs_mount_t *mnt, uint32_t ino, struct f2fs_inode *
     return f2fs_write_node(mnt, &node);
 }
 
-/* Allocates one data block and links it into inode's node tree at logical
- * position next_lb (levels 0-1 only - see this file's header comment).
- * Persists any newly-created direct-node block immediately (its own
- * f2fs_write_node call); the inode itself is NOT persisted here - callers
- * finish updating i_size/i_blocks and call f2fs_write_inode() once. */
+/* Allocates a data block and links it into inode's node tree at logical
+ * block next_lb (levels 0-1 only: see this file's header comment). A new
+ * direct node is written at once; the inode isn't - the caller sets
+ * i_size/i_blocks and writes it once with f2fs_write_inode(). */
 static int f2fs_grow_inode(f2fs_mount_t *mnt, uint32_t ino, struct f2fs_inode *inode,
                             uint32_t next_lb, uint32_t *out_phys)
 {

@@ -1,8 +1,8 @@
 #include "rexx.h"
 #include "rexx_api.h"
 #include "os2_api.h"
+#include "console.h"
 
-/* Forward declarations */
 extern void runtime_init(Context* ctx);
 extern AST* parse_statement(Parser* p);
 extern void eval(Context* ctx, AST* node);
@@ -32,6 +32,10 @@ void rexx_execute(const char* script)
 
     while (1) {
         AST* stmt = parse_statement(&parser);
+        if (parser_full()) {
+            kputs("REXX: the program is too long\n");
+            break;
+        }
         if (!stmt)
             break;
 

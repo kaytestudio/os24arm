@@ -558,7 +558,7 @@ static uint32_t api_WinQueryPointerInfo(void)     /* (hptr, pptriPointerInfo) */
     uint32_t q = A(1);
     if (!p || !ok(q, 28)) return 0;
     memset(C.mem + q, 0, 28);
-    p32(q, ((ptr_t *)p->ctl)->mono ? 1 : 1);                 /* fPointer */
+    p32(q, 1);                                               /* fPointer: a pointer, not an icon */
     p32(q + 4, 0); p32(q + 8, (uint32_t)p->cy / 2);
     return 1;
 }

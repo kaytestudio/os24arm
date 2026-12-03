@@ -3,7 +3,6 @@
 
 #include <stdint.h>
 #include <stddef.h>
-/* Forward declarations */
 typedef struct AST AST;
 typedef struct Context Context;
 typedef int (*BuiltinFunc)(Context* ctx, AST* args);
@@ -147,6 +146,7 @@ typedef struct {
 } Parser;
 
 void parser_init(Parser* p, const char* src);
+int parser_full(void);      /* the program had more nodes than the pool */
 AST* parse_statement(Parser* p);
 AST* orexx_parse_statement(Parser* p);
 

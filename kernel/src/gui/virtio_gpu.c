@@ -314,18 +314,6 @@ bool virtio_gpu_available(void)
     return g_available;
 }
 
-bool virtio_gpu_init(void *fb_addr, uint32_t width, uint32_t height, uint32_t stride)
-{
-    if (stride != width * 4) {
-        uart_puts("[GPU] virtio-gpu: only tightly-packed (stride == width*4) buffers supported\r\n");
-        return false;
-    }
-    if (!virtio_gpu_probe()) return false;
-    if (!virtio_gpu_set_mode(fb_addr, width, height)) return false;
-    uart_puts("[GPU] virtio-gpu 2D scanout ready\r\n");
-    return true;
-}
-
 /* Finds the device and sets up its control queue (once). */
 bool virtio_gpu_probe(void)
 {

@@ -28,6 +28,11 @@
 #                back. For development: MOUNT usb0p1 \h, then
 #                RUNELF \h\busybox sh                 (a shell on the console)
 #                RUNELF \h\cage /h/wlclient           (Esc ends it)
+#                The serial console isn't in this terminal then: it goes
+#                to build/serial.log. Close the window (or Shut Down on
+#                the desktop) to quit.
+#   --serial     with --wayland: keep the serial console in this terminal
+#                (the boot log, the [C:\]> prompt, Ctrl-A X quits QEMU)
 #   --hvf        run natively with Apple's Hypervisor.framework (-accel hvf
 #                -cpu host) instead of TCG: much faster, but no EL2 for the
 #                kernel's own hypervisor (VM TEST; not with --test)
@@ -58,6 +63,7 @@ GDB_OPT=()
 USB_OPT=()
 WAYLAND=0
 FWFB=0
+SERIAL=0
 HVF=0
 
 while [ $# -gt 0 ]; do
@@ -69,9 +75,10 @@ while [ $# -gt 0 ]; do
         --usb)      USB_OPT=(-device qemu-xhci -device usb-kbd) ;;
         --fwfb)     FWFB=1 ;;
         --wayland)  WAYLAND=1 ;;
+        --serial)   SERIAL=1 ;;
         --hvf)      HVF=1 ;;
         --smp)      SMP="$2"; shift ;;
-        -h|--help)  sed -n '2,38p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h|--help)  sed -n '2,41p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "Unknown option: $1 (see --help)" >&2; exit 1 ;;
     esac
     shift
@@ -121,6 +128,7 @@ if [ "$USE_DISK" = 1 ] && [ -f "$BUILD/testdisk.img" ]; then
 fi
 
 DISPLAY_OPT=(-display none -nographic)
+SERIAL_OPT=(-serial mon:stdio)
 if [ "$WAYLAND" = 1 ]; then
     STICK="$BUILD/userland/stick.img"
     if [ ! -f "$STICK" ] || [ -n "$(find "$BUILD/userland/bin" "$BUILD/userland/tests" \
@@ -140,6 +148,9 @@ if [ "$WAYLAND" = 1 ]; then
     [ "$(uname)" = Darwin ] && DISP="cocoa,zoom-to-fit=on"
     DISPLAY_OPT=(-global virtio-mmio.force-legacy=false
                  -device "virtio-gpu-device,xres=${RES%x*},yres=${RES#*x}" -display "$DISP")
+    # Only the window: the kernel's console goes to a file. With no input
+    # on it, desktop_at_boot() can't be stopped, so the desktop always starts.
+    [ "$SERIAL" = 1 ] || SERIAL_OPT=(-serial "file:$BUILD/serial.log")
 fi
 
 if [ "$HVF" = 1 ]; then
@@ -156,7 +167,7 @@ QEMU=(qemu-system-aarch64
       -kernel "$KERNEL"
       "${FWFB_OPT[@]}"
       "${DISK_OPT[@]}"
-      -serial mon:stdio
+      "${SERIAL_OPT[@]}"
       -global virtio-mmio.force-legacy=false
       -device virtio-net-device,netdev=lan0 -netdev "user,id=lan0${NET_FWD:-}"
       "${DISPLAY_OPT[@]}"
@@ -164,7 +175,9 @@ QEMU=(qemu-system-aarch64
       "${GDB_OPT[@]}")
 
 if [ "$TEST_MODE" = 0 ]; then
-    if [ "$HVF" = 1 ]; then
+    if [ "$WAYLAND" = 1 ] && [ "$SERIAL" = 0 ]; then
+        echo "Booting into the desktop (console log: $BUILD/serial.log). Close the window to quit."
+    elif [ "$HVF" = 1 ]; then
         echo "Booting natively (HVF, no EL2: no VM TEST).  Ctrl-A X quits QEMU."
     else
         echo "Booting with EL2 (TCG). At the prompt: VM TEST.  Ctrl-A X quits QEMU."

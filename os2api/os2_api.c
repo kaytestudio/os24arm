@@ -412,7 +412,10 @@ APIRET DosChgFilePtr(HFILE handle, int32_t offset, uint32_t method, uint32_t *ne
 
 /* Directory search */
 
-/* Minimal DOS-style wildcard match: '*' = any run of chars, '?' = one char. */
+static char upper(char c) { return c >= 'a' && c <= 'z' ? (char)(c - 32) : c; }
+
+/* '*' any run of characters, '?' one; letters match either case, as on
+ * OS/2 ("*.txt" finds README.TXT). */
 static bool wildcard_match(const char *pattern, const char *name)
 {
     while (*pattern && *name) {
@@ -425,7 +428,7 @@ static bool wildcard_match(const char *pattern, const char *name)
             }
             return false;
         }
-        if (*pattern == '?' || *pattern == *name) {
+        if (*pattern == '?' || upper(*pattern) == upper(*name)) {
             pattern++;
             name++;
             continue;
@@ -434,6 +437,22 @@ static bool wildcard_match(const char *pattern, const char *name)
     }
     while (*pattern == '*') pattern++;
     return *pattern == '\0' && *name == '\0';
+}
+
+/* wildcard_match(), plus the DOS rule that "X.*" and "X." also find
+ * names without a dot ("*.*" is everything). */
+static bool dos_match(const char *pattern, const char *name)
+{
+    if (wildcard_match(pattern, name)) return true;
+    if (strchr(name, '.')) return false;
+    char p2[VFS_NAME_MAX + 1];
+    size_t l = strlen(pattern);
+    if (l >= sizeof p2) return false;
+    memcpy(p2, pattern, l + 1);
+    if (l >= 2 && p2[l - 2] == '.' && p2[l - 1] == '*') p2[l - 2] = '\0';
+    else if (l >= 1 && p2[l - 1] == '.') p2[l - 1] = '\0';
+    else return false;
+    return wildcard_match(p2, name);
 }
 
 /* Split "/dir/PATTERN" into dir ("/dir") and the trailing name pattern. */
@@ -540,7 +559,7 @@ static APIRET find_next_locked(find_state_t *fs, FILEFINDBUF *buffer, uint32_t *
 {
     vfs_dirent_t ent;
     while (vfs_readdir(fs->dfd, &ent) == VFS_OK) {
-        if (!wildcard_match(fs->pattern, ent.name)) continue;
+        if (!dos_match(fs->pattern, ent.name)) continue;
 
         char full[VFS_PATH_MAX];
         uint32_t dlen = (uint32_t)strlen(fs->dir);
@@ -630,6 +649,8 @@ APIRET DosQueryPathInfo(const char *filename, uint32_t info_level, FILESTATUS *i
     info->file_size = st.size;
     info->alloc_size = st.size;
     info->attributes = vfs_to_os2_attrs(st.attrs);
+    info->write_date = st.mdate;
+    info->write_time = st.mtime;
     if (in_join(resolved)) info->attributes &= ~(VFS_ATTR_HIDDEN | VFS_ATTR_SYSTEM);
     else if (unixroot_folder(resolved)) info->attributes |= VFS_ATTR_HIDDEN | VFS_ATTR_SYSTEM;
     return NO_ERROR;
@@ -729,7 +750,7 @@ APIRET DosCreateDir(const char *dirname)
 APIRET DosDeleteDir(const char *dirname)
 {
     /* The VFS has no separate rmdir: unlink removes an empty directory
-     * (and answers VFS_ERR_BUSY for one that isn't). */
+     * and refuses one that isn't (VFS_ERR_ISDIR; ramfs: VFS_ERR_BUSY). */
     os2_api_ensure_init();
     char resolved[VFS_PATH_MAX];
     DosResolvePath(dirname, resolved, sizeof(resolved));
@@ -827,7 +848,6 @@ APIRET APIENTRY KernVMFree(PVOID linaddr)
 {
     if (!linaddr) return ERROR_INVALID_PARAMETER;
 
-    /* mem_free() is a no-op: the allocator doesn't reclaim. */
     mem_free(linaddr);
     return NO_ERROR;
 }

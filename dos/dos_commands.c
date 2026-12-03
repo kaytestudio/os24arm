@@ -1070,27 +1070,18 @@ void dos_cls(int argc, char **argv)
 }
 
 
-/* DOSKEY
- * Based on https://en.wikipedia.org/wiki/DOSKEY : command history (arrow
- * keys, F7 list, F8 prefix search, F9 select-by-number), line editing
- * (Esc clears the line; insert/overstrike), and $-macros ($1-$9, $*, $T,
- * $$).
+/* DOSKEY: command history (arrows, F7 list, F8 prefix search, F9 by
+ * number), line editing (Esc clears the line; insert/overstrike) and
+ * macros ($1-$9, $*, $T, $$).
  *
- * Real DOSKEY is a TSR that hooks INT 21h's keyboard-input routine, so
- * once installed it transparently augments every later command line.
- * There's no such hook point here - dos_read_line() (below) is the
- * closest equivalent: the one place both shells (kernel_shell() in
- * kernel/src/main.c and CMD.EXE's main() in dos/cmd_main.c) already read
- * a full command line, so that's where "is DOSKEY installed" is checked
- * and where history/macro handling lives. Until DOSKEY is run once
- * (doskey_installed == 0), dos_read_line() is a plain byte-at-a-time
- * reader, as in DOS, where an unloaded DOSKEY changes nothing.
+ * DOS's DOSKEY hooks INT 21h's line input. The equivalent here is
+ * dos_read_line() (below), which both shells (kernel/src/main.c and
+ * dos/cmd_main.c) read their command lines with; until DOSKEY has been
+ * run it's a plain reader, as in DOS.
  *
- * Real Ctrl+Home/Ctrl+End (delete to line start/end) don't have a
- * reliable short byte sequence over a raw VT100-ish serial link, so
- * this binds the same *function* to the readline/bash convention for
- * it instead: Ctrl+U (kill to start) and Ctrl+K (kill to end). Esc
- * still clears the whole line, exactly as the real DOSKEY does.
+ * Ctrl+Home/Ctrl+End (delete to the start/end of the line) have no
+ * dependable sequence over a serial terminal, so those are Ctrl+U and
+ * Ctrl+K, as in readline.
  */
 
 #define DOSKEY_LINE_MAX        256
@@ -1344,9 +1335,8 @@ void dos_doskey(int argc, char **argv)
             doskey_load_macrofile(arg + 11);
         }
         else {
-            /* macroname=[text] - this project's tokenizer has no quoting,
-             * so multi-word macro text is reconstructed by re-joining the
-             * remaining tokens with single spaces. */
+            /* macroname=[text]: the text is the rest of the line's
+             * arguments, joined again with single spaces. */
             char *eq = strchr(arg, '=');
             if (!eq) {
                 uart_puts("DOSKEY: unrecognized option: ");
@@ -2123,6 +2113,11 @@ void dos_attrib(int argc, char **argv)
         (void)(dos_cmd_rc = 1), uart_puts("\r\nUsage: ATTRIB filename\r\n");
         return;
     }
+    /* No file system here has a call to change attributes (vfs.h). */
+    if (argv[1][0] == '+' || argv[1][0] == '-') {
+        (void)(dos_cmd_rc = 1), uart_puts("\r\nATTRIB: attributes can only be shown, not changed\r\n");
+        return;
+    }
 
     FILESTATUS st;
     APIRET rc = DosQueryPathInfo(argv[1], 1, &st, sizeof(st));
@@ -2352,20 +2347,14 @@ void dos_find(int argc, char **argv)
             default: kprintf("\nFIND: unknown switch %s\n", argv[i]); dos_cmd_rc = 1; return;
         }
     }
-    /* The shell splits at spaces: put a "quoted text" back together. */
+    /* The text: one argument, "quoted" if it has spaces (the shells
+     * have taken the quotes off already; still allowed here). */
     if (i < argc) {
         int n = 0;
-        const char *a = argv[i];
-        int quoted = a[0] == '"';
-        if (quoted) a++;
-        for (;;) {
-            for (; *a && n < (int)sizeof needle - 2; a++) needle[n++] = *a;
-            i++;
-            if (!quoted || (n > 0 && needle[n - 1] == '"') || i >= argc) break;
-            needle[n++] = ' ';
-            a = argv[i];
-        }
-        if (quoted && n > 0 && needle[n - 1] == '"') n--;
+        const char *a = argv[i++];
+        if (*a == '"') a++;
+        for (; *a && n < (int)sizeof needle - 1; a++) needle[n++] = *a;
+        if (n > 0 && needle[n - 1] == '"') n--;
         needle[n] = '\0';
         o.needle = needle;
     }

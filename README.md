@@ -46,7 +46,8 @@ scripts/desktop.sh --hvf
 This builds everything and boots QEMU into the desktop. The first run
 builds LLVM as a package and takes an hour or more. On the desktop,
 **Alt+O** opens a Command Prompt and **Ctrl+Esc** the Window List;
-**Ctrl+A X** in the terminal quits QEMU.
+closing the window quits QEMU. The kernel's console goes to
+`build/serial.log` (`--serial` keeps it in the terminal).
 
 ## Documentation
 

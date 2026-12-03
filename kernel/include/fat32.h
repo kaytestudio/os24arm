@@ -101,8 +101,10 @@ typedef struct {
     uint32_t  sectors_per_cluster;
     uint32_t  bytes_per_cluster;
     uint32_t  total_clusters;
-    uint32_t  fat_size_sectors;
+    uint32_t  fat_size_sectors;  /* one FAT copy                              */
+    uint32_t  fat_count;         /* copies, written alike                     */
     uint32_t  fsinfo_lba;        /* FAT32: the FSInfo sector (0: none)        */
+    uint32_t  alloc_hint;        /* FAT sector fat_alloc() starts looking in  */
     int       fsinfo_stale;      /* its free-cluster count marked unknown     */
     /* scratch buffer (one sector) */
     uint8_t   sector_buf[SECTOR_SIZE];
@@ -116,12 +118,12 @@ typedef struct {
     uint32_t  cur_cluster;
     uint32_t  file_size;
     uint32_t  pos;             /* byte offset from start    */
-    uint32_t  cluster_seq;    /* which cluster# in chain    */
     /* directory location for write-back */
     uint32_t  dir_cluster;
     uint32_t  dir_entry_idx;
     int       flags;
     int       written;         /* stamp the entry's write time on close */
+    uint32_t  tail;            /* the chain's last cluster when known, else 0 */
 } fat32_file_t;
 
 /* Open dir private data */

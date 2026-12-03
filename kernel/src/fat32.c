@@ -35,11 +35,9 @@
 #include "vfs.h"
 #include "kio.h"
 
-/* The freestanding kernel headers do not expose uint64_t in this TU. */
-#ifndef uint64_t
+/* types.h leaves uint64_t to os2.h & co. (as unsigned long); a repeated
+ * identical typedef is fine in C11. */
 typedef unsigned long uint64_t;
-#endif
-
 
 /* Byte-order helpers (all FAT structures are little-endian) */
 
@@ -87,6 +85,13 @@ static int write_sector(fat32_mount_t *m, uint32_t lba, const uint8_t *buf)
     return blk_write(m->dev, lba, 1, (void *)buf);
 }
 
+/* Sector s of the FAT, into every copy. */
+static void write_fat_sector(fat32_mount_t *m, uint32_t s, const uint8_t *buf)
+{
+    for (uint32_t k = 0; k < m->fat_count; k++)
+        write_sector(m, m->fat_start_lba + k * m->fat_size_sectors + s, buf);
+}
+
 /* FAT16 end-of-chain / bad-cluster markers */
 #define FAT16_EOC_MIN  0xFFF8u
 #define FAT16_BAD      0xFFF7u
@@ -116,7 +121,6 @@ static uint32_t fat_get(fat32_mount_t *m, uint32_t cluster)
     return le32(fat_buf + fat_off_in) & 0x0FFFFFFFU;
 }
 
-/* Write FAT entry (value in FAT32 terms - narrowed for FAT16) */
 /* FAT32's FSInfo sector caches the free-cluster count; rather than keep
  * it up to date, mark it unknown (0xFFFFFFFF, as the spec allows) on the
  * first change after mounting - Windows, macOS and Linux then count. */
@@ -132,6 +136,7 @@ static void fsinfo_invalidate(fat32_mount_t *m)
     write_sector(m, m->fsinfo_lba, fsi);
 }
 
+/* Write a FAT entry (value in FAT32 terms - narrowed for FAT16). */
 static int fat_set(fat32_mount_t *m, uint32_t cluster, uint32_t value)
 {
     if (!m || cluster < 2 || cluster >= m->total_clusters + 2) return -1;
@@ -150,9 +155,7 @@ static int fat_set(fat32_mount_t *m, uint32_t cluster, uint32_t value)
         uint32_t existing = le32(fat_buf + fat_off_in) & 0xF0000000U;
         put_le32(fat_buf + fat_off_in, existing | (value & 0x0FFFFFFFU));
     }
-    /* Write to both FAT copies */
-    write_sector(m, fat_sector, fat_buf);
-    write_sector(m, fat_sector + m->fat_size_sectors, fat_buf);
+    write_fat_sector(m, fat_sector - m->fat_start_lba, fat_buf);
     return 0;
 }
 
@@ -161,7 +164,10 @@ static uint32_t fat_alloc(fat32_mount_t *m)
 {
     static uint8_t fat_buf[SECTOR_SIZE];
     uint32_t esz = fat_entry_bytes(m);
-    for (uint32_t s = 0; s < m->fat_size_sectors; s++) {
+    /* From where the last one was found, round to the start: a growing
+     * file doesn't rescan the full part of the FAT for every cluster. */
+    for (uint32_t i = 0; i < m->fat_size_sectors; i++) {
+        uint32_t s = (m->alloc_hint + i) % m->fat_size_sectors;
         if (read_sector(m, m->fat_start_lba + s, fat_buf) != 0) continue;
         for (uint32_t off = 0; off + esz <= SECTOR_SIZE; off += esz) {
             uint32_t val = esz == 2 ? le16(fat_buf + off)
@@ -172,9 +178,8 @@ static uint32_t fat_alloc(fat32_mount_t *m)
                 fsinfo_invalidate(m);
                 if (esz == 2) put_le16(fat_buf + off, 0xFFFF);      /* EOC */
                 else          put_le32(fat_buf + off, 0x0FFFFFFF);  /* EOC */
-                write_sector(m, m->fat_start_lba + s, fat_buf);
-                write_sector(m, m->fat_start_lba + s + m->fat_size_sectors, fat_buf);
-                /* Zero the cluster */
+                write_fat_sector(m, s, fat_buf);
+                m->alloc_hint = s;
                 static uint8_t zero[SECTOR_SIZE];
                 kmemset(zero, 0, SECTOR_SIZE);
                 uint32_t lba = cluster_to_lba(m, cluster);
@@ -210,15 +215,35 @@ static uint32_t fat_count_free(fat32_mount_t *m, uint32_t *first_free)
     return free;
 }
 
+/* A cluster a chain can go on to: not free, the end, bad or out of range
+ * (total_clusters + 2 is always below FAT32_BAD). */
+static int cl_valid(const fat32_mount_t *m, uint32_t c)
+{
+    return c >= 2 && c < m->total_clusters + 2;
+}
+
+/* The last cluster of a chain. At most total_clusters steps, so a chain
+ * that loops on a damaged volume can't hang it. */
+static uint32_t fat_tail(fat32_mount_t *m, uint32_t c, uint32_t *length)
+{
+    uint32_t n = 1;
+    for (uint32_t next = fat_get(m, c); cl_valid(m, next) && n <= m->total_clusters;
+         next = fat_get(m, c)) {
+        c = next;
+        n++;
+    }
+    if (length) *length = n;
+    return c;
+}
+
 /* Follow cluster chain to nth cluster (0-based) */
 static uint32_t fat_nth(fat32_mount_t *m, uint32_t first, uint32_t n)
 {
-    if (first < 2 || first >= m->total_clusters + 2) return 0;
+    if (!cl_valid(m, first)) return 0;
     uint32_t c = first;
     for (uint32_t i = 0; i < n; i++) {
         c = fat_get(m, c);
-        if (c >= FAT32_EOC || c == FAT32_BAD || c < 2 ||
-            c >= m->total_clusters + 2) return 0;
+        if (!cl_valid(m, c)) return 0;
     }
     return c;
 }
@@ -291,6 +316,7 @@ int fat32_mount_init(fat32_mount_t *m, blkdev_t *dev)
     m->sectors_per_cluster = spc;
     m->bytes_per_cluster   = (uint32_t)spc * SECTOR_SIZE;
     m->fat_size_sectors    = fat_size;
+    m->fat_count           = fat_count;
     m->fat_start_lba       = reserved_sectors;
     m->root_dir_lba        = reserved_sectors + fat_count * fat_size;
     m->root_entry_count    = m->fat_bits == 16 ? root_entry_count : 0;
@@ -663,9 +689,7 @@ static int alloc_run(fat32_mount_t *m, uint32_t dc, uint32_t count, uint32_t *st
         fat32_dirent_t e;
         if (fat32_read_dirent(m, dc, idx, &e) != 0) {
             if (dc == 0 && m->fat_bits == 16) return VFS_ENOSPC;
-            uint32_t tail = dc;
-            for (uint32_t next = fat_get(m, tail); next >= 2 && next < FAT32_EOC; next = fat_get(m, tail))
-                tail = next;
+            uint32_t tail = fat_tail(m, dc, 0);
             uint32_t nc = fat_alloc(m);                /* zeroed: all "end" entries */
             if (!nc) return VFS_ENOSPC;
             fat_set(m, tail, nc);
@@ -903,16 +927,14 @@ static int fat32_vfs_open(vfs_mount_t *mnt, const char *path, int flags, void **
         f->first_cluster = dirent_cluster(m, &de);
         f->file_size = de.file_size;
         if (flags & O_TRUNC) {
-            /* Free chain and reset */
-            uint32_t c = f->first_cluster;
-            while (c >= 2 && c < FAT32_EOC) {
+            uint32_t c = f->first_cluster;               /* free the chain */
+            while (cl_valid(m, c)) {
                 uint32_t next = fat_get(m, c);
                 fat_set(m, c, FAT32_FREE);
                 c = next;
             }
             f->first_cluster = 0;                      /* empty: no cluster */
             f->file_size = 0;
-            /* Update dirent */
             set_dirent_cluster(m, &de, f->first_cluster);
             de.file_size = 0;
             fat32_write_dirent(m, dir_cluster, entry_idx, &de);
@@ -920,9 +942,9 @@ static int fat32_vfs_open(vfs_mount_t *mnt, const char *path, int flags, void **
     }
 
     f->mnt          = m;
+    f->tail         = 0;
     f->cur_cluster  = f->first_cluster;
     f->pos          = 0;
-    f->cluster_seq  = 0;
     f->dir_cluster  = dir_cluster;
     f->dir_entry_idx = entry_idx;
     f->flags        = flags;
@@ -962,7 +984,7 @@ static int fat32_vfs_read(vfs_mount_t *mnt, void *fpriv,
     static uint8_t sbuf[SECTOR_SIZE];
 
     while (done < len) {
-        if (!f->cur_cluster || f->cur_cluster >= FAT32_EOC)
+        if (!cl_valid(m, f->cur_cluster))
             break;
 
         uint32_t off_in_cluster = f->pos % m->bytes_per_cluster;
@@ -975,7 +997,7 @@ static int fat32_vfs_read(vfs_mount_t *mnt, void *fpriv,
         uint32_t off_in_sector = off_in_cluster % SECTOR_SIZE;
 
         while (to_read > 0) {
-            read_sector(m, lba + sector_off, sbuf);
+            if (read_sector(m, lba + sector_off, sbuf) != 0) goto out;
             uint32_t can = SECTOR_SIZE - off_in_sector;
             if (can > to_read) can = to_read;
             kmemcpy((uint8_t *)buf + done, sbuf + off_in_sector, can);
@@ -986,14 +1008,13 @@ static int fat32_vfs_read(vfs_mount_t *mnt, void *fpriv,
             sector_off++;
         }
 
-        if (f->pos % m->bytes_per_cluster == 0) {
+        if (f->pos % m->bytes_per_cluster == 0)
             f->cur_cluster = fat_get(m, f->cur_cluster);
-            f->cluster_seq++;
-        }
     }
 
+out:
     *actual = done;
-    return VFS_OK;
+    return done || len == 0 ? VFS_OK : VFS_EIO;
 }
 
 static int fat32_vfs_seek(vfs_mount_t *mnt, void *fpriv, int32_t offset, int whence, uint32_t *newpos);
@@ -1014,21 +1035,28 @@ static int fat32_vfs_write(vfs_mount_t *mnt, void *fpriv,
     static uint8_t sbuf[SECTOR_SIZE];
 
     while (done < len) {
-        /* Ensure we have a current cluster */
-        if (!f->cur_cluster || f->cur_cluster >= FAT32_EOC) {
-            /* Extend file */
-            uint32_t nc = fat_alloc(m);
-            if (!nc) break;
-            if (f->file_size == 0 && f->first_cluster < 2) {
-                f->first_cluster = nc;
-            } else {
-                /* find tail */
-                uint32_t tail = f->first_cluster;
-                while (fat_get(m, tail) < FAT32_EOC) tail = fat_get(m, tail);
-                fat_set(m, tail, nc);
+        /* Past the end of the chain (appending, or after a seek past the
+         * end): grow it to the cluster pos is in. FAT has no holes, so a
+         * gap gets clusters too; fat_alloc() hands them out zeroed. */
+        if (!cl_valid(m, f->cur_cluster)) {
+            uint32_t want = f->pos / m->bytes_per_cluster + 1, have = 0, tail = 0;
+            if (f->tail && f->pos == f->file_size && f->pos % m->bytes_per_cluster == 0 &&
+                !cl_valid(m, fat_get(m, f->tail))) {
+                tail = f->tail;                         /* appending: the chain ends there */
+                have = want - 1;
+            } else if (cl_valid(m, f->first_cluster)) {
+                tail = fat_tail(m, f->first_cluster, &have);
             }
-            fat_set(m, nc, FAT32_EOC);
-            f->cur_cluster = nc;
+            while (have < want) {
+                uint32_t nc = fat_alloc(m);             /* (marked end of chain) */
+                if (!nc) goto out;                      /* disk full */
+                if (tail) fat_set(m, tail, nc);
+                else      f->first_cluster = nc;
+                tail = nc;
+                have++;
+            }
+            f->tail = tail;
+            f->cur_cluster = have == want ? tail : fat_nth(m, f->first_cluster, want - 1);
         }
 
         uint32_t off_in_cluster = f->pos % m->bytes_per_cluster;
@@ -1043,9 +1071,9 @@ static int fat32_vfs_write(vfs_mount_t *mnt, void *fpriv,
         while (to_write > 0) {
             uint32_t can = SECTOR_SIZE - off_in_sector;
             if (can > to_write) can = to_write;
-            if (can < SECTOR_SIZE) read_sector(m, lba + sector_off, sbuf);
+            if (can < SECTOR_SIZE && read_sector(m, lba + sector_off, sbuf) != 0) goto out;
             kmemcpy(sbuf + off_in_sector, (const uint8_t *)buf + done, can);
-            write_sector(m, lba + sector_off, sbuf);
+            if (write_sector(m, lba + sector_off, sbuf) != 0) goto out;
             done     += can;
             f->pos   += can;
             to_write -= can;
@@ -1053,22 +1081,17 @@ static int fat32_vfs_write(vfs_mount_t *mnt, void *fpriv,
             sector_off++;
         }
 
-        if (f->pos > f->file_size) f->file_size = f->pos;
-
         if (f->pos % m->bytes_per_cluster == 0) {
             uint32_t next = fat_get(m, f->cur_cluster);
-            if (next >= FAT32_EOC) {
-                /* Will be allocated on next iteration */
-                f->cur_cluster = 0;
-            } else {
-                f->cur_cluster = next;
-            }
-            f->cluster_seq++;
+            if (!cl_valid(m, next)) f->tail = f->cur_cluster;
+            f->cur_cluster = cl_valid(m, next) ? next : 0;   /* 0: grown next time round */
         }
     }
 
+out:
+    if (f->pos > f->file_size) f->file_size = f->pos;
     *actual = done;
-    return VFS_OK;
+    return done || len == 0 ? VFS_OK : VFS_EIO;
 }
 
 static int fat32_vfs_seek(vfs_mount_t *mnt, void *fpriv,
@@ -1078,24 +1101,58 @@ static int fat32_vfs_seek(vfs_mount_t *mnt, void *fpriv,
     fat32_file_t *f = (fat32_file_t *)fpriv;
     fat32_mount_t *m = f->mnt;
 
-    uint32_t target;
-    if (whence == SEEK_SET)      target = (uint32_t)offset;
-    else if (whence == SEEK_CUR) target = f->pos + (uint32_t)offset;
-    else                             target = f->file_size + (uint32_t)offset;
+    long long t = whence == SEEK_SET ? 0 : whence == SEEK_CUR ? f->pos : f->file_size;
+    t += offset;
+    if (t < 0 || t > 0xFFFFFFFFll) return VFS_EINVAL;
+    uint32_t target = (uint32_t)t;
 
-    /* Re-walk cluster chain from start */
-    uint32_t bpc = m->bytes_per_cluster;
-    uint32_t target_seq = target / bpc;
-    f->cur_cluster = f->first_cluster;
-    for (uint32_t i = 0; i < target_seq; i++) {
-        uint32_t next = fat_get(m, f->cur_cluster);
-        if (next >= FAT32_EOC || next < 2) { f->cur_cluster = 0; break; }
-        f->cur_cluster = next;
-    }
+    /* The cluster target is in; 0 past the end of the chain */
+    f->cur_cluster = fat_nth(m, f->first_cluster, target / m->bytes_per_cluster);
     f->pos = target;
-    f->cluster_seq = target_seq;
     if (newpos) *newpos = target;
     return VFS_OK;
+}
+
+/* Cut an open file shorter: the clusters past the new end are freed and
+ * the directory entry written at once. Growing is left to the caller
+ * (writing zeros), as vfs.h says. */
+static int fat32_vfs_ftruncate(vfs_mount_t *mnt, void *fpriv, uint32_t size)
+{
+    (void)mnt;
+    fat32_file_t *f = (fat32_file_t *)fpriv;
+    fat32_mount_t *m = f->mnt;
+    if (!(f->flags & (O_WRONLY | O_RDWR))) return VFS_EROFS;
+    if (size > f->file_size) return VFS_EINVAL;
+    if (size == f->file_size) return VFS_OK;
+
+    uint32_t keep = (size + m->bytes_per_cluster - 1) / m->bytes_per_cluster;
+    uint32_t c;
+    if (keep == 0) {
+        c = f->first_cluster;
+        f->first_cluster = 0;                       /* empty: no cluster */
+    } else {
+        uint32_t last = fat_nth(m, f->first_cluster, keep - 1);
+        if (!last) return VFS_EIO;                  /* chain shorter than the size */
+        c = fat_get(m, last);
+        fat_set(m, last, FAT32_EOC);
+    }
+    while (cl_valid(m, c)) {
+        uint32_t next = fat_get(m, c);
+        fat_set(m, c, FAT32_FREE);
+        c = next;
+    }
+    f->file_size = size;
+    f->written = 1;
+    f->tail = 0;
+    f->cur_cluster = fat_nth(m, f->first_cluster, f->pos / m->bytes_per_cluster);
+
+    fat32_dirent_t de;
+    if (fat32_read_dirent(m, f->dir_cluster, f->dir_entry_idx, &de) != 0) return VFS_EIO;
+    de.file_size = size;
+    set_dirent_cluster(m, &de, f->first_cluster);
+    fat_stamp(&de, 0);
+    de.attr |= FAT32_ATTR_ARCHIVE;
+    return fat32_write_dirent(m, f->dir_cluster, f->dir_entry_idx, &de) == 0 ? VFS_OK : VFS_EIO;
 }
 
 static int fat32_vfs_stat(vfs_mount_t *mnt, const char *path, vfs_stat_t *st)
@@ -1149,7 +1206,7 @@ static int fat32_vfs_unlink(vfs_mount_t *mnt, const char *path)
 
     /* Free cluster chain */
     uint32_t c = dirent_cluster(m, &de);
-    while (c >= 2 && c < FAT32_EOC) {
+    while (cl_valid(m, c)) {
         uint32_t next = fat_get(m, c);
         fat_set(m, c, FAT32_FREE);
         c = next;
@@ -1226,7 +1283,6 @@ static int fat32_vfs_mkdir(vfs_mount_t *mnt, const char *path)
     if (!*dname) return VFS_EINVAL;
     if (fat32_resolve(m, path, NULL, NULL, NULL, NULL) == VFS_OK) return VFS_EINVAL;
 
-    /* Allocate new cluster for the directory */
     uint32_t nc = fat_alloc(m);
     if (!nc) return VFS_ENOSPC;
     fat_set(m, nc, FAT32_EOC);
@@ -1350,6 +1406,7 @@ vfs_fs_t vfs_fat32_fs = {
     .read     = fat32_vfs_read,
     .write    = fat32_vfs_write,
     .seek     = fat32_vfs_seek,
+    .ftruncate = fat32_vfs_ftruncate,
     .stat     = fat32_vfs_stat,
     .unlink   = fat32_vfs_unlink,
     .rename   = fat32_vfs_rename,

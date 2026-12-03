@@ -267,6 +267,7 @@ static int do_mount(int fd, vfs_mount_t *mnt, blkdev_t *dev)
     memset(dev, 0, sizeof(*dev));
     strcpy(dev->name, "hostimg");
     dev->sector_size = 512;
+    dev->num_sectors = lseek(fd, 0, SEEK_END) / 512;    /* blk_read() checks against it */
     dev->read = host_blk_read;
     dev->write = host_blk_write;
     dev->driver_data = (void *)(intptr_t)fd;

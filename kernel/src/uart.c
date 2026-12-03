@@ -140,9 +140,9 @@ static void uart_puthex64(unsigned long val)
 void report_sync_exception(unsigned long esr, unsigned long elr, unsigned long far,
                            unsigned long lr)
 {
-    uart_puts("\r\n[EXC] Synchronous exception!\r\n");
-    uart_puts("[EXC] ESR_EL1: "); uart_puthex64(esr); uart_puts("\r\n");
-    uart_puts("[EXC] ELR_EL1: "); uart_puthex64(elr); uart_puts("\r\n");
-    uart_puts("[EXC] FAR_EL1: "); uart_puthex64(far); uart_puts("\r\n");
-    uart_puts("[EXC] LR:      "); uart_puthex64(lr); uart_puts("\r\n");
+    uart_puts("\r\n[EXC] Synchronous exception in the kernel\r\n");   /* (EL1, or EL2 from hyp_panic) */
+    uart_puts("[EXC] ESR: "); uart_puthex64(esr); uart_puts("\r\n");
+    uart_puts("[EXC] ELR: "); uart_puthex64(elr); uart_puts("\r\n");
+    uart_puts("[EXC] FAR: "); uart_puthex64(far); uart_puts("\r\n");
+    uart_puts("[EXC] LR:  "); uart_puthex64(lr); uart_puts("\r\n");
 }

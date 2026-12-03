@@ -33,6 +33,12 @@ static int mp_prefix(const char *path, const char *mp, int n)
     return 0;
 }
 
+static int mp_equal(const char *a, const char *b)
+{
+    size_t n = kstrlen(b);
+    return kstrlen(a) == n && mp_prefix(a, b, (int)n) == 0;
+}
+
 /* Find the best-matching mount for a path.
    "C:/FOO" matches mount "C:", "/" matches mount "/".
    Returns NULL if none. */
@@ -63,8 +69,7 @@ static vfs_mount_t *find_mount(const char *path)
     return best;
 }
 
-/* Strip the mountpoint prefix from a path, returning the relative path.
-   "C:/FOO/BAR" with mount "C:" → "/FOO/BAR" */
+/* The path below the mountpoint: "C:/FOO/BAR" on mount "C:" is "/FOO/BAR". */
 static const char *relative_path(vfs_mount_t *mnt, const char *path)
 {
     int mpl = kstrlen(mnt->mountpoint);
@@ -75,7 +80,6 @@ static const char *relative_path(vfs_mount_t *mnt, const char *path)
     return path;
 }
 
-/* Allocate a file descriptor */
 static int alloc_fd(void)
 {
     for (int i = 0; i < VFS_MAX_FILES; i++) {
@@ -84,7 +88,7 @@ static int alloc_fd(void)
     return VFS_ERR_NOSPACE;
 }
 
-/* Allocate a directory descriptor (offset into dirs[], returned as dfd = fd + VFS_MAX_FILES) */
+/* An index into dirs[]; callers see it as dfd = index + VFS_MAX_FILES. */
 static int alloc_dfd(void)
 {
     for (int i = 0; i < VFS_MAX_DIRS; i++) {
@@ -97,25 +101,23 @@ static int alloc_dfd(void)
 
 void vfs_init(void)
 {
-
-    // The tables are zeroed in BSS; reset the active mount count.
-    mount_count = 0;
-
+    mount_count = 0;                    /* (the tables are in BSS) */
 }
+
 /* Mount management */
+
+/* Set around mounts the user didn't ask for (the programs' /tmp). */
+int vfs_quiet;
 
 /* Slots never move once used: open files and directories keep pointers to
  * their mount (files[].mnt, dirs[].mnt), so unmounting frees a slot in
  * place and mounting reuses the first free one. */
-/* Set around mounts the user didn't ask for (the programs' /tmp). */
-int vfs_quiet;
-
 int vfs_mount(const char *mountpoint, vfs_fs_t *fs, void *fs_priv)
 {
     int slot = -1;
     for (int i = 0; i < mount_count; i++) {
         if (!mounts[i].fs) { if (slot < 0) slot = i; continue; }
-        if (kstrcmp(mounts[i].mountpoint, mountpoint) == 0) return VFS_ERR_INVAL;
+        if (mp_equal(mounts[i].mountpoint, mountpoint)) return VFS_ERR_INVAL;
     }
     if (slot < 0) {
         if (mount_count >= VFS_MAX_MOUNTS) return VFS_ERR_NOSPACE;
@@ -152,7 +154,7 @@ static int mount_busy(const vfs_mount_t *m)
 int vfs_unmount(const char *mountpoint)
 {
     for (int i = 0; i < mount_count; i++) {
-        if (!mounts[i].fs || kstrcmp(mounts[i].mountpoint, mountpoint) != 0)
+        if (!mounts[i].fs || !mp_equal(mounts[i].mountpoint, mountpoint))
             continue;
         vfs_mount_t *m = &mounts[i];
         if (mount_busy(m)) return VFS_ERR_BUSY;
@@ -177,8 +179,8 @@ int vfs_join(const char *mountpoint, const char *path)
     int slot = -1;
     for (int i = 0; i < mount_count; i++) {
         if (!mounts[i].fs) { if (slot < 0) slot = i; continue; }
-        if (kstrcmp(mounts[i].mountpoint, path) == 0) return VFS_ERR_INVAL;
-        if (!mounts[i].alias_of && kstrcmp(mounts[i].mountpoint, mountpoint) == 0)
+        if (mp_equal(mounts[i].mountpoint, path)) return VFS_ERR_INVAL;
+        if (!mounts[i].alias_of && mp_equal(mounts[i].mountpoint, mountpoint))
             target = &mounts[i];
     }
     if (!target) return VFS_ERR_NOMOUNT;
@@ -384,6 +386,7 @@ int vfs_closedir(int dfd)
     dirs[di].used = false;
     return r;
 }
+
 void vfs_unix_to_dos(unsigned long long t, uint16_t *date, uint16_t *time)
 {
     *date = *time = 0;

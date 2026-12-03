@@ -1,4 +1,4 @@
-# kernel/CMakeLists.txt - Updated with IFS and ext4 support
+# kernel/CMakeLists.txt - the kernel image, with the IFS drivers linked in
 
 cmake_minimum_required(VERSION 3.21)
 
@@ -45,7 +45,7 @@ set(KERNEL_SOURCES
         src/fat32.c             # FAT16/FAT32 (the GPT "BOOT" partition)
         src/string.c
         src/kprintf.c
-        src/ifs_loader.c        # IFS loader
+        src/ifs_loader.c
         src/ai.c                # AI command: command usage and tips
         src/basic.c
         src/kio.c
@@ -176,12 +176,11 @@ elseif(TARGET_ARCH STREQUAL "aarch64")
     target_link_libraries(os2warp_kernel
             os2api
             dos             # DOS command set (calls os2api, not vfs_* directly)
-            rexx
             ext4
             btrfs
             f2fs
             hpfs
-            usb             # USB stack: USBD + USBXHCD + USBKBD
+            usb             # USB stack: USBD, USBXHCD, USBKBD, USBMOUSE, USBMSD
             hidpi_display   # HiDPI display driver (drivers/display)
     )
     target_compile_definitions(os2warp_kernel PRIVATE HAVE_USB)

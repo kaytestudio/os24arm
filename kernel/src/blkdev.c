@@ -186,9 +186,16 @@ static int vb_request(vb_t *vbp, uint32_t type, int64_t lba, uint32_t n)
     return vb.status == 0 ? 0 : -1;
 #undef vb
 }
+/* Partitions share these with their disk, and lba is then already on
+ * the disk (blk_read() added start_sector): check it against the disk. */
+static int64_t vb_disk_sectors(blkdev_t *dev)
+{
+    return dev->parent ? dev->parent->num_sectors : dev->num_sectors;
+}
+
 static int virtio_blk_read(blkdev_t *dev, int64_t lba, uint32_t count, void *buf)
 {
-    if (lba < 0 || (vb_u64)lba + count > (vb_u64)dev->num_sectors) return -1;
+    if (lba < 0 || (vb_u64)lba + count > (vb_u64)vb_disk_sectors(dev)) return -1;
     vb_t *vb = dev->driver_data;
     uint8_t *b = buf;
     while (count) {
@@ -202,7 +209,7 @@ static int virtio_blk_read(blkdev_t *dev, int64_t lba, uint32_t count, void *buf
 static int virtio_blk_write(blkdev_t *dev, int64_t lba, uint32_t count, const void *buf)
 {
     if (dev->flags & BLKDEV_READONLY) return -1;
-    if (lba < 0 || (vb_u64)lba + count > (vb_u64)dev->num_sectors) return -1;
+    if (lba < 0 || (vb_u64)lba + count > (vb_u64)vb_disk_sectors(dev)) return -1;
     vb_t *vb = dev->driver_data;
     const uint8_t *b = buf;
     while (count) {

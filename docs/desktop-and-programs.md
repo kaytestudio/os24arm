@@ -29,7 +29,8 @@ Warp 4:
 - The Assistance Center: the help, from `userland/rootfs/help`.
 
 The kernel starts the desktop by itself (`CONFIG.SYS`: `SET
-RUNWORKPLACE=C:\OS2\PMSHELL.EXE`); pressing a key on the serial console
+RUNWORKPLACE=C:\OS2\PMSHELL.EXE`). The serial console goes to
+`build/serial.log`; with `--serial` it stays in the terminal, where a key
 in the first seconds keeps the console instead. On the desktop: **Alt+O** a
 Command Prompt, **Alt+P** the programs, **Ctrl+Esc** the Window List,
 **Alt+Shift+Q** back to the console. Shut Down on the desktop unmounts

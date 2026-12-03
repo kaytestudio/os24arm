@@ -19,7 +19,8 @@
  *
  * Not supported:
  *   - Writes anywhere but the end of the file: VFS_ERR_INVAL, as in
- *     btrfs_write.c (ext4 has no .seek).
+ *     btrfs_write.c. Seeking works within the file (ext4_seek()), not
+ *     past its end.
  *   - Hardlinks: every regular file this driver creates has
  *     links_count == 1, so unlink always frees its inode immediately.
  *   - Every inode this driver creates uses an inline (depth-0, in the
@@ -379,18 +380,14 @@ static int ext4_write_inode(ext4_mount_t *mnt, uint32_t ino, const ext4_inode_t 
     return ext4_write_block(mnt, block_num, mnt->extent_buffer);
 }
 
-/* Allocates one new block and appends it (extent tree / direct pointers +
- * i_blocks_lo) at inode's next_lb logical position - purely in-memory on
- * inode past the allocation itself; callers finish updating i_size and
- * persist with one final ext4_write_inode() once they know how many bytes
- * of the new block they used.
+/* Allocates a block and maps it at logical block next_lb (extent tree or
+ * direct pointers, and i_blocks_lo), in the in-memory inode only: the
+ * caller sets i_size and writes the inode once it knows how much of the
+ * block it used.
  *
- * next_lb is an explicit caller-supplied parameter rather than derived
- * from ext4_inode_size(inode) here: a caller appending several blocks in
- * one operation (ext4_write_data's multi-block loop) only updates i_size
- * once, at the very end, so deriving next_lb from the inode's i_size on
- * every call would keep recomputing the SAME (stale) logical block and
- * silently create overlapping/duplicate extent entries. */
+ * next_lb comes from the caller, not from i_size: ext4_write_data()
+ * appends several blocks before it updates i_size, and working it out
+ * from i_size would map the same block again each time. */
 static int ext4_grow_inode(ext4_mount_t *mnt, ext4_inode_t *inode, uint32_t next_lb,
                             uint32_t pref_group, uint64_t *out_phys)
 {

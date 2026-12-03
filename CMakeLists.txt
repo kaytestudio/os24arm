@@ -459,9 +459,8 @@ add_custom_target(os2warp_version ALL
         COMMENT "Build version")
 add_subdirectory(kernel)
 if(TARGET_ARCH STREQUAL "aarch64")
-    # DOS commands, REXX and the filesystem drivers are only linked into
-    # the AArch64 kernel so far (see kernel/CMakeLists.txt).
-    add_subdirectory(rexx)
+    # DOS commands and the filesystem drivers are only linked into the
+    # AArch64 kernel so far (see kernel/CMakeLists.txt).
     add_subdirectory(os2api)
     add_subdirectory(dos)
     add_subdirectory(fs)

@@ -45,8 +45,9 @@ static char shell_path[256] = "C:\\OS2;C:\\OS2\\BIN;C:\\OS2\\APPS;C:\\;";
 /* Memory heap configuration */
 extern uint8_t _bss_end;
 #define HEAP_START  ((uintptr_t)&_bss_end + 0x1000u)
-/* The 1024x768 front and back framebuffers take 6MB, and each GUI window
- * has its own surface buffer (gui/wayland.c). */
+/* Mostly the GUI windows' surface buffers (gui/wayland.c). The
+ * framebuffers come from page frames; only if those run out do they take
+ * 6 MB of this (both at 1024x768). */
 #define HEAP_SIZE   (32u * 1024u * 1024u)
 
 extern void mem_init(uintptr_t start, size_t size);
@@ -86,23 +87,10 @@ static void uart_puthex(ULONG val)
         uart_putc(hex[(val >> shift) & 0xF]);
 }
 
-/* String utilities */
-
-static int my_strcmp(const char *s1, const char *s2)
-{
-    while (*s1 && (*s1 == *s2)) {
-        s1++;
-        s2++;
-    }
-    return *(unsigned char*)s1 - *(unsigned char*)s2;
-}
-
 /* Live framebuffer test-pattern renderer, defined in gui/gui_demo.c */
 extern void draw_framebuffer_content(wl_surface_t *surface, fb_rect_t damage);
 
-/* Wayland-style surfaces start with undefined (zeroed) buffer content
- * until a client paints something - there's no implicit default fill the
- * way the old flat window manager gave every window free of charge. */
+/* A surface's buffer starts zeroed: each window paints its own background. */
 static void cmd_gui_flat_background(wl_surface_t *surface, fb_rect_t damage)
 {
     (void)damage;
@@ -130,7 +118,7 @@ static void cmd_gui_wp4_background(wl_surface_t *surface, fb_rect_t damage)
 
 static void cmd_gui(int argc, char **argv)
 {
-    uart_puts("\r\nStarting OS/2 Workplace Shell...\r\n");
+    uart_puts("\r\nStarting the in-kernel GUI demo\r\n");
     /* GUI <n>: pin the HiDPI scale at n (1-8) instead of what the
      * display metrics pick; plain GUI resets to the metrics. Window and
      * cursor coordinates stay in logical pixels either way - the fb
@@ -154,9 +142,8 @@ static void cmd_gui(int argc, char **argv)
     fb_init();
     wl_compositor_init(fb_get_width_logical(), fb_get_height_logical());
 
-    /* Real key events from the display window (Cmd+Escape) - separate
-     * from this UART shell's own input; safely a no-op if the VM wasn't
-     * started with -device virtio-keyboard-device. */
+    /* Keys from the display window (Cmd+Escape), apart from this shell's
+     * UART input; nothing without -device virtio-keyboard-device. */
     vinput_init();
 
     /* Workplace 1: the original desktop. */
@@ -181,7 +168,7 @@ static void cmd_gui(int argc, char **argv)
     wl_surface_set_draw_callback(win_wp4, cmd_gui_wp4_background);
 
     wl_compositor_set_workplace(0); /* clears, redamages, and flushes workplace 1 into view */
-    uart_puts("GUI started! Press Cmd+Escape in the display window to cycle workplaces 1-4.\r\n");
+    uart_puts("Cmd+Escape in the display window cycles workplaces 1-4.\r\n");
 }
 
 static int str_tokenize(char *str, char **tokens, int max_tokens)
@@ -198,8 +185,13 @@ static int str_tokenize(char *str, char **tokens, int max_tokens)
 
         tokens[count++] = p;
 
-        while (*p && *p != ' ' && *p != '\t')
+        /* A "quoted part" may hold spaces; the quotes stay in the token
+         * (execute_command() takes them off, except for ECHO). */
+        int quoted = 0;
+        while (*p && (quoted || (*p != ' ' && *p != '\t'))) {
+            if (*p == '"') quoted = !quoted;
             p++;
+        }
 
         if (*p)
             *p++ = '\0';
@@ -326,7 +318,7 @@ static void cmd_help(void)
 }
 
 
-/* MEM: the kernel heap (a bump allocator) and the page-frame pool that
+/* MEM: the kernel heap (kernel/src/mem.c) and the page-frame pool that
  * Linux programs, the RAM disk and kernel stacks allocate from. */
 extern void mem_get_stats(uintptr_t *used, uintptr_t *total);
 unsigned long mmu_frames_free_count(void);
@@ -931,6 +923,20 @@ static int shell_run_program(const char *name, int argc, char **argv)
     return 1;
 }
 
+/* "a b" -> a b for every argument, as CMD does for file names; ECHO
+ * alone prints its quotes. */
+static void unquote_args(int argc, char **argv)
+{
+    for (int i = 1; i < argc; i++) {
+        char *a = argv[i];
+        int len = (int)strlen(a);
+        if (len >= 2 && a[0] == '"' && a[len - 1] == '"') {
+            a[len - 1] = '\0';
+            argv[i] = a + 1;
+        }
+    }
+}
+
 static void execute_command(char *cmdline)
 {
     char *argv[16];
@@ -947,17 +953,18 @@ static void execute_command(char *cmdline)
     kstrncpy(typed, argv[0], sizeof typed);
     str_toupper(argv[0]);
     ai_record_command(argv[0]);
+    if (strcmp(argv[0], "ECHO") != 0) unquote_args(argc, argv);
 
-    if (my_strcmp(argv[0], "VER") == 0) {
+    if (strcmp(argv[0], "VER") == 0) {
         cmd_ver();
     }
-    else if (my_strcmp(argv[0], "DISPLAY") == 0) {
+    else if (strcmp(argv[0], "DISPLAY") == 0) {
         cmd_display();
     }
-    else if (my_strcmp(argv[0], "HELP") == 0 || my_strcmp(argv[0], "?") == 0) {
+    else if (strcmp(argv[0], "HELP") == 0 || strcmp(argv[0], "?") == 0) {
         cmd_help();
     }
-    else if (my_strcmp(argv[0], "CHKDSK") == 0) {
+    else if (strcmp(argv[0], "CHKDSK") == 0) {
         dos_shell_dispatch(argc, argv);                /* size and free space */
         cmd_chkdsk_hpfs(argc, argv);                   /* HPFS: the structures */
     }
@@ -966,19 +973,19 @@ static void execute_command(char *cmdline)
          * COPY, DEL/ERASE, REN/RENAME, MD/MKDIR, RD/RMDIR, CD/CHDIR, VOL,
          * ATTRIB, CHKDSK, FORMAT) */
     }
-    else if (my_strcmp(argv[0], "PING") == 0) {
+    else if (strcmp(argv[0], "PING") == 0) {
         net_cmd_ping(argc, argv);
     }
-    else if (my_strcmp(argv[0], "IFCONFIG") == 0 || my_strcmp(argv[0], "IPCONFIG") == 0) {
+    else if (strcmp(argv[0], "IFCONFIG") == 0 || strcmp(argv[0], "IPCONFIG") == 0) {
         net_cmd_ifconfig(argc, argv);
     }
-    else if (my_strcmp(argv[0], "HOST") == 0) {
+    else if (strcmp(argv[0], "HOST") == 0) {
         net_cmd_host(argc, argv);
     }
-    else if (my_strcmp(argv[0], "USB") == 0) {
+    else if (strcmp(argv[0], "USB") == 0) {
         usbd_list();
     }
-    else if (my_strcmp(argv[0], "RUNELF") == 0) {
+    else if (strcmp(argv[0], "RUNELF") == 0) {
         /* RUNELF \path\prog [args]: a static AArch64 Linux program */
         if (argc < 2) { kprintf("\nUsage: RUNELF \\path\\program [arguments]\n"); return; }
         char path[VFS_PATH_MAX];
@@ -991,36 +998,36 @@ static void execute_command(char *cmdline)
         int st = linux_run(path, argc - 1, argv + 1);
         if (st >= 0) kprintf("[PROG]   %s exited with status %d\n", path, st);
     }
-    else if (my_strcmp(argv[0], "MOUNT") == 0) {
+    else if (strcmp(argv[0], "MOUNT") == 0) {
         cmd_mount(argc, argv);
     }
-    else if (my_strcmp(argv[0], "JOIN") == 0) {
+    else if (strcmp(argv[0], "JOIN") == 0) {
         cmd_join(argc, argv);
     }
-    else if (my_strcmp(argv[0], "DESKTOP") == 0) {
+    else if (strcmp(argv[0], "DESKTOP") == 0) {
         cmd_desktop(argc, argv);
     }
-    else if (my_strcmp(argv[0], "SHUTDOWN") == 0) {
+    else if (strcmp(argv[0], "SHUTDOWN") == 0) {
         system_shutdown();
     }
-    else if (my_strcmp(argv[0], "UMOUNT") == 0 || my_strcmp(argv[0], "UNMOUNT") == 0) {
+    else if (strcmp(argv[0], "UMOUNT") == 0 || strcmp(argv[0], "UNMOUNT") == 0) {
         cmd_umount(argc, argv);
     }
-    else if (my_strcmp(argv[0], "MEM") == 0) {
+    else if (strcmp(argv[0], "MEM") == 0) {
         cmd_mem();
     }
-    else if (my_strcmp(argv[0], "IFS") == 0) {
+    else if (strcmp(argv[0], "IFS") == 0) {
         cmd_ifs();
     }
-    else if (my_strcmp(argv[0], "RUN") == 0) {
+    else if (strcmp(argv[0], "RUN") == 0) {
         cmd_run(argc, argv);
     }
 #ifdef LX_HAS_TEST_PAYLOAD
-    else if (my_strcmp(argv[0], "RUNTEST") == 0) {
+    else if (strcmp(argv[0], "RUNTEST") == 0) {
         cmd_runtest();
     }
 #endif
-    else if (my_strcmp(argv[0], "BASIC") == 0 && !console_capture) {
+    else if (strcmp(argv[0], "BASIC") == 0 && !console_capture) {
         /* the console's interpreter. A window's `basic` skips this and
          * reports "Bad command" below, which tells its os2cmd to run
          * \OS2\BASIC.EXE as a process (the terminal is raw for it) -
@@ -1028,13 +1035,13 @@ static void execute_command(char *cmdline)
          * itself and would block the line being served. */
         cmd_basic();
     }
-    else if (my_strcmp(argv[0], "AI") == 0) {
+    else if (strcmp(argv[0], "AI") == 0) {
         ai_run(argc, argv);
     }
-    else if (my_strcmp(argv[0], "GUI") == 0) {
+    else if (strcmp(argv[0], "GUI") == 0) {
         cmd_gui(argc, argv);
     }
-    else if (my_strcmp(argv[0], "VM") == 0) {
+    else if (strcmp(argv[0], "VM") == 0) {
         if (argc > 1)
             str_toupper(argv[1]);
         cmd_vm(argc, argv);
@@ -1120,22 +1127,22 @@ void os2_shell_line(const char *line)
     }
     word[w] = '\0';
     if (!w) return;
-    if (my_strcmp(word, "SHUTDOWN") == 0) {          /* the programs first */
+    if (strcmp(word, "SHUTDOWN") == 0) {          /* the programs first */
         uart_puts("\r\nShutting down...\r\n");
         linux_shutdown_request();
         return;
     }
     for (unsigned i = 0; i < sizeof refused / sizeof refused[0]; i++)
-        if (my_strcmp(word, refused[i]) == 0) {
+        if (strcmp(word, refused[i]) == 0) {
             uart_puts("\r\n");
             uart_puts(word);
-            if (my_strcmp(word, "MORE") == 0)
+            if (strcmp(word, "MORE") == 0)
                 uart_puts(": use TYPE - this window scrolls\r\n");
-            else if (my_strcmp(word, "DOSKEY") == 0)
+            else if (strcmp(word, "DOSKEY") == 0)
                 uart_puts(": line editing and history are the terminal's here\r\n");
-            else if (my_strcmp(word, "EXIT") == 0)
+            else if (strcmp(word, "EXIT") == 0)
                 uart_puts(": close the window (or press Ctrl+D)\r\n");
-            else if (my_strcmp(word, "DESKTOP") == 0)
+            else if (strcmp(word, "DESKTOP") == 0)
                 uart_puts(": the desktop is running - Alt+Shift+Q closes it\r\n");
             else
                 uart_puts(" is only available at the system console\r\n");

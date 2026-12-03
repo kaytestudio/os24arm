@@ -145,8 +145,8 @@ static int   data_ptr   = 0;
 
 /* Interpreter state */
 
-static bool running  = false;
 static bool stopped  = false;
+static bool ended    = false;   /* stopped by END: no "Break in" */
 static bool bye_flag = false;
 
 /* Current execution position */
@@ -208,7 +208,6 @@ static void ansi_color(int fg, int bg)
 }
 static void ansi_reset(void) { bputs("\x1b[0m"); }
 
-/* Forward declaration for input function */
 static void basic_getline(char *buf, int maxlen);
 
 /*
@@ -291,11 +290,9 @@ static int32_t fn_asc(void)
 }
 static int32_t fn_instr(void)
 {
-    /* INSTR([start,] hay$, needle$) */
+    /* INSTR([start,] hay$, needle$): a numeric first argument is start */
     skip_sp(); if(*gp=='(') gp++;
-    /* peek: if first arg is numeric, it's start */
     int32_t start = 1;
-    /* Treat a numeric first argument as the optional start position. */
     const char *save = gp;
     skip_sp();
     bool first_is_num = false;
@@ -320,6 +317,18 @@ static int32_t fn_instr(void)
 
 /* String functions */
 
+/* v in decimal ("-12"); out needs 12 bytes. */
+static void int_to_str(char *out, int32_t v)
+{
+    uint32_t u = v < 0 ? 0u - (uint32_t)v : (uint32_t)v;   /* (INT32_MIN too) */
+    char tmp[10];
+    int i = 0, n = 0;
+    do tmp[i++] = (char)('0' + u % 10); while (u /= 10);
+    if (v < 0) out[n++] = '-';
+    while (i) out[n++] = tmp[--i];
+    out[n] = '\0';
+}
+
 static void fn_chr(char *out)
 {
     skip_sp(); if(*gp=='(') gp++;
@@ -332,18 +341,11 @@ static void fn_str(char *out)
     skip_sp(); if(*gp=='(') gp++;
     int32_t v = parse_expr();
     skip_sp(); if(*gp==')') gp++;
-    kstrncpy(out, " ", MAX_STR_LEN);   /* QB adds leading space for positive */
-    if(v<0){ out[0]='-'; kprintf(""); /* use kio */ }
-    /* manual int-to-string */
-    char tmp[20]; int i=0;
-    bool neg=(v<0);
-    if(neg) v=-v;
-    if(v==0){out[neg?1:1]='0';out[neg?2:2]='\0';}
-    else{
-        while(v){tmp[i++]='0'+v%10;v/=10;}
-        int base=neg?1:1;
-        for(int j=i-1;j>=0;j--) out[base++]=tmp[j];
-        out[base]='\0';
+    if (v < 0) {
+        int_to_str(out, v);
+    } else {
+        out[0] = ' ';                   /* QBasic's place for the sign */
+        int_to_str(out + 1, v);
     }
 }
 static void fn_hex(char *out)
@@ -479,8 +481,7 @@ static void parse_str_expr(char *out, int maxlen)
     out[0]='\0';
     skip_sp();
 
-    /* first operand */
-    auto_again:
+next_operand:
     tmp[0]='\0';
     skip_sp();
 
@@ -511,19 +512,7 @@ static void parse_str_expr(char *out, int maxlen)
     else if(kw("STRING$"))   { fn_string(tmp); }
     else if(kw("INKEY$"))    { fn_inkey(tmp); }
     else {
-        /* number coercion: convert integer expression to string */
-        int32_t v=parse_expr();
-        /* convert to string */
-        char nbuf[20]; int ni=0;
-        bool neg=(v<0);
-        if(neg) v=-v;
-        if(v==0){nbuf[ni++]='0';}
-        else{char t[12];int ti=0;while(v){t[ti++]='0'+v%10;v/=10;}
-             while(ti--)nbuf[ni++]=t[ti];}
-        if(neg){/* shift right and prepend - */
-            for(int i=ni;i>0;i--)nbuf[i]=nbuf[i-1];nbuf[0]='-';ni++;}
-        nbuf[ni]='\0';
-        bstrcpy(tmp,nbuf);
+        int_to_str(tmp, parse_expr());  /* a number where a string goes */
     }
 
     /* concatenate into out */
@@ -550,7 +539,7 @@ static void parse_str_expr(char *out, int maxlen)
                        (bstrncmp(peek,"SPACE$",6)==0) ||
                        (bstrncmp(peek,"INKEY$",6)==0) ||
                        (bstrncmp(peek,"HEX$",4)==0);
-        if(rhs_str) { gp++; goto auto_again; }
+        if(rhs_str) { gp++; goto next_operand; }
     }
 }
 
@@ -1065,6 +1054,8 @@ static void exec_while(void)
             if(bstrncmp(p,"WHILE",5)==0) depth++;
             else if(bstrncmp(p,"WEND",4)==0) depth--;
         }
+        /* on the WEND: carry on after it */
+        if(cur_idx<prog_count&&!advance_stmt()){cur_idx++;cur_stmt=0;}
     }
 }
 
@@ -1072,6 +1063,7 @@ static void exec_wend(void)
 {
     if(while_top<=0){kprintf("?WEND without WHILE\n");stopped=true;return;}
     while_frame_t *f=&while_stack[while_top-1];
+    int wend_idx=cur_idx, wend_stmt=cur_stmt;
     /* re-evaluate condition */
     const char *save=gp;
     cur_idx=f->loop_idx; cur_stmt=f->loop_stmt;
@@ -1087,7 +1079,7 @@ static void exec_wend(void)
         if(!advance_stmt()){cur_idx++;cur_stmt=0;}
     } else {
         while_top--;
-        /* cur_idx/cur_stmt already past WEND, will be advanced by main loop */
+        cur_idx=wend_idx; cur_stmt=wend_stmt;   /* the main loop moves past the WEND */
     }
 }
 
@@ -1118,6 +1110,8 @@ static void exec_do(void)
             if(bstrncmp(p,"DO",2)==0&&(p[2]==' '||p[2]=='\0'||p[2]=='\r')) depth++;
             else if(bstrncmp(p,"LOOP",4)==0) depth--;
         }
+        /* on the LOOP: carry on after it */
+        if(cur_idx<prog_count&&!advance_stmt()){cur_idx++;cur_stmt=0;}
     }
 }
 
@@ -1129,6 +1123,12 @@ static void exec_loop(void)
     int32_t cond=1;
     if(kw("WHILE"))  cond= parse_expr();
     else if(kw("UNTIL")) cond=!parse_expr();
+    else if(f->kind==1||f->kind==2) {
+        /* DO WHILE/UNTIL ... LOOP: back to the DO, which tests it again */
+        while_top--;
+        cur_idx=f->loop_idx; cur_stmt=f->loop_stmt;
+        return;
+    }
 
     if(cond) {
         /* jump back to DO body */
@@ -1228,8 +1228,7 @@ static void exec_elseif(void)
             if(bstrncmp(p,"IF",2)==0) depth++;
             else if(bstrncmp(p,"END IF",6)==0) { depth--; if(!depth) break; }
         }
-        if_top--;
-        return;
+        return;                                  /* END IF pops the IF */
     }
     int32_t cond=parse_expr();
     skip_sp(); kw("THEN");
@@ -1257,7 +1256,7 @@ static void exec_else(void)
             if(bstrncmp(p,"IF",2)==0) depth++;
             else if(bstrncmp(p,"END IF",6)==0) { depth--; if(!depth) break; }
         }
-        if_top--;
+        /* (END IF, landed on, pops the IF) */
     } else {
         f->active=1; f->done=1; f->else_seen=1;
     }
@@ -1274,7 +1273,7 @@ static void exec_endif(void)
 static void exec_select(void)
 {
     if(sel_top>=CALL_DEPTH){kprintf("?SELECT stack overflow\n");stopped=true;return;}
-    kw("CASE"); skip_sp();
+    skip_sp(); kw("CASE"); skip_sp();
     sel_stack[sel_top].val=parse_expr();
     sel_stack[sel_top].matched=0;
     sel_stack[sel_top].done=0;
@@ -1286,7 +1285,7 @@ static void exec_select(void)
         if(!p)continue;
         while(*p==' ')p++;
         if(bstrncmp(p,"CASE",4)==0) break;
-        if(bstrncmp(p,"END SELECT",10)==0){sel_top--;return;}
+        if(bstrncmp(p,"END SELECT",10)==0) return;   /* it pops the SELECT */
     }
 }
 
@@ -1305,8 +1304,7 @@ static void exec_case(void)
             if(bstrncmp(p,"SELECT",6)==0) depth++;
             else if(bstrncmp(p,"END SELECT",10)==0) { depth--; if(!depth) break; }
         }
-        sel_top--;
-        return;
+        return;                                  /* END SELECT pops the SELECT */
     }
     skip_sp();
     /* CASE ELSE */
@@ -1346,7 +1344,7 @@ static void exec_case(void)
             if(!p)continue;
             while(*p==' ')p++;
             if(bstrncmp(p,"CASE",4)==0) break;
-            if(bstrncmp(p,"END SELECT",10)==0){sel_top--;return;}
+            if(bstrncmp(p,"END SELECT",10)==0) return;   /* it pops the SELECT */
         }
     }
 }
@@ -1387,15 +1385,20 @@ static void exec_on(void)
 
 /* READ / DATA / RESTORE */
 
+/* READ var [, var ...]: the next DATA items, in order */
 static void exec_read(void)
 {
-    skip_sp();
-    if(*gp<'A'||*gp>'Z'){kprintf("?Syntax\n");return;}
-    int var=*gp++-'A';
-    bool is_str=(*gp=='$'); if(is_str) gp++;
-    if(data_ptr>=data_count){kprintf("?Out of DATA\n");stopped=true;return;}
-    if(is_str) bstrncpy(str_vars[var],data_items[data_ptr++],MAX_STR_LEN+1);
-    else       int_vars[var]=katoi(data_items[data_ptr++]);
+    do {
+        skip_sp();
+        if(*gp<'A'||*gp>'Z'){kprintf("?Syntax\n");stopped=true;return;}
+        int var=*gp++-'A';
+        bool is_str=(*gp=='$'); if(is_str) gp++;
+        if(*gp=='%') gp++;
+        if(data_ptr>=data_count){kprintf("?Out of DATA\n");stopped=true;return;}
+        if(is_str) bstrncpy(str_vars[var],data_items[data_ptr++],MAX_STR_LEN+1);
+        else       int_vars[var]=katoi(data_items[data_ptr++]);
+        skip_sp();
+    } while(*gp==','&&gp++);
 }
 
 static void exec_restore(void) { data_ptr=0; }
@@ -1496,7 +1499,7 @@ static void exec_one_stmt(const char *text)
         skip_sp();
         if(kw("IF"))     { exec_endif();      return; }
         if(kw("SELECT")) { exec_end_select(); return; }
-        stopped=true; return;
+        stopped=true; ended=true; return;
     }
     if(kw("STOP"))   { stopped=true; kprintf("\nBreak\n"); return; }
     if(kw("GOTO"))   { exec_goto();   return; }
@@ -1591,7 +1594,7 @@ static void run_program(void)
     /* zero variables */
     for(int i=0;i<26;i++){ int_vars[i]=0; str_vars[i][0]='\0'; }
     call_top=0; for_top=0; while_top=0; if_top=0; sel_top=0;
-    stopped=false; running=true;
+    stopped=false; ended=false;
 
     jump_to(0);
 
@@ -1608,9 +1611,8 @@ static void run_program(void)
         }
     }
 
-    running=false;
     if(!bye_flag) {
-        if(stopped) kprintf("\nBreak in %d\n",
+        if(stopped&&!ended) kprintf("\nBreak in %d\n",
                             cur_idx<prog_count?prog[cur_idx].num:0);
         else        kprintf("\nOk\n");
     }

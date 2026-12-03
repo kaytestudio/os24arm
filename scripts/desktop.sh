@@ -16,8 +16,9 @@
 #   9. the USB stick image                      userland/make-stick.sh (always)
 # then boots QEMU with a display window, the stick, a USB keyboard and
 # tablet and the network (scripts/run-vm.sh --wayland). The kernel starts
-# the desktop by itself (CONFIG.SYS: SET RUNWORKPLACE=C:\OS2\PMSHELL.EXE);
-# a key on the serial console in the first seconds keeps the console.
+# the desktop by itself (CONFIG.SYS: SET RUNWORKPLACE=C:\OS2\PMSHELL.EXE).
+# The serial console goes to build/serial.log, not this terminal (--serial:
+# here, where a key in the first seconds keeps the console).
 #
 # Usage: scripts/desktop.sh [options]
 #   --hvf            run natively (Apple's Hypervisor.framework): much faster
@@ -30,29 +31,31 @@
 #                    or its snapshot unpacked in build/os2x86-test/ow)
 #   --build-only     build, don't boot
 #   --res WxH        the display's size to start with (1920x1080)
+#   --serial         the serial console in this terminal
 #   -h, --help
 #
 # Needs (macOS): brew install llvm qemu lld rpm (and what each step's own
 # script lists at its top). The desktop: Alt+O a Command Prompt, Alt+P the
-# programs, Ctrl+Esc the Window List, Alt+Shift+Q back to the console;
-# Ctrl+A X (in this terminal) quits QEMU.
+# programs, Ctrl+Esc the Window List, Alt+Shift+Q back to the console
+# (with --serial; Ctrl+A X there quits QEMU).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 B="$ROOT/build"
 W="$B/userland"
 U="$ROOT/userland"
 
-HVF=0 REBUILD=0 ALLPKG=0 DEMOS=0 RUN=1 UNIXROOT_DEBUG=OFF
+HVF=0 SERIAL=0 REBUILD=0 ALLPKG=0 DEMOS=0 RUN=1 UNIXROOT_DEBUG=OFF
 while [ $# -gt 0 ]; do
     case "$1" in
         --hvf) HVF=1 ;;
+        --serial) SERIAL=1 ;;
         --debug) UNIXROOT_DEBUG=ON ;;
         --rebuild) REBUILD=1 ;;
         --all-packages) ALLPKG=1 ;;
         --os2-demos) DEMOS=1 ;;
         --build-only) RUN=0 ;;
         --res) shift; export RES="$1" ;;
-        -h|--help) sed -n '2,37p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h|--help) sed -n '2,40p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "unknown option: $1 (see --help)" >&2; exit 1 ;;
     esac
     shift
@@ -144,8 +147,9 @@ STICK_EXTRA="$EXTRA" "$U/make-stick.sh" "$W/stick.img"
 [ "$RUN" = 1 ] || { say "built - boot it with: scripts/run-vm.sh --wayland --no-build"; exit 0; }
 
 # boot: the display, the stick, the desktop
-say "booting (the desktop starts by itself; Ctrl+A X quits QEMU)"
+say "booting (the desktop starts by itself; close the window to quit)"
 opts=(--wayland --no-build)
 [ "$HVF" = 1 ] && opts+=(--hvf)
+[ "$SERIAL" = 1 ] && opts+=(--serial)
 touch "$W/stick.img"                               # (newer than the programs: run-vm.sh keeps it)
 exec "$ROOT/scripts/run-vm.sh" "${opts[@]}"

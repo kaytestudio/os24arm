@@ -334,7 +334,6 @@ void fb_draw_titlebar(const fb_rect_t *rect, const char *title, bool active)
     fb_color_t bg_color = active ? WPS_TITLEBAR_ACTIVE : FB_COLOR(128, 128, 128);
     fb_fillrect(rect, bg_color);
 
-    /* Draw title text */
     fb_drawstring(rect->x + 8, rect->y + 8, title, WPS_TEXT_WHITE, bg_color);
 }
 

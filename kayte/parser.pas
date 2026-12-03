@@ -127,10 +127,10 @@ begin
     WriteLn('DEBUG: Current token - Type=', Ord(FCurrentToken.TokenType),
             ' Lexeme="', FCurrentToken.Lexeme, '"');
 
-    // Safety check to prevent infinite loops during debugging
+    // A parser stuck on one token would loop forever: give up instead.
     if IterationCount > 100 then
     begin
-      WriteLn('ERROR: Too many iterations, possible infinite loop!');
+      WriteLn('Parser stopped after 100 iterations (stuck on a token?).');
       Break;
     end;
 

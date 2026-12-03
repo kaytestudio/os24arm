@@ -100,7 +100,7 @@ void report_sync_exception(unsigned long cause, unsigned long pc, unsigned long 
 #else
     static const char *const labels[3] = { "vector", "pc    ", "far   " };
 #endif
-    uart_puts("\r\n[EXC] Unhandled exception!\r\n");
+    uart_puts("\r\n[EXC] Unhandled exception in the kernel\r\n");
     uart_puts("[EXC] "); uart_puts(labels[0]); uart_puts(": "); uart_puthex(cause); uart_puts("\r\n");
     uart_puts("[EXC] "); uart_puts(labels[1]); uart_puts(": "); uart_puthex(pc);    uart_puts("\r\n");
     uart_puts("[EXC] "); uart_puts(labels[2]); uart_puts(": "); uart_puthex(addr);  uart_puts("\r\n");

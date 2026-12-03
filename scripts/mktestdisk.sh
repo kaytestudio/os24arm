@@ -17,10 +17,10 @@ DISK="${1:-build/testdisk.img}"
 # binary dir; a plain "build" keeps the manual invocation working).
 BUILD_DIR="${BUILD_DIR:-build}"
 C_FS="${C_FS:-btrfs}"
-BOOT_SIZE_MB=4
-C_SIZE_MB=8
+BOOT_SIZE_MB=32
+C_SIZE_MB=512
 BOOT_START_SECTOR=2048
-C_START_SECTOR=10240
+C_START_SECTOR=$((BOOT_START_SECTOR + BOOT_SIZE_MB * 2048))
 
 case "$C_FS" in
     btrfs|ext4) ;;
@@ -53,8 +53,9 @@ trap 'rm -rf "$WORK"' EXIT
 mkdir -p "$(dirname "$DISK")"
 
 # BOOT partition (FAT16)
-# 4 MiB at 512-byte clusters is ~8100 clusters: FAT16 by cluster count,
-# which is how kernel/src/fat32.c picks the variant.
+# 32 MiB at 512-byte clusters is ~65000 clusters, just under the 65525
+# limit: FAT16 by cluster count, which is how kernel/src/fat32.c picks
+# the variant.
 echo "Building BOOT partition (FAT16, ${BOOT_SIZE_MB}MB)..."
 cat > "$WORK/bootinfo.txt" <<EOF
 This is the BOOT partition (FAT16) - a safety/recovery area.

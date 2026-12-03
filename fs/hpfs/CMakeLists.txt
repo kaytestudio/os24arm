@@ -1,4 +1,4 @@
-# fs/hpfs/CMakeLists.txt - HPFS Filesystem Driver
+# fs/hpfs/CMakeLists.txt - the HPFS driver
 
 add_library(hpfs STATIC hpfs.c)
 

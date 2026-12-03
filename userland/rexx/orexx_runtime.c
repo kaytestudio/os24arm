@@ -134,7 +134,7 @@ static char* orexx_parse_identifier(const char **src)
 
     /* Allocate and copy identifier */
     size_t len = s - start;
-    char *id = mem_alloc(len + 1);  /* TODO: Use proper allocator */
+    char *id = mem_alloc(len + 1);
     if (!id) return NULL;
 
     for (size_t i = 0; i < len; i++) {
@@ -174,7 +174,7 @@ AST* orexx_parse_class_directive(ORexxParserState *state)
         flags = OREXX_METHOD_PRIVATE;
     }
 
-    AST *node = mem_alloc(sizeof(AST));  /* TODO: Use proper allocator */
+    AST *node = mem_alloc(sizeof(AST));
     if (!node) return NULL;
 
     node->type = OREXX_AST_CLASS_DEF;

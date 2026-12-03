@@ -13,7 +13,6 @@ type
      FProgram: TByteCodeProgram;
      FInstructionPointer: LongInt; // To track the current instruction
    public
-     // Constructor to accept the pre-loaded TByteCodeProgram object
      constructor Create(AProgram: TByteCodeProgram);
      destructor Destroy; override;
      procedure Run;
@@ -67,7 +66,7 @@ begin
     end;
   end;
 
-  Writeln('Execution finished successfully.');
+  Writeln('Done.');
 end;
 
 end.

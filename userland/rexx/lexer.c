@@ -59,6 +59,22 @@ Token lexer_next(Lexer* l)
         return t;
     }
 
+    /* Operators. "=" is a TOK_ASSIGN; in an expression the parser takes
+     * it as a comparison, as REXX does. */
+    t.start = &l->src[start];
+    t.length = 1;
     l->pos++;
+    switch (c) {
+    case '=': t.type = TOK_ASSIGN; break;
+    case '+': t.type = TOK_PLUS; break;
+    case '-': t.type = TOK_MINUS; break;
+    case '*': t.type = TOK_MUL; break;
+    case '/': t.type = TOK_DIV; break;
+    case '>': t.type = TOK_GT; break;
+    case '<': t.type = TOK_LT; break;
+    case '(': t.type = TOK_LPAREN; break;
+    case ')': t.type = TOK_RPAREN; break;
+    default:  t.start = NULL; t.length = 0; break;   /* (unknown: the end) */
+    }
     return t;
 }

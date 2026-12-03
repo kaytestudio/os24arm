@@ -37,12 +37,15 @@ var
 begin
   Process := TProcess.Create(nil);
   try
-    Process.Executable := '/usr/bin/curl'; // Path to the curl executable
-    Process.Parameters.Add('-LOk'); // -LOk flags to download files and follow redirects
-    Process.Parameters.Add(RepoURL); // GitHub repository URL
+    Process.Executable := '/usr/bin/curl';
+    Process.Parameters.Add('-LOk');   // follow redirects, keep the remote name, accept any certificate
+    Process.Parameters.Add(RepoURL);
     Process.Options := Process.Options + [poWaitOnExit];
     Process.Execute;
-    Writeln('Maps downloaded successfully from GitHub repository.');
+    if Process.ExitStatus = 0 then
+      Writeln('Downloaded the maps.')
+    else
+      Writeln('curl failed (exit status ', Process.ExitStatus, ').');
   finally
     Process.Free;
   end;
@@ -117,7 +120,7 @@ begin
   end;
 end;
 
-(* Procedure to save .kayte files *)
+(* Compiles a .kayte script to a bytecode file. *)
 procedure SaveKayteFileToBytecode(const SourceFile, OutputFile: string);
 var
   BytecodeGen: TBytecodeGenerator;
@@ -242,20 +245,15 @@ begin
 
 
   try
-    // Define the port number on which the server will run
-    Port := 8080;  // You can change this port number if needed
-
-    // Create the HTTP server
+    Port := 8080;
     Server := TSimpleHTTPServer.Create(Port);
-
-    // Start the server
     Writeln('Starting Kings server on port ', Port);
     Server.StartServer;
 
-    // Keep the server running until manually stopped
+    { Serves until Ctrl+C: the VM below only runs if the server fails. }
     Writeln('Server is running. Press [Ctrl+C] to stop...');
     while True do
-      Sleep(1000);  // Keep the main thread alive
+      Sleep(1000);
 
   except
     on E: Exception do
@@ -266,20 +264,14 @@ begin
     end;
   end;
 
-  // Initialize the virtual machine
   VM := TVirtualMachine.Create;
   try
-    (* Download Maps *)
     DownloadMapsFromGitHubRepo('https://github.com/yourusername/your-repo/maps.zip');
-
-    (* Check for Updates *)
     CheckForUpdates('https://example.com/version.txt');
 
-    // Initialize the virtual machine with 1024 bytes of memory and 16 registers
-    VM.Init(1024, 16);
+    VM.Init(1024, 16);                  { bytes of memory, registers }
     VM.Run;
 
-    // Create a PK3 file from the VM source code
     CreatePK3File('kings.lpr', 'vm.pk3');
   finally
     VM.Free;

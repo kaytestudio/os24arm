@@ -10,6 +10,9 @@
 
 /* File APIs */
 
+/* Not OS/2's contract: open_mode is vfs_open()'s O_* flags (O_CREAT,
+ * O_TRUNC, ...) and open_flags, size and attributes are ignored; *action
+ * is always 1. Only the DOS commands call it. */
 APIRET DosOpen(const char *filename, HFILE *handle, uint32_t *action,
                uint32_t size, uint32_t attributes, uint32_t open_flags,
                uint32_t open_mode);

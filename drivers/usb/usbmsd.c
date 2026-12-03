@@ -166,16 +166,22 @@ static void reset_recovery(void)
 /* Run SCSI command `cb` with an optional data stage through the bounce
  * buffer (IN: device -> bounce, OUT: bounce -> device). Returns bytes
  * moved, or -1 (also on CHECK CONDITION). */
+static void put_le32(uint8_t *p, uint32_t v)
+{
+    p[0] = (uint8_t)v;
+    p[1] = (uint8_t)(v >> 8);
+    p[2] = (uint8_t)(v >> 16);
+    p[3] = (uint8_t)(v >> 24);
+}
+
 static int scsi_cmd(const uint8_t *cb, uint8_t cblen, uint32_t len, int out)
 {
     if (!present || len > BOUNCE_SIZE) return -1;
     uint32_t t = tag++;
     usb_zero(cbw, 31);
-    cbw[0] = 0x55; cbw[1] = 0x53; cbw[2] = 0x42; cbw[3] = 0x43;   /* USBC */
-    cbw[4] = (uint8_t)t; cbw[5] = (uint8_t)(t >> 8);
-    cbw[6] = (uint8_t)(t >> 16); cbw[7] = (uint8_t)(t >> 24);
-    cbw[8] = (uint8_t)len; cbw[9] = (uint8_t)(len >> 8);
-    cbw[10] = (uint8_t)(len >> 16); cbw[11] = (uint8_t)(len >> 24);
+    put_le32(cbw, CBW_SIGNATURE);                     /* "USBC" */
+    put_le32(cbw + 4, t);                             /* tag, echoed in the CSW */
+    put_le32(cbw + 8, len);                           /* data transfer length */
     cbw[12] = (len && !out) ? 0x80 : 0x00;            /* direction */
     cbw[13] = 0;                                      /* LUN 0 */
     cbw[14] = cblen;

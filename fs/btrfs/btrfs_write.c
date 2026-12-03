@@ -18,9 +18,7 @@
  * fixup up the path), CRC32C on every node and the superblock, and the
  * superblock commit as the atomic step. Space comes from a per-mount bump
  * allocator rebuilt at mount by scanning the trees; space freed by deletes
- * isn't reused until the next mount. Scratch buffers come from
- * kernel/src/mem.c, whose mem_free() doesn't reclaim, so a long
- * write-heavy session uses up heap.
+ * isn't reused until the next mount.
  *
  * Writes only extend a file from its current end (O_CREAT, O_TRUNC,
  * append, or front to back); a write after seeking back returns
@@ -807,7 +805,7 @@ int btrfs_do_unlink(btrfs_mount_t *mnt, const char *path)
         if (ino == BTRFS_FIRST_FREE_OBJECTID || path[0] == '\0' || (path[0] == '/' && !path[1]))
             return VFS_ERR_BUSY;
         if (btrfs_dir_step(mnt, ino, &pos, NULL, 0, &child, &type, NULL, NULL) == VFS_OK)
-            return VFS_ERR_BUSY;
+            return VFS_ERR_ISDIR;                       /* not empty, as the other drivers say it */
     }
 
     char parent_path[VFS_PATH_MAX];

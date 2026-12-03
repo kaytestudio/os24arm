@@ -1,4 +1,6 @@
-# The early REXX interpreter (userland/apps/rexx.c is the one in use)
+# The early REXX interpreter. Not part of the build (the top-level
+# CMakeLists.txt doesn't add it): userland/apps/rexx.c is the REXX in use.
+# It also needs kputc()/kputs(), which nothing defines yet.
 
 add_library(rexx STATIC
         lexer.c

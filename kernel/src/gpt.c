@@ -204,7 +204,7 @@ void gpt_probe(blkdev_t *disk)
         part->write        = disk->write;
         part->driver_data  = disk->driver_data;
         part->parent       = disk;
-        part->flags        = BLKDEV_PARTITION;
+        part->flags        = BLKDEV_PARTITION | (disk->flags & (BLKDEV_READONLY | BLKDEV_REMOVABLE));
 
         blkdev_register(part);
         found++;

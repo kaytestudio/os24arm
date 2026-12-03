@@ -50,23 +50,13 @@ int dos_shell_dispatch(int argc, char **argv);
 extern int dos_cmd_rc;                /* the last command's result: 0, or an error code */
 
 /**
- * Shared command-line reader for both shells (see dos_commands.c's big
- * comment above dos_doskey() for why this, not dos_doskey() itself, is
- * where DOSKEY's history/macro/line-editing lives): reads one
- * line from the UART into buffer (NUL-terminated, returns its length).
+ * Both shells' command-line reader: one line from the UART into buffer
+ * (NUL-terminated; returns its length), with DOSKEY's history, editing
+ * and macros once DOSKEY has been run (see dos_doskey()). A $T macro
+ * comes back as several '\n'-separated commands: run each in turn.
  *
- * Before DOSKEY has been run once, this is a plain byte-at-a-time reader
- * (backspace, Ctrl+C, printable chars). Once installed, it adds history (arrow keys, F7
- * list, F8 prefix search, F9 select-by-number), in-line editing
- * (Left/Right/Home/End/Delete/Insert, Esc clears the line), and macro
- * expansion. A macro using $T (multiple commands) comes back as multiple
- * '\n'-separated segments in buffer - the caller must split on '\n' and
- * dispatch each piece as its own command line.
- *
- * idle is called (spin-polled, non-blocking on the UART) whenever no
- * input is waiting - kernel_shell() uses it to keep servicing the GUI's
- * workplace-hotkey/pointer polling while waiting for a keypress; pass
- * NULL (as CMD.EXE does) if there's nothing else to do meanwhile.
+ * idle, if not NULL, is called whenever no key is waiting (the kernel
+ * shell polls USB, the network and the GUI's hotkeys there).
  */
 typedef void (*dos_idle_fn)(void);
 

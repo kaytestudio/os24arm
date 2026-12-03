@@ -3737,7 +3737,13 @@ static sock_t *sock_by_name(const char *name, uint32_t nlen)
 
 static s64 sys_bind(lx_u64 fd, lx_u64 uaddr, lx_u64 len)
 {
-    { file_t *inf = fd_get(fd); if (inf && inf->kind == F_INET) return ({ nsaddr_t na; uint16_t port; int r = sin_get(uaddr, len, nsock_v6(inf->ns), &na, &port); r ? r : nsock_bind(inf->ns, &na, port); }); }
+    file_t *inf = fd_get(fd);
+    if (inf && inf->kind == F_INET) {
+        nsaddr_t na;
+        uint16_t port;
+        int r = sin_get(uaddr, len, nsock_v6(inf->ns), &na, &port);
+        return r ? r : nsock_bind(inf->ns, &na, port);
+    }
     s64 err;
     sock_t *s = fd_sock(fd, &err);
     if (!s) return err;
@@ -3755,7 +3761,10 @@ static s64 sys_bind(lx_u64 fd, lx_u64 uaddr, lx_u64 len)
 
 static s64 sys_listen(lx_u64 fd)
 {
-    { file_t *inf = fd_get(fd); if (inf && inf->kind == F_INET) return nsock_listen(inf->ns, 16); }
+    file_t *inf = fd_get(fd);
+    if (inf && inf->kind == F_INET) {
+        return nsock_listen(inf->ns, 16);
+    }
     s64 err;
     sock_t *s = fd_sock(fd, &err);
     if (!s) return err;
@@ -3766,7 +3775,10 @@ static s64 sys_listen(lx_u64 fd)
 
 static s64 sys_connect(lx_u64 fd, lx_u64 uaddr, lx_u64 len)
 {
-    { file_t *inf = fd_get(fd); if (inf && inf->kind == F_INET) return inet_connect(inf, uaddr, len); }
+    file_t *inf = fd_get(fd);
+    if (inf && inf->kind == F_INET) {
+        return inet_connect(inf, uaddr, len);
+    }
     s64 err;
     sock_t *s = fd_sock(fd, &err);
     if (!s) return err;
@@ -3810,7 +3822,10 @@ static s64 sys_connect(lx_u64 fd, lx_u64 uaddr, lx_u64 len)
 
 static s64 sys_accept4(lx_u64 fd, lx_u64 uaddr, lx_u64 ulen, lx_u64 flags)
 {
-    { file_t *inf = fd_get(fd); if (inf && inf->kind == F_INET) return inet_accept(inf, uaddr, ulen, flags); }
+    file_t *inf = fd_get(fd);
+    if (inf && inf->kind == F_INET) {
+        return inet_accept(inf, uaddr, ulen, flags);
+    }
     s64 err;
     file_t *lf = fd_get(fd);
     sock_t *l = fd_sock(fd, &err);
@@ -3843,7 +3858,10 @@ static s64 sys_accept4(lx_u64 fd, lx_u64 uaddr, lx_u64 ulen, lx_u64 flags)
 
 static s64 sys_sockname(lx_u64 fd, lx_u64 uaddr, lx_u64 ulen, int peer)
 {
-    { file_t *inf = fd_get(fd); if (inf && inf->kind == F_INET) return inet_sockname(inf, uaddr, ulen, peer); }
+    file_t *inf = fd_get(fd);
+    if (inf && inf->kind == F_INET) {
+        return inet_sockname(inf, uaddr, ulen, peer);
+    }
     s64 err;
     sock_t *s = fd_sock(fd, &err);
     if (!s) return err;
@@ -3868,7 +3886,10 @@ static s64 sys_sockname(lx_u64 fd, lx_u64 uaddr, lx_u64 ulen, int peer)
 
 static s64 sys_getsockopt(lx_u64 fd, lx_u64 level, lx_u64 opt, lx_u64 uval, lx_u64 ulen)
 {
-    { file_t *inf = fd_get(fd); if (inf && inf->kind == F_INET) return inet_getsockopt(inf, level, opt, uval, ulen); }
+    file_t *inf = fd_get(fd);
+    if (inf && inf->kind == F_INET) {
+        return inet_getsockopt(inf, level, opt, uval, ulen);
+    }
     s64 err;
     sock_t *s = fd_sock(fd, &err);
     if (!s) return err;
@@ -3897,7 +3918,11 @@ static s64 sys_getsockopt(lx_u64 fd, lx_u64 level, lx_u64 opt, lx_u64 uval, lx_u
 
 static s64 sys_shutdown(lx_u64 fd, lx_u64 how)
 {
-    { file_t *inf = fd_get(fd); if (inf && inf->kind == F_INET) return (how > 2 ? -EINVAL : nsock_shutdown(inf->ns, (int)how)); }
+    file_t *inf = fd_get(fd);
+    if (inf && inf->kind == F_INET) {
+        if (how > 2) return -EINVAL;
+        return nsock_shutdown(inf->ns, (int)how);
+    }
     s64 err;
     sock_t *s = fd_sock(fd, &err);
     if (!s) return err;
@@ -4217,8 +4242,14 @@ static s64 sys_recvmsg(lx_u64 fd, lx_u64 umsg, lx_u64 flags)
         }
         int hop = f->hopcm && nsock_type(f->ns) == NS_RAW && nsock_v6(f->ns) ? nsock_hoplimit(f->ns) : -1;
         if (hop >= 0 && m[4] && m[5] >= 24 && uok(m[4], 24, 1)) {
-            lx_u64 *c = (lx_u64 *)(uintptr_t)m[4];         /* cmsghdr { 20, IPPROTO_IPV6, IPV6_HOPLIMIT }, the int */
-            c[0] = 20; ((int32_t *)c)[2] = 41; ((int32_t *)c)[3] = f->hopcm; ((int32_t *)c)[4] = hop; ((int32_t *)c)[5] = 0;
+            /* One cmsghdr (64-bit cmsg_len, cmsg_level, cmsg_type), then
+             * the int, padded to 24 bytes. */
+            int32_t *c = (int32_t *)(uintptr_t)m[4];
+            *(lx_u64 *)c = 20;
+            c[2] = 41;                                    /* IPPROTO_IPV6 */
+            c[3] = f->hopcm;
+            c[4] = hop;
+            c[5] = 0;
             m[5] = 24;
         } else {
             m[5] = 0;                                     /* no control data */
@@ -4639,7 +4670,22 @@ static void pb_u(pbuf_t *p, lx_u64 v)
     do t[i++] = (char)('0' + v % 10); while (v /= 10);
     while (i) pb_c(p, t[--i]);
 }
-static void pb_d(pbuf_t *p, s64 v) { if (v < 0) { pb_c(p, '-'); v = -v; } pb_u(p, (lx_u64)v); }
+static void pb_d(pbuf_t *p, s64 v)
+{
+    if (v < 0) {
+        pb_c(p, '-');
+        v = -v;
+    }
+    pb_u(p, (lx_u64)v);
+}
+
+static void pb_centi(pbuf_t *p, lx_u64 v)                    /* 1234 -> "12.34" */
+{
+    pb_u(p, v / 100);
+    pb_c(p, '.');
+    pb_c(p, (char)('0' + v / 10 % 10));
+    pb_c(p, (char)('0' + v % 10));
+}
 static void pb_kb(pbuf_t *p, const char *name, lx_u64 kb)   /* "Name:   123 kB" */
 {
     pb_s(p, name);
@@ -4798,16 +4844,25 @@ static void proc_gen(const char *path, pbuf_t *p)
             pb_kb(p, "Shmem", shm);
         } else if (!kstrcmp(leaf, "uptime")) {
             lx_u64 j = jiffies(), all = j * (lx_u64)smp_ncpus, idle = all > busy_jiffies ? all - busy_jiffies : 0;
-            pb_u(p, j / 100); pb_c(p, '.'); pb_c(p, (char)('0' + j / 10 % 10)); pb_c(p, (char)('0' + j % 10));
+            pb_centi(p, j);
             pb_c(p, ' ');
-            pb_u(p, idle / 100); pb_c(p, '.'); pb_c(p, (char)('0' + idle / 10 % 10)); pb_c(p, (char)('0' + idle % 10));
+            pb_centi(p, idle);
             pb_c(p, '\n');
         } else if (!kstrcmp(leaf, "loadavg")) {
             int run = 0, all = 0, last = 0;
-            for (int i = 0; i < MAX_PROCS; i++)
-                if (alive(&procs[i])) { all++; if (procs[i].state == P_RUN) run++; if (procs[i].pid > last) last = procs[i].pid; }
+            for (int i = 0; i < MAX_PROCS; i++) {
+                if (!alive(&procs[i])) continue;
+                all++;
+                if (procs[i].state == P_RUN) run++;
+                if (procs[i].pid > last) last = procs[i].pid;
+            }
             pb_s(p, "0.00 0.00 0.00 ");
-            pb_u(p, (lx_u64)run); pb_c(p, '/'); pb_u(p, (lx_u64)all); pb_c(p, ' '); pb_u(p, (lx_u64)last); pb_c(p, '\n');
+            pb_u(p, (lx_u64)run);
+            pb_c(p, '/');
+            pb_u(p, (lx_u64)all);
+            pb_c(p, ' ');
+            pb_u(p, (lx_u64)last);
+            pb_c(p, '\n');
         } else if (!kstrcmp(leaf, "stat")) {
             lx_u64 j = jiffies();
             int run = 0, ngroups = 0;
@@ -5162,7 +5217,7 @@ static s64 do_truncate(file_t *f, const char *path, s64 len)
     }
     /* Other file systems: growing appends zeros (LLVM sizes its output
      * files so), to 0 is a reopen with O_TRUNC, shrinking to another size
-     * is the file system's ftruncate (HPFS; FAT: not possible). */
+     * is the file system's ftruncate (HPFS, FAT; not btrfs or ext4). */
     const char *p = f ? f->path : path;
     vfs_stat_t vs;
     int r = vfs_stat(p, &vs);
@@ -5184,7 +5239,7 @@ static s64 do_truncate(file_t *f, const char *path, s64 len)
         if (f) vfs_seek(f->vfd, 0, SEEK_SET);           /* (its old position is past the end) */
         return 0;
     }
-    if ((lx_u64)len < vs.size) return -EINVAL;          /* (FAT: can't be cut) */
+    if ((lx_u64)len < vs.size) return -EINVAL;          /* (btrfs, ext4: can't be cut) */
     static const uint8_t zeros[4096];
     int vf = f ? f->vfd : vfs_open(p, O_WRONLY);
     if (vf < 0) return verr(vf);

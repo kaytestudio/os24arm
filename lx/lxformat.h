@@ -8,13 +8,13 @@
 
 #include <stdint.h>
 
-/* LX Magic Numbers */
+/* The signature */
 
 #define LX_MAGIC1  'L'
 #define LX_MAGIC2  'X'
-#define LX_SIGNATURE  0x584C  /* "LX" */
+#define LX_SIGNATURE  0x584C  /* "LX", little-endian */
 
-/* LX Module Flags */
+/* Module flags (module_flags) */
 
 #define LXMF_PROGRAM          0x00000000  /* Program module (EXE) */
 #define LXMF_LIBRARY          0x00008000  /* Library module (DLL) */
@@ -30,41 +30,41 @@
 #define LXMF_USES_PM          0x00000300  /* Uses PM API */
 #define LXMF_NOT_LOADABLE     0x00002000  /* Not loadable (errors) */
 
-/* LX CPU Types */
+/* CPU types */
 
 #define LXCPU_286    0x01
 #define LXCPU_386    0x02
 #define LXCPU_486    0x03
 #define LXCPU_586    0x04  /* Pentium */
-#define LXCPU_ARM64  0x0A  /* ARM64 (custom for OS/2 Warp ARM64) */
+#define LXCPU_ARM64  0x0A  /* not in the LX spec: this project's own */
 
-/* LX OS Types */
+/* Target operating systems */
 
 #define LXOS_OS2     0x01  /* OS/2 */
-#define LXOS_WINDOWS 0x02  /* Windows */
+#define LXOS_WINDOWS 0x02
 #define LXOS_DOS     0x03  /* DOS 4.x */
 #define LXOS_WIN386  0x04  /* Windows 386 */
 
-/* LX Object Flags */
+/* Object flags */
 
-#define LXOBJ_READABLE        0x00000001  /* Readable */
-#define LXOBJ_WRITABLE        0x00000002  /* Writable */
-#define LXOBJ_EXECUTABLE      0x00000004  /* Executable */
-#define LXOBJ_RESOURCE        0x00000008  /* Resource */
-#define LXOBJ_DISCARDABLE     0x00000010  /* Discardable */
-#define LXOBJ_SHARED          0x00000020  /* Shared */
-#define LXOBJ_PRELOAD         0x00000040  /* Preload */
-#define LXOBJ_INVALID         0x00000080  /* Invalid */
+#define LXOBJ_READABLE        0x00000001
+#define LXOBJ_WRITABLE        0x00000002
+#define LXOBJ_EXECUTABLE      0x00000004
+#define LXOBJ_RESOURCE        0x00000008
+#define LXOBJ_DISCARDABLE     0x00000010
+#define LXOBJ_SHARED          0x00000020
+#define LXOBJ_PRELOAD         0x00000040
+#define LXOBJ_INVALID         0x00000080
 #define LXOBJ_ZEROFILLED      0x00000100  /* Zero filled */
-#define LXOBJ_RESIDENT        0x00000200  /* Resident */
+#define LXOBJ_RESIDENT        0x00000200
 #define LXOBJ_CONTIGUOUS      0x00000300  /* Resident & Contiguous */
-#define LXOBJ_LONG_LOCKABLE   0x00000400  /* Long lockable */
+#define LXOBJ_LONG_LOCKABLE   0x00000400
 #define LXOBJ_16_16_ALIAS     0x00001000  /* 16:16 alias required */
 #define LXOBJ_BIG_DEFAULT     0x00002000  /* Big/Default bit setting */
-#define LXOBJ_CONFORMING      0x00004000  /* Conforming */
-#define LXOBJ_IOPL            0x00008000  /* IOPL */
+#define LXOBJ_CONFORMING      0x00004000
+#define LXOBJ_IOPL            0x00008000
 
-/* LX Page Flags */
+/* Object page flags */
 
 #define LXPAGE_VALID          0x00  /* Valid physical page */
 #define LXPAGE_ITERDATA       0x01  /* Iterated data */
@@ -72,7 +72,7 @@
 #define LXPAGE_ZEROED         0x03  /* Zero-filled page */
 #define LXPAGE_RANGE          0x04  /* Range of pages */
 
-/* LX Entry Table Bundle Types */
+/* Entry table bundle types */
 
 #define LXENTRY_TYPE_UNUSED   0x00  /* Empty bundle (skips ordinals) */
 #define LXENTRY_TYPE_16BIT    0x01  /* 16-bit offset entry */
@@ -90,61 +90,62 @@
 #pragma pack(push, 1)
 
 typedef struct {
- /* Signature */
+    /* Signature */
     uint8_t  signature[2];        /* "LX" magic bytes */
     uint8_t  byte_order;          /* Byte ordering (0=little endian) */
     uint8_t  word_order;          /* Word ordering (0=little endian) */
     uint32_t format_level;        /* Executable format level */
     uint16_t cpu_type;            /* CPU type (386, 486, ARM64) */
     uint16_t os_type;             /* Target OS (OS/2, Windows) */
-    uint32_t module_version;      /* Module version */
-    uint32_t module_flags;        /* Module flags (EXE, DLL, etc.) */
-    
- /* Module Information */
+    uint32_t module_version;
+    uint32_t module_flags;        /* LXMF_* */
+
+    /* The program */
     uint32_t module_pages;        /* Number of memory pages */
     uint32_t eip_object;          /* Object number for EIP */
     uint32_t eip;                 /* Starting EIP value */
     uint32_t esp_object;          /* Object number for ESP */
     uint32_t esp;                 /* Starting ESP value */
     uint32_t page_size;           /* Page size (4096 bytes) */
-    uint32_t page_offset_shift;   /* Page offset shift */
-    uint32_t fixup_section_size;  /* Fixup section size */
-    uint32_t fixup_section_checksum; /* Fixup section checksum */
-    uint32_t loader_section_size; /* Loader section size */
-    uint32_t loader_section_checksum; /* Loader section checksum */
-    
- /* Table Offsets */
-    uint32_t object_table_offset; /* Offset to object table */
-    uint32_t object_count;        /* Number of objects */
-    uint32_t object_page_table_offset; /* Offset to object page table */
-    uint32_t object_iter_pages_offset; /* Offset to iterated pages */
-    uint32_t resource_table_offset;    /* Offset to resource table */
-    uint32_t resource_count;           /* Number of resources */
-    uint32_t resident_names_offset;    /* Offset to resident names */
-    uint32_t entry_table_offset;       /* Offset to entry table */
-    uint32_t module_directives_offset; /* Offset to module directives */
-    uint32_t module_directives_count;  /* Number of directives */
-    uint32_t fixup_page_table_offset;  /* Offset to fixup page table */
-    uint32_t fixup_record_table_offset; /* Offset to fixup records */
-    uint32_t import_module_table_offset; /* Offset to import modules */
-    uint32_t import_module_count;      /* Number of import modules */
-    uint32_t import_proc_table_offset; /* Offset to import procedures */
-    uint32_t per_page_checksum_offset; /* Offset to checksums */
-    uint32_t data_pages_offset;        /* Offset to data pages */
-    uint32_t preload_page_count;       /* Number of preload pages */
-    uint32_t nonresident_names_offset; /* Offset to non-resident names */
-    uint32_t nonresident_names_length; /* Length of non-resident names */
-    uint32_t nonresident_names_checksum; /* Checksum */
+    uint32_t page_offset_shift;
+    uint32_t fixup_section_size;
+    uint32_t fixup_section_checksum;
+    uint32_t loader_section_size;
+    uint32_t loader_section_checksum;
+
+    /* The tables: offsets from the LX header, except data_pages_offset
+     * and nonresident_names_offset (from the start of the file) */
+    uint32_t object_table_offset;
+    uint32_t object_count;
+    uint32_t object_page_table_offset;
+    uint32_t object_iter_pages_offset;
+    uint32_t resource_table_offset;
+    uint32_t resource_count;
+    uint32_t resident_names_offset;
+    uint32_t entry_table_offset;
+    uint32_t module_directives_offset;
+    uint32_t module_directives_count;
+    uint32_t fixup_page_table_offset;
+    uint32_t fixup_record_table_offset;
+    uint32_t import_module_table_offset;
+    uint32_t import_module_count;
+    uint32_t import_proc_table_offset;
+    uint32_t per_page_checksum_offset;
+    uint32_t data_pages_offset;
+    uint32_t preload_page_count;
+    uint32_t nonresident_names_offset;
+    uint32_t nonresident_names_length;
+    uint32_t nonresident_names_checksum;
     uint32_t auto_ds_object;           /* Automatic data object */
-    uint32_t debug_info_offset;        /* Offset to debug info */
-    uint32_t debug_info_length;        /* Length of debug info */
+    uint32_t debug_info_offset;
+    uint32_t debug_info_length;
     uint32_t instance_preload_count;   /* Instance pages preload */
     uint32_t instance_demand_count;    /* Instance pages demand */
-    uint32_t heap_size;                /* Heap size */
-    uint32_t stack_size;               /* Stack size */
+    uint32_t heap_size;
+    uint32_t stack_size;
 } LXHeader;
 
-/* LX Object Table Entry */
+/* An object table entry */
 
 typedef struct {
     uint32_t virtual_size;        /* Virtual segment size */
@@ -155,49 +156,49 @@ typedef struct {
     uint32_t reserved;            /* Reserved (must be 0) */
 } LXObject;
 
-/* LX Object Page Table Entry */
+/* An object page table entry */
 
 typedef struct {
-    uint32_t page_data_offset;    /* Offset to page data (high 24 bits) */
+    uint32_t page_data_offset;
     uint16_t data_size;           /* Size of page data */
-    uint16_t flags;               /* Page flags */
+    uint16_t flags;               /* LXPAGE_* */
 } LXPage;
 
-/* LX Fixup Record */
+/* A fixup record */
 
 typedef struct {
-    uint8_t  source_type;         /* Source type */
-    uint8_t  flags;               /* Flags */
+    uint8_t  source_type;
+    uint8_t  flags;
     uint16_t source_offset;       /* Source offset in page */
     uint16_t object;              /* Target object number */
-    uint32_t target_offset;       /* Target offset */
+    uint32_t target_offset;
 } LXFixup;
 
-/* LX Import Module Entry */
+/* An import module entry */
 
 typedef struct {
     uint8_t  name_length;         /* Length of module name */
-    char     name[255];           /* Module name */
+    char     name[255];
 } LXImportModule;
 
-/* LX Resident/Non-Resident Name Entry */
+/* A resident or non-resident name */
 
 typedef struct {
-    uint8_t  name_length;         /* Length of name */
-    char     name[255];           /* Name string */
-    uint16_t ordinal;             /* Ordinal number */
+    uint8_t  name_length;
+    char     name[255];
+    uint16_t ordinal;
 } LXName;
 
-/* LX Entry Table Bundle */
+/* An entry table bundle */
 
 typedef struct {
     uint8_t  entry_count;         /* Number of entries */
     uint8_t  bundle_type;         /* Bundle type (16-bit, 32-bit, etc) */
-    uint16_t object_number;       /* Object number */
+    uint16_t object_number;
 } LXEntryBundle;
 
 typedef struct {
-    uint8_t  flags;               /* Entry flags */
+    uint8_t  flags;
     uint32_t offset;              /* Offset in object */
 } LXEntry;
 

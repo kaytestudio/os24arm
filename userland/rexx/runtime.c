@@ -58,11 +58,13 @@ void runtime_set(Context* ctx, const char* name, const char* value)
         }
     }
 
-    strncpy(ctx->vars[ctx->var_count].name, name,
-        sizeof(ctx->vars[ctx->var_count].name) - 1);
-    ctx->vars[ctx->var_count].name[
-            sizeof(ctx->vars[ctx->var_count].name) - 1] = 0;
-    ctx->var_count++;
+    if (ctx->var_count >= MAX_VARS)
+        return;
+    Variable* v = &ctx->vars[ctx->var_count++];
+    strncpy(v->name, name, sizeof v->name - 1);
+    v->name[sizeof v->name - 1] = 0;
+    strncpy(v->value, value, sizeof v->value - 1);
+    v->value[sizeof v->value - 1] = 0;
 }
 
 const char* runtime_get(Context* ctx, const char* name)

@@ -5,6 +5,7 @@
 #include <unistd.h>
 #include <sys/mman.h>
 #include <elf.h>
+#include <sys/stat.h>
 
 // Instruction structure matching Pascal
 typedef struct {
@@ -117,7 +118,6 @@ static size_t generate_arm64_code(kayte_insn_t *instructions, int count, uint32_
     return (code_ptr - code) * sizeof(uint32_t);
 }
 
-// Main compilation function
 int kayte_arm64_compile_elf(kayte_insn_t *instructions, int instruction_count, const char *output_path) {
     FILE *fp;
     uint32_t *code = NULL;
@@ -129,14 +129,12 @@ int kayte_arm64_compile_elf(kayte_insn_t *instructions, int instruction_count, c
         return -1;
     }
     
-    // Generate ARM64 machine code
     code_size = generate_arm64_code(instructions, instruction_count, &code);
     if (code_size == 0) {
         fprintf(stderr, "Failed to generate machine code\n");
         return -1;
     }
     
-    // Open output file
     fp = fopen(output_path, "wb");
     if (!fp) {
         fprintf(stderr, "Failed to open output file: %s\n", output_path);
@@ -144,19 +142,16 @@ int kayte_arm64_compile_elf(kayte_insn_t *instructions, int instruction_count, c
         return -1;
     }
     
-    // Write ELF header
     if (write_elf_header(fp, code_size) != 0) {
         fprintf(stderr, "Failed to write ELF header\n");
         goto cleanup;
     }
     
-    // Write program header
     if (write_program_header(fp, code_size) != 0) {
         fprintf(stderr, "Failed to write program header\n");
         goto cleanup;
     }
     
-    // Write code
     if (fwrite(code, code_size, 1, fp) != 1) {
         fprintf(stderr, "Failed to write code section\n");
         goto cleanup;

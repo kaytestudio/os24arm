@@ -4,7 +4,6 @@
 
 static AST ast_pool[AST_POOL_SIZE];
 static size_t ast_index = 0;
-/* Forward declarations */
 static AST* new_node(ASTType type);
 static AST* parse_expression(Parser* p);
 static AST* parse_primary(Parser* p);
@@ -12,10 +11,21 @@ static AST* parse_factor(Parser* p);
 static AST* parse_term(Parser* p);
 static AST* parse_comparison(Parser* p);
 
+/* Once the pool is used up the parser gets this spare node instead of
+ * NULL (it doesn't check), and parser_full() tells the caller to stop. */
+static AST ast_spare;
+static int ast_full;
+
+int parser_full(void) { return ast_full; }
+
 static AST* ast_alloc(ASTType type)
 {
-    if (ast_index >= AST_POOL_SIZE)
-        return 0;  // out of memory (handle properly later)
+    if (ast_index >= AST_POOL_SIZE) {
+        ast_full = 1;
+        ast_spare = (AST){0};
+        ast_spare.type = type;
+        return &ast_spare;
+    }
 
     AST* n = &ast_pool[ast_index++];
     n->type = type;
@@ -80,9 +90,10 @@ static AST* parse_comparison(Parser* p)
 
     while (p->current.type == TOK_GT ||
            p->current.type == TOK_LT ||
-           p->current.type == TOK_EQ)
+           p->current.type == TOK_EQ ||
+           p->current.type == TOK_ASSIGN)
     {
-        TokenType op = p->current.type;
+        TokenType op = p->current.type == TOK_ASSIGN ? TOK_EQ : p->current.type;
         p->current = lexer_next(&p->lexer);
 
         AST* right = parse_term(p);
@@ -170,8 +181,11 @@ static AST* parse_block(Parser* p)
 }
 
 
+/* One program at a time: its nodes start over in the pool. */
 void parser_init(Parser* p, const char* src)
 {
+    ast_index = 0;
+    ast_full = 0;
     lexer_init(&p->lexer, src);
     p->current = lexer_next(&p->lexer);
 }
@@ -199,6 +213,14 @@ static AST* parse_primary(Parser* p)
         n->value = p->current.start;
         n->length = p->current.length;
         p->current = lexer_next(&p->lexer);
+        return n;
+    }
+
+    if (p->current.type == TOK_LPAREN) {
+        p->current = lexer_next(&p->lexer);
+        AST* n = parse_expression(p);
+        if (p->current.type == TOK_RPAREN)
+            p->current = lexer_next(&p->lexer);
         return n;
     }
 

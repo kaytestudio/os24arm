@@ -1,4 +1,4 @@
-{ UKfrmParser.pas – minimal stub -------------------------------------------------}
+{ UKfrmParser: a stub. }
 unit UKfrmParser;
 
 {$mode objfpc}{$H+}

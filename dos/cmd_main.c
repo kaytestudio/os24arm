@@ -21,6 +21,20 @@
 
 #define CMD_LINE_MAX 256
 
+/* "a b" -> a b for every argument, as CMD does for file names; ECHO
+ * alone prints its quotes. */
+static void unquote_args(int argc, char **argv)
+{
+    for (int i = 1; i < argc; i++) {
+        char *a = argv[i];
+        int len = (int)strlen(a);
+        if (len >= 2 && a[0] == '"' && a[len - 1] == '"') {
+            a[len - 1] = '\0';
+            argv[i] = a + 1;
+        }
+    }
+}
+
 static int cmd_tokenize(char *str, char **tokens, int max_tokens)
 {
     int count = 0;
@@ -35,8 +49,13 @@ static int cmd_tokenize(char *str, char **tokens, int max_tokens)
 
         tokens[count++] = p;
 
-        while (*p && *p != ' ' && *p != '\t')
+        /* A "quoted part" may hold spaces; the quotes stay in the token
+         * (unquote_args() takes them off, except for ECHO). */
+        int quoted = 0;
+        while (*p && (quoted || (*p != ' ' && *p != '\t'))) {
+            if (*p == '"') quoted = !quoted;
             p++;
+        }
 
         if (*p)
             *p++ = '\0';
@@ -108,6 +127,7 @@ int main(const struct lx_services *svc)
             if (*seg) {
                 char *argv[16];
                 int argc = cmd_tokenize(seg, argv, 16);
+                if (argc > 0 && !is_cmd(argv[0], "ECHO")) unquote_args(argc, argv);
                 /* EXIT: the kernel called us like a function - return to
                  * its shell (dos_exit() halts, which is right only for
                  * the built-in shell). */

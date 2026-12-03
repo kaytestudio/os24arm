@@ -164,8 +164,9 @@ here), and only the hardware- and platform-specific parts are new code.
    with Apple's Hypervisor.framework; without it QEMU emulates (TCG),
    which the kernel's own hypervisor needs, and the desktop is slow),
    and the desktop starts by itself at boot (CONFIG.SYS `SET RUNWORKPLACE=`
-   `...\PMSHELL.EXE`; `CMD.EXE` keeps the console; a key on the console
-   while it waits for the stick does too). By hand: `DESKTOP [layout
+   `...\PMSHELL.EXE`; `CMD.EXE` keeps the console; with `--serial`, a key
+   on the console while it waits for the stick does too - otherwise the
+   console goes to `build/serial.log`). By hand: `DESKTOP [layout
    [variant]]` (e.g. `pt`, `de nodeadkeys`; default `us`) - it mounts the
    stick at `\h` and starts the Workplace Shell (`wps.sh`; dwl, `dwl.sh`,
    when the stick has no wps). The user sees an OS/2 system: every terminal is an OS/2 Command Prompt (foot's

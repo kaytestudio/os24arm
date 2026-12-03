@@ -283,13 +283,11 @@ static void buf_append(uint8_t **buf, uint32_t *len, uint32_t *cap, const void *
     *len += n;
 }
 
-/* Serializes the resident names table: the module's own name at ordinal
- * 0 (standard LX convention), then each export's name at its ordinal
- * (matching the entry table's implicit, position-based ordinals below),
- * terminated by a single zero-length-name byte. Real on-disk records are
- * variable-length (1-byte length + name + 2-byte ordinal) - NOT the
- * fixed-size LXName struct in lxformat.h, which just bounds a single
- * entry's max size for in-memory use. Caller must free() the result. */
+/* The resident names table: the module's name at ordinal 0, then each
+ * export's at its ordinal (the entry table's position, below), ending
+ * in a zero length byte. On disk each record is variable-length (length
+ * byte, name, 2-byte ordinal), not lxformat.h's fixed-size LXName, which
+ * only bounds one entry in memory. The caller frees the result. */
 static uint8_t *build_resident_names_table(LXBuilder *builder, uint32_t *out_size)
 {
     uint32_t cap = 256, len = 0;

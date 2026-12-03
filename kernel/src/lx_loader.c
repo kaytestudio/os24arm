@@ -95,11 +95,8 @@ typedef unsigned long uint64_t;
 #define LXCPU_ARM64      0x0A
 #define LXPAGE_VALID     0x00
 
-/* Sanity caps on untrusted counts from the file, generous enough for
- * anything this project's own toolchain (or any reasonable real LX file)
- * would produce, but small enough that object_table_end/page_table_end
- * below can't overflow even on a corrupt/malicious file. */
-#define LX_MAX_OBJECTS   16
+/* A cap on the file's page count, so page_table_end below can't overflow
+ * on a corrupt file. (The object count needs none: it must be exactly 2.) */
 #define LX_MAX_PAGES     32768
 
 typedef int (*lx_entry_fn)(const struct lx_services *svc);

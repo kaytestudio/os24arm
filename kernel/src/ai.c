@@ -42,7 +42,7 @@ static const known_cmd_t known_commands[] = {
 
 /* Shown once every command above has been used. */
 static const char *generic_tips[] = {
-    "The kernel heap is a bump allocator and never shrinks. MEM shows how full it is.",
+    "MEM shows how full the kernel heap and the page-frame pool are.",
     "In the GUI, Cmd+Escape switches between the 4 workplaces.",
     "RUN runs an OS/2 LX .EXE, e.g. RUN CMD.EXE for the standalone command interpreter.",
 };

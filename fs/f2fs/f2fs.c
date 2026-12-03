@@ -22,7 +22,6 @@
 #include "terminal.h"
 #include "blkdev.h"
 
-/* Forward declarations */
 static int f2fs_mount_impl(vfs_mount_t *mnt);
 static int f2fs_unmount_impl(vfs_mount_t *mnt);
 static int f2fs_open(vfs_mount_t *mnt, const char *path, int flags, void **fpriv);

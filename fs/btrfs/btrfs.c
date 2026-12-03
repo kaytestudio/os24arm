@@ -24,7 +24,6 @@
 #include "uart.h"
 #include "blkdev.h"
 
-/* Forward declarations */
 static int btrfs_mount_impl(vfs_mount_t *mnt);
 static int btrfs_unmount_impl(vfs_mount_t *mnt);
 static int btrfs_open(vfs_mount_t *mnt, const char *path, int flags, void **fpriv);
@@ -89,51 +88,57 @@ btrfs_key_t key_successor(btrfs_key_t k)
 
 /* Physical / logical block I/O */
 
+/* Byte-addressed I/O on sector-sized devices: whole sectors go straight
+ * to or from the caller's buffer, a partial first or last sector through
+ * a one-sector bounce buffer (file data has any offset and length). */
+#define BTRFS_MAX_SECTOR 4096
+
 int btrfs_read_phys(blkdev_t *dev, uint64_t phys_offset, void *buf, uint32_t len)
 {
     uint32_t ssz = dev->sector_size;
-    uint64_t start_sector = phys_offset / ssz;
-    uint32_t start_off = (uint32_t)(phys_offset % ssz);
-    uint32_t total = start_off + len;
-    uint32_t sector_count = (total + ssz - 1) / ssz;
-
-    /* Fast path: aligned read directly into caller's buffer. */
-    if (start_off == 0 && (len % ssz) == 0) {
-        return blk_read(dev, (int64_t)start_sector, sector_count, buf) == 0 ? VFS_OK : VFS_ERR_IO;
+    if (ssz == 0 || ssz > BTRFS_MAX_SECTOR) return VFS_ERR_IO;
+    uint8_t *dst = buf;
+    uint8_t bounce[BTRFS_MAX_SECTOR];
+    while (len) {
+        uint64_t sector = phys_offset / ssz;
+        uint32_t off = (uint32_t)(phys_offset % ssz);
+        uint32_t n;
+        if (off == 0 && len >= ssz) {
+            uint32_t count = len / ssz;
+            if (blk_read(dev, (int64_t)sector, count, dst) != 0) return VFS_ERR_IO;
+            n = count * ssz;
+        } else {
+            if (blk_read(dev, (int64_t)sector, 1, bounce) != 0) return VFS_ERR_IO;
+            n = ssz - off < len ? ssz - off : len;
+            memcpy(dst, bounce + off, n);
+        }
+        dst += n; phys_offset += n; len -= n;
     }
-
-    /* Slow path: read the containing sector range into a bounce buffer.
-     * Bounded by nodesize (4KiB-64KiB) in every actual caller, so a small
-     * fixed on-stack buffer is safe. */
-    uint8_t bounce[8192];
-    if (sector_count * ssz > sizeof(bounce)) return VFS_ERR_IO;
-    if (blk_read(dev, (int64_t)start_sector, sector_count, bounce) != 0) return VFS_ERR_IO;
-    memcpy(buf, bounce + start_off, len);
     return VFS_OK;
 }
 
-/* Read-modify-write counterpart of btrfs_read_phys() - every write in this
- * driver is nodesize-aligned-and-sized (tree blocks) or sectorsize-aligned
- * (data extents, via the allocator in btrfs_write.c), but this still
- * handles the unaligned-tail case defensively via the same bounce buffer
- * approach as the read path. */
 int btrfs_write_phys(blkdev_t *dev, uint64_t phys_offset, const void *buf, uint32_t len)
 {
     uint32_t ssz = dev->sector_size;
-    uint64_t start_sector = phys_offset / ssz;
-    uint32_t start_off = (uint32_t)(phys_offset % ssz);
-    uint32_t total = start_off + len;
-    uint32_t sector_count = (total + ssz - 1) / ssz;
-
-    if (start_off == 0 && (len % ssz) == 0) {
-        return blk_write(dev, (int64_t)start_sector, sector_count, buf) == 0 ? VFS_OK : VFS_ERR_IO;
+    if (ssz == 0 || ssz > BTRFS_MAX_SECTOR) return VFS_ERR_IO;
+    const uint8_t *src = buf;
+    uint8_t bounce[BTRFS_MAX_SECTOR];
+    while (len) {
+        uint64_t sector = phys_offset / ssz;
+        uint32_t off = (uint32_t)(phys_offset % ssz);
+        uint32_t n;
+        if (off == 0 && len >= ssz) {
+            uint32_t count = len / ssz;
+            if (blk_write(dev, (int64_t)sector, count, src) != 0) return VFS_ERR_IO;
+            n = count * ssz;
+        } else {                                        /* read-modify-write */
+            if (blk_read(dev, (int64_t)sector, 1, bounce) != 0) return VFS_ERR_IO;
+            n = ssz - off < len ? ssz - off : len;
+            memcpy(bounce + off, src, n);
+            if (blk_write(dev, (int64_t)sector, 1, bounce) != 0) return VFS_ERR_IO;
+        }
+        src += n; phys_offset += n; len -= n;
     }
-
-    uint8_t bounce[8192];
-    if (sector_count * ssz > sizeof(bounce)) return VFS_ERR_IO;
-    if (blk_read(dev, (int64_t)start_sector, sector_count, bounce) != 0) return VFS_ERR_IO;
-    memcpy(bounce + start_off, buf, len);
-    if (blk_write(dev, (int64_t)start_sector, sector_count, bounce) != 0) return VFS_ERR_IO;
     return VFS_OK;
 }
 
@@ -857,6 +862,15 @@ static int btrfs_statfs(vfs_mount_t *mnt, vfs_statfs_t *st)
     st->bsize = bs;
     st->blocks = sb->total_bytes / bs;
     st->bfree = sb->total_bytes > sb->bytes_used ? (sb->total_bytes - sb->bytes_used) / bs : 0;
+    if (bmnt->writable) {
+        /* The writes don't keep bytes_used up to date: what's free is what
+         * the bump allocator (btrfs_write.c) can still hand out - the rest
+         * of its chunk and any chunk above it. */
+        uint64_t left = bmnt->alloc_chunk_end > bmnt->next_alloc ? bmnt->alloc_chunk_end - bmnt->next_alloc : 0;
+        for (int i = 0; i < bmnt->chunk_count; i++)
+            if (bmnt->chunks[i].logical >= bmnt->alloc_chunk_end) left += bmnt->chunks[i].length;
+        st->bfree = left / bs;
+    }
     for (int i = 0; i < (int)sizeof st->label - 1 && sb->label[i]; i++) {
         st->label[i] = sb->label[i];
         st->label[i + 1] = 0;

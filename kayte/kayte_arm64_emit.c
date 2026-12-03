@@ -351,7 +351,7 @@ static uint8_t kc_stack_reg(int depth)
 static void kc_compile_insn(kayte_compiler_t *kc, const kayte_insn_t *insn)
 {
     arm64_buffer_t *buf = &kc->code;
-    uint8_t r0, r1, r2;
+    uint8_t r0, r1;
 
     switch (insn->op) {
 
@@ -578,7 +578,8 @@ typedef struct {
     uint32_t cmdsize;
     uint32_t flavor;       /* ARM_THREAD_STATE64 = 6 */
     uint32_t count;        /* state size / 4         */
-    /* Followed by ARM64 thread state (68 registers * 8 bytes = 544 bytes) */
+    /* Followed by the ARM64 thread state: x0-x28, fp, lr, sp, pc (64-bit
+     * each), cpsr and a pad (32-bit): 272 bytes, 68 32-bit words. */
 } thread_command_t;
 
 static void write_macho(const char *filename, const arm64_buffer_t *code)
@@ -626,24 +627,21 @@ static void write_macho(const char *filename, const arm64_buffer_t *code)
         .cmd     = LC_UNIXTHREAD,
         .cmdsize = sizeof(thread_command_t) + 272,
         .flavor  = 6,     /* ARM_THREAD_STATE64 */
-        .count   = 68     /* 544 bytes / 4 */
+        .count   = 68     /* 272 bytes / 4 */
     };
     fwrite(&thrd, sizeof(thrd), 1, f);
 
-    /* ARM64 thread state: 34 x 64-bit registers + PC + CPSR */
-    uint64_t regs[68] = {0};
-    regs[32] = entry_va;  /* PC = entry point */
+    uint64_t regs[34] = {0};             /* 272 bytes, as cmdsize says */
+    regs[32] = entry_va;                 /* pc */
     fwrite(regs, sizeof(regs), 1, f);
 
-    /* Pad to page boundary */
-    size_t hdr_end = ftell(f);
-    while (ftell(f) < 4096) fputc(0, f);
+    while (ftell(f) < 4096) fputc(0, f); /* the code starts at fileoff 4096 */
 
     /* Write code */
     fwrite(code->code, 4, code->size, f);
 
     /* Pad to aligned size */
-    while (ftell(f) < (4096 + aligned_size)) fputc(0, f);
+    while (ftell(f) < (long)(4096 + aligned_size)) fputc(0, f);
 
     fclose(f);
 
@@ -703,14 +701,12 @@ int main(void)
     printf("Compiling Kayte bytecode to ARM64 Mach-O...\n");
     int ret = kayte_compile_to_macho(program, 4, "kayte_test");
 
-    if (ret == 0) {
-        printf("Success! Created 'kayte_test' executable.\n");
-        printf("Run with:  ./kayte_test\n");
-        return 0;
-    } else {
+    if (ret != 0) {
         printf("Compilation failed.\n");
         return 1;
     }
+    printf("Wrote kayte_test (run it with ./kayte_test).\n");
+    return 0;
 }
 
 #endif /* KAYTE_ARM64_TEST_MAIN */

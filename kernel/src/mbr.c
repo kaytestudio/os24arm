@@ -67,7 +67,7 @@ static int add_part(blkdev_t *disk, int num, uint8_t type, uint32_t first,
     part->write        = disk->write;
     part->driver_data  = disk->driver_data;
     part->parent       = disk;
-    part->flags        = BLKDEV_PARTITION | (disk->flags & BLKDEV_READONLY) |
+    part->flags        = BLKDEV_PARTITION | (disk->flags & (BLKDEV_READONLY | BLKDEV_REMOVABLE)) |
                          (boot ? BLKDEV_BOOT : 0);
 
     if (blkdev_register(part) != 0) return -1;

@@ -167,12 +167,12 @@ os24arm/
 │   ├── wlr-os2/           wlroots backend for /dev/fb0 and evdev
 │   ├── os2x86/            the x86 OS/2 emulator and Presentation Manager
 │   ├── apps/              os2cmd (Command Prompt), the applet launcher
+│   ├── rexx/              an early REXX experiment, not built (apps/rexx.c is the REXX)
 │   ├── rootfs/            the stick's files: scripts, help, fonts and terminal settings
 │   ├── rpm/               package specs, patches, macros, source checksums
 │   └── tests/             Linux-ABI test programs
 ├── scripts/               desktop.sh, run-vm.sh, disk and stick image builders, checkers
 ├── tests/                 the host-side test suites in one command (tests/README.md indexes all of them)
-├── rexx/                  an early REXX experiment (linked, unused: userland/apps/rexx.c is the REXX)
 ├── tools/kcc/             the Kayte C Compiler (an alternative cross-compiler, -DUSE_KCC=ON)
 ├── kayte/                 the Kayte language toolchain (Free Pascal, separate)
 ├── workplace/, installer/ unfinished Qt fragments (not built: most of their sources are missing)

@@ -1,14 +1,14 @@
 /**
  * @file virtiofb.c
  * @brief virtio-gpu framebuffer
- * 
- * Provides a simple framebuffer interface for QEMU virt machine: 32-bit
- * XRGB, double buffering, at the size the host's display has (QEMU:
- * -device virtio-gpu-device,xres=1920,yres=1080) and following it when
- * it changes (QEMU's window resized: fb_check_resize). The memory is
- * reserved once for the largest size (FB_MAX_*), so what programs map of
- * it (/dev/fb0) stays good whatever the size; the image is always packed
- * tightly in it (stride = width * 4). ramfb: 1024x768 only.
+ *
+ * The framebuffer on QEMU virt: 32-bit XRGB, double-buffered, at the
+ * size the host's display has (QEMU: -device
+ * virtio-gpu-device,xres=1920,yres=1080), following it when it changes
+ * (QEMU's window resized: fb_check_resize). The memory is reserved once
+ * for the largest size (FB_MAX_*), so what programs map of it (/dev/fb0)
+ * stays good whatever the size; the image is always packed tightly in it
+ * (stride = width * 4). ramfb: 1024x768 only.
  */
 
 #include "types.h"
@@ -182,18 +182,18 @@ bool fb_init_driver_mode(const display_mode_t *firmware)
     fb.pixels = mmu_frames_alloc ? (uint32_t *)mmu_frames_alloc((FB_SIZE + 4095) / 4096) : 0;
     if (!fb.pixels) { cap_w = FB_WIDTH; cap_h = FB_HEIGHT; fb.pixels = (uint32_t *)mem_alloc((size_t)cap_w * cap_h * 4); }
     if (!fb.pixels) {
-        uart_puts("[FB] ERROR: Failed to allocate front buffer\r\n");
+        uart_puts("[FB] no memory for the framebuffer\r\n");
         return false;
     }
     fb.cap_w = cap_w;
     fb.cap_h = cap_h;
 
-    /* Allocate back buffer for double buffering (the kernel's own GUI) */
+    /* The back buffer is only for the kernel's own GUI */
     fb.backbuffer = mmu_frames_alloc && cap_w == FB_MAX_W ? (uint32_t *)mmu_frames_alloc((FB_SIZE + 4095) / 4096)
                                                          : (uint32_t *)mem_alloc((size_t)cap_w * cap_h * 4);
     if (!fb.backbuffer) {
-        uart_puts("[FB] WARNING: No double buffering (low memory)\r\n");
-        fb.backbuffer = fb.pixels;  /* Use single buffer */
+        uart_puts("[FB] no memory for a back buffer: drawing straight to the screen\r\n");
+        fb.backbuffer = fb.pixels;
         fb.double_buffer = false;
     } else {
         fb.double_buffer = true;
@@ -217,9 +217,8 @@ bool fb_init_driver_mode(const display_mode_t *firmware)
     uart_puts(g_edid_valid ? "[GPU] EDID captured\r\n"
                            : "[GPU] EDID not available\r\n");
 
-    /* Clear screen to black */
     for (int i = 0; i < fb.cap_w * fb.cap_h; i++) {
-        fb.pixels[i] = 0xFF000000;  /* Black (ARGB) */
+        fb.pixels[i] = 0xFF000000;                  /* black */
         if (fb.double_buffer) {
             fb.backbuffer[i] = 0xFF000000;
         }
@@ -350,12 +349,6 @@ void fb_set_pixel(int x, int y, uint32_t color)
     fb_note_damage(x, y, 1, 1);
 }
 
-uint32_t fb_get_pixel(int x, int y)
-{
-    if (x < 0 || x >= fb.width || y < 0 || y >= fb.height) return 0;
-    return fb.backbuffer[(size_t)y * (size_t)(fb.stride / 4) + (size_t)x];
-}
-
 void fb_fill_rect(int x, int y, int w, int h, uint32_t color)
 {
     /* Through the display driver's clipped blitter: row fills instead of
@@ -374,61 +367,6 @@ void fb_fill_rect(int x, int y, int w, int h, uint32_t color)
 void fb_clear_screen(uint32_t color)
 {
     fb_fill_rect(0, 0, fb.width, fb.height, color);
-}
-
-void fb_draw_hline(int x, int y, int w, uint32_t color)
-{
-    for (int i = 0; i < w; i++) {
-        fb_set_pixel(x + i, y, color);
-    }
-}
-
-void fb_draw_vline(int x, int y, int h, uint32_t color)
-{
-    for (int i = 0; i < h; i++) {
-        fb_set_pixel(x, y + i, color);
-    }
-}
-
-void fb_draw_rect(int x, int y, int w, int h, uint32_t color)
-{
-    fb_draw_hline(x, y, w, color);              /* Top */
-    fb_draw_hline(x, y + h - 1, w, color);      /* Bottom */
-    fb_draw_vline(x, y, h, color);              /* Left */
-    fb_draw_vline(x + w - 1, y, h, color);      /* Right */
-}
-
-/* Bresenham */
-void fb_draw_line(int x0, int y0, int x1, int y1, uint32_t color)
-{
-    int dx = x1 - x0;
-    int dy = y1 - y0;
-
-    if (dx < 0) dx = -dx;
-    if (dy < 0) dy = -dy;
-
-    int sx = x0 < x1 ? 1 : -1;
-    int sy = y0 < y1 ? 1 : -1;
-    int err = dx - dy;
-
-    while (1) {
-        fb_set_pixel(x0, y0, color);
-
-        if (x0 == x1 && y0 == y1) break;
-
-        int e2 = 2 * err;
-        if (e2 > -dy) { err -= dy; x0 += sx; }
-        if (e2 < dx)  { err += dx; y0 += sy; }
-    }
-}
-
-void fb_blit(int x, int y, int w, int h, const uint32_t *data)
-{
-    for (int dy = 0; dy < h; dy++) {
-        for (int dx = 0; dx < w; dx++) {
-            fb_set_pixel(x + dx, y + dy, data[dy * w + dx]);
-        }
-    }
 }
 
 int fb_width(void)
